@@ -48,6 +48,7 @@ $$, $$ values
   ('private.is_group_admin(uuid)'),
   ('private.is_group_member(uuid)'),
   ('private.shares_group(uuid)'),
+  ('remove_member(uuid,uuid)'),
   ('set_dose_status(uuid,text,integer)')
 $$, 'signed-in users can execute only these functions');
 

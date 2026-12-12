@@ -1,5 +1,7 @@
+import { router as appRouter } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
+import { fetchGroups, fetchMembers, joinGroup, previewInvite } from '@/features/groups/groups-api';
 import { fetchProfile, saveProfile } from '@/features/profile/profile-api';
 
 // Renders the real routes in app/, with Supabase and Google replaced.
@@ -16,6 +18,9 @@ const mockAuth = {
   },
 };
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 jest.mock('@/lib/supabase', () => ({
   supabase: {
     auth: {
@@ -54,10 +59,18 @@ jest.mock('@/features/profile/profile-api', () => ({
   fetchProfile: jest.fn(),
   saveProfile: jest.fn(),
 }));
+jest.mock('@/features/groups/groups-api', () => ({
+  fetchGroups: jest.fn(),
+  fetchMembers: jest.fn(),
+  previewInvite: jest.fn(),
+  joinGroup: jest.fn(),
+}));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ timeZone: 'Asia/Kolkata' }] }));
 
 const profile = { id: 'user-a', display_name: 'Rin', phone: null, timezone: 'Asia/Kolkata' };
 const signedIn = { user: { id: 'user-a' } };
+const fern = { id: 'group-fern', name: 'Fern family' };
+const todayPlaceholder = "Today's doses will show here in a later update.";
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -66,7 +79,17 @@ beforeEach(() => {
   mockAuth.listeners.clear();
   jest.mocked(fetchProfile).mockReset().mockResolvedValue(null);
   jest.mocked(saveProfile).mockReset().mockResolvedValue(profile);
+  jest.mocked(fetchGroups).mockReset().mockResolvedValue([fern]);
+  jest.mocked(fetchMembers).mockReset().mockResolvedValue([]);
+  jest.mocked(previewInvite).mockReset().mockResolvedValue({ status: 'valid', groupName: 'Fern family' });
+  jest.mocked(joinGroup).mockReset().mockResolvedValue({ status: 'joined', groupId: fern.id });
 });
+
+async function signInAndSaveProfile() {
+  await fireEvent.press(await screen.findByText('Continue with Google'));
+  await fireEvent.changeText(await screen.findByLabelText('Name'), 'Rin');
+  await fireEvent.press(screen.getByText('Save profile'));
+}
 
 async function open(initialUrl: string) {
   const router = await renderRouter('./app', { initialUrl });
@@ -74,7 +97,7 @@ async function open(initialUrl: string) {
 }
 
 describe('route guard', () => {
-  it.each(['/', '/profile'])('sends a signed-out visitor of %s to sign-in', async (url) => {
+  it.each(['/', '/profile', '/today', '/settings', '/group/create', '/group/invite'])('sends a signed-out visitor of %s to sign-in', async (url) => {
     const router = await open(url);
 
     expect(await screen.findByText('Continue with Google')).toBeTruthy();
@@ -90,31 +113,40 @@ describe('route guard', () => {
     expect(router.getPathname()).toBe('/profile');
   });
 
-  it.each(['/', '/sign-in', '/profile'])('sends a returning user at %s home', async (url) => {
+  it.each(['/', '/sign-in', '/profile'])('sends a returning user at %s to Today', async (url) => {
     mockAuth.session = signedIn;
     jest.mocked(fetchProfile).mockResolvedValue(profile);
     const router = await open(url);
 
-    expect(await screen.findByText('Signed in as Rin')).toBeTruthy();
-    expect(router.getPathname()).toBe('/');
+    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(router.getPathname()).toBe('/today');
   });
 
-  it('goes from sign-in through profile setup to home, and back on sign out', async () => {
+  it('sends a returning user without a group to the Group tab', async () => {
+    mockAuth.session = signedIn;
+    jest.mocked(fetchProfile).mockResolvedValue(profile);
+    jest.mocked(fetchGroups).mockResolvedValue([]);
     const router = await open('/');
 
-    await fireEvent.press(await screen.findByText('Continue with Google'));
-    await fireEvent.changeText(await screen.findByLabelText('Name'), 'Rin');
-    await fireEvent.press(screen.getByText('Save profile'));
+    expect(await screen.findByText("You haven't joined a group yet.")).toBeTruthy();
+    expect(router.getPathname()).toBe('/group');
+  });
 
-    expect(await screen.findByText('Signed in as Rin')).toBeTruthy();
-    expect(router.getPathname()).toBe('/');
+  it('goes from sign-in through profile setup to the tabs, and back on sign out', async () => {
+    const router = await open('/');
+
+    await signInAndSaveProfile();
+
+    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(router.getPathname()).toBe('/today');
     expect(saveProfile).toHaveBeenCalledWith('user-a', {
       display_name: 'Rin',
       phone: null,
       timezone: 'Asia/Kolkata',
     });
 
-    await fireEvent.press(screen.getByText('Sign out'));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Settings' }));
+    await fireEvent.press(await screen.findByText('Sign out'));
 
     expect(await screen.findByText('Continue with Google')).toBeTruthy();
     expect(router.getPathname()).toBe('/sign-in');
@@ -137,7 +169,7 @@ describe('route guard', () => {
     expect(await screen.findByText("Couldn't open MedApp")).toBeTruthy();
     await fireEvent.press(screen.getByText('Try again'));
 
-    expect(await screen.findByText('Signed in as Rin')).toBeTruthy();
+    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
   });
 
   it('offers a retry when the session cannot be read', async () => {
@@ -155,10 +187,83 @@ describe('route guard', () => {
     mockAuth.session = signedIn;
     jest.mocked(fetchProfile).mockResolvedValue(profile);
     await open('/');
-    await screen.findByText('Signed in as Rin');
+    await screen.findByText(todayPlaceholder);
 
     await act(async () => mockAuth.emit('SIGNED_OUT', null));
 
     await waitFor(() => expect(screen.getByText('Continue with Google')).toBeTruthy());
+  });
+});
+
+describe('invite link', () => {
+  const link = '/group/join?code=abc123';
+
+  it('keeps the code through sign-in and profile setup, then asks before joining', async () => {
+    jest.mocked(fetchGroups).mockResolvedValueOnce([]).mockResolvedValue([fern]);
+    const router = await open(link);
+
+    expect(await screen.findByText('Continue with Google')).toBeTruthy();
+    expect(router.getPathname()).toBe('/sign-in');
+    expect(previewInvite).not.toHaveBeenCalled();
+    await signInAndSaveProfile();
+
+    expect(await screen.findByText('Join Fern family')).toBeTruthy();
+    expect(router.getPathname()).toBe('/group/join');
+    expect(screen.getByLabelText('Invite code').props.value).toBe('abc123');
+    expect(previewInvite).toHaveBeenCalledWith('abc123');
+    expect(joinGroup).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText('Join Fern family'));
+
+    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(router.getPathname()).toBe('/today');
+    expect(joinGroup).toHaveBeenCalledWith('abc123');
+  });
+
+  it('keeps the code while a signed-in user sets up their profile', async () => {
+    mockAuth.session = signedIn;
+    const router = await open(link);
+
+    expect(await screen.findByText('Your profile')).toBeTruthy();
+    expect(router.getPathname()).toBe('/profile');
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'Rin');
+    await fireEvent.press(screen.getByText('Save profile'));
+
+    expect(await screen.findByText('Join Fern family')).toBeTruthy();
+    expect(router.getPathname()).toBe('/group/join');
+  });
+
+  it('keeps what was typed when a link arrives during profile setup', async () => {
+    mockAuth.session = signedIn;
+    const router = await open('/');
+    await fireEvent.changeText(await screen.findByLabelText('Name'), 'Rin');
+
+    await act(async () => appRouter.push(link));
+
+    expect(router.getPathname()).toBe('/profile');
+    expect(screen.getByLabelText('Name').props.value).toBe('Rin');
+    await fireEvent.press(screen.getByText('Save profile'));
+    expect(await screen.findByText('Join Fern family')).toBeTruthy();
+  });
+
+  it('opens straight away for a user who is ready, and Close leaves them in the app', async () => {
+    mockAuth.session = signedIn;
+    jest.mocked(fetchProfile).mockResolvedValue(profile);
+    const router = await open(link);
+
+    expect(await screen.findByText('Join Fern family')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Close'));
+
+    expect(await screen.findByText('Members')).toBeTruthy();
+    expect(router.getPathname()).toBe('/group');
+  });
+
+  it('is not offered again after it has been closed', async () => {
+    const router = await open(link);
+    await signInAndSaveProfile();
+    await fireEvent.press(await screen.findByText('Close'));
+
+    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(router.getPathname()).toBe('/today');
   });
 });
