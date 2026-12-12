@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-12: claude, task #4 and phase 1 review
+**Done:** Google sign-in, profile setup, route guard. Codex reviewed phase 1; all 5 findings fixed (226 pgTAP, 63 Jest).
+**Watch out:** sign-in is untested live (Google values empty). Change dose status only through `set_dose_status(dose, status, revision)`. The Google sign-in library uses the legacy API per the builder; recheck when testing.
+**Next:** #5 groups (incl. remove member), then #6 dose generation.
+
 ## 2026-12-12: claude, task #3 (database and security)
 **Done:** 3 migrations, RLS on all tables, group/invite functions, 210 pgTAP tests. Security review by Opus; finding fixed.
 **Watch out:** email sign-up is off locally (Google only); turn it off in the cloud projects too. Sign-out must delete the push token (#11). Former members' names need a fallback. 15-minute push-nudge limit is still to do (#12).

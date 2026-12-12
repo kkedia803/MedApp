@@ -20,6 +20,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
 - [ ] #4 [claude] after: #1 ‖ #3. Google sign-in through Supabase Auth on Android; create the profile
   (name, timezone, optional phone) on first sign-in; sign out. **You:** create the Google Cloud OAuth client.
   Done: sign-in works on the emulator; profile row exists; tests for the profile form.
+  Code merged 2026-12-12; unticked until tested with real Google credentials (docs/SETUP.md).
 
 ## 2. Groups
 - [ ] #5 [claude] after: #3, #4. Create group, invite by code/link, join, member list, leave group (warn that it deletes your medicines there),
