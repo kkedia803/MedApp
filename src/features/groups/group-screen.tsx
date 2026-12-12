@@ -211,6 +211,17 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
           }}>
           <Message>{isMe(member) ? `${member.name} · You` : member.name}</Message>
           {member.isAdmin && <Message tone="muted">Admin</Message>}
+          <Button
+            label="View member"
+            accessibilityLabel={`View ${member.name}`}
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: '/member/[memberId]',
+                params: { memberId: member.userId, groupId: group.id },
+              })
+            }
+          />
           {amAdmin && !isMe(member) && removing !== member.userId && (
             <Button
               label="Remove"
