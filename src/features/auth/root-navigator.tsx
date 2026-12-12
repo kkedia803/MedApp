@@ -9,7 +9,7 @@ import { useTheme } from '@/theme/use-theme';
 
 import { useAuth } from './auth-provider';
 
-/** Signed out: sign-in. Signed in without a profile: profile setup. Otherwise: home. */
+/** Signed out: sign-in. Signed in without a profile: profile setup. Otherwise: the tabs. */
 export function RootNavigator() {
   const { status } = useAuth();
   const { colors } = useTheme();
@@ -28,7 +28,12 @@ export function RootNavigator() {
       </Stack.Protected>
       <Stack.Protected guard={status === 'ready'}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="group/create" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="group/invite" options={{ presentation: 'modal' }} />
       </Stack.Protected>
+      {/* Unguarded and last: it keeps the code of an invite link, then moves on. */}
+      <Stack.Screen name="group/join" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

@@ -6,7 +6,8 @@ import { useTheme } from '@/theme/use-theme';
 type Props = {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary';
+  /** `danger` is for confirming something destructive. */
+  variant?: 'primary' | 'secondary' | 'danger';
   busy?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
@@ -24,7 +25,9 @@ export function Button({
 }: Props) {
   const { colors, typography, spacing, radii, minTouchTarget } = useTheme();
   const inactive = busy || disabled;
-  const filled = variant === 'primary' && !inactive;
+  const filled = variant !== 'secondary' && !inactive;
+  const fill = variant === 'danger' ? colors.danger : colors.primary;
+  const onFill = variant === 'danger' ? colors.onDanger : colors.onPrimary;
 
   return (
     <Pressable
@@ -44,8 +47,8 @@ export function Button({
           paddingHorizontal: spacing.lg,
           paddingVertical: spacing.md,
           borderRadius: radii.control,
-          backgroundColor: filled ? colors.primary : colors.surface,
-          borderColor: filled ? colors.primary : colors.border,
+          backgroundColor: filled ? fill : colors.surface,
+          borderColor: filled ? fill : colors.border,
           opacity: pressed ? 0.8 : 1,
         },
       ]}>
@@ -54,7 +57,7 @@ export function Button({
           typography.label,
           styles.label,
           // Disabled text stays at full opacity so it remains readable.
-          { color: filled ? colors.onPrimary : inactive ? colors.mutedText : colors.text },
+          { color: filled ? onFill : inactive ? colors.mutedText : colors.text },
         ]}>
         {label}
       </Text>
