@@ -59,7 +59,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
 ## 7. Polish and install
 - [x] #16 [claude] after: #9. Moving a dose time from later today to an already-past time leaves no dose
   today; keep today's pending dose instead. Done: pgTAP case.
-- [ ] #13 [claude] History and streaks per member.
-- [ ] #14 [claude] Settings: edit profile, notification preferences, leave group, delete account (with data).
+- [x] #13 [claude] History and streaks per member.
+- [x] #14 [claude] Settings: edit profile, notification preferences, leave group, delete account (with data).
 - [ ] #15 [claude] EAS Android build (APK) shared by link, and EAS Update for fixes.
   Done: a family member can install from the link and receive an update.

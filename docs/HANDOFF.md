@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, tasks #13 and #14
+**Done:** history and streaks, edit profile, reminders on/off, leave group, delete account. 358 pgTAP, 310 Jest.
+**Watch out:** not tried on a device. History shows overdue pending doses as missed until #11. Delete account is permanent.
+**Next:** #11 and #12 need the user's Firebase file and Expo login; #15 needs the Expo login.
+
 ## 2026-12-13: claude, task #10 (group Today screen)
 **Done:** everyone's doses today, live via Realtime (member gets updates, outsider doesn't: checked against the local server). 340 pgTAP, 288 Jest.
 **Watch out:** the publication sends inserts and updates only. A reminder tap for another group's dose opens the active group. Not yet tried with two devices.
