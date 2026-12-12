@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-12: claude, task #3 (database and security)
+**Done:** 3 migrations, RLS on all tables, group/invite functions, 210 pgTAP tests. Security review by Opus; finding fixed.
+**Watch out:** email sign-up is off locally (Google only); turn it off in the cloud projects too. Sign-out must delete the push token (#11). Former members' names need a fallback. 15-minute push-nudge limit is still to do (#12).
+**Next:** #4 Google sign-in (needs the Google values in `.env` to test), then #5 groups incl. remove member.
+
 ## 2026-12-12: claude, wave 1 (tasks #1, #2)
 **Done:** Expo app + local Supabase (#1, Sonnet); design and theme tokens (#2, Codex, reviewed). App opens on the `momentum_test` emulator.
 **Watch out:** `npm run android` needs ANDROID_HOME and JAVA_HOME (Android Studio's jbr). Status bar icons are white on the light background. Phase 0 code has had no separate review.

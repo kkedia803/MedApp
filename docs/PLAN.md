@@ -77,6 +77,9 @@ WhatsApp messages (Business API), pill stock / refills, members without the app
 - 2026-12-12: (default) Any member can mark another member's dose Taken / Skipped, shown as "Marked by {name}" (caregivers).
 - 2026-12-12: (default) Push and WhatsApp messages never include medicine names; on-phone reminders do, hidden on the lock screen.
 - 2026-12-12: (default) Snooze is 10 minutes, at most twice, never past the 30-minute missed cutoff.
+- 2026-12-12: (default) Leaving a group deletes your medicines and doses there; admins can remove members.
+- 2026-12-12: (default) Invites: 1 use, 7 days by default; any member can create one.
+- 2026-12-12: (default) A dose can be marked from 1 hour before it is due; its owner can always correct someone else's record.
 
 ## Who does what
 - Planning and architecture: Claude Code on Opus (plan mode / `plan-feature`).

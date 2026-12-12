@@ -15,14 +15,15 @@ security rules and auth are reviewed before merge. Claude builds by default to s
   Done: `docs/DESIGN.md` plus a theme tokens file.
 
 ## 1. Data and security
-- [ ] #3 [claude] after: #1. Database migrations for all tables in PLAN.md, with RLS on every table.
+- [x] #3 [claude] after: #1. Database migrations for all tables in PLAN.md, with RLS on every table.
   Done: migrations apply on a fresh local DB; pgTAP tests prove members can read their group and outsiders can't.
 - [ ] #4 [claude] after: #1 ‖ #3. Google sign-in through Supabase Auth on Android; create the profile
   (name, timezone, optional phone) on first sign-in; sign out. **You:** create the Google Cloud OAuth client.
   Done: sign-in works on the emulator; profile row exists; tests for the profile form.
 
 ## 2. Groups
-- [ ] #5 [claude] after: #3, #4. Create group, invite by code/link, join, member list, leave group.
+- [ ] #5 [claude] after: #3, #4. Create group, invite by code/link, join, member list, leave group (warn that it deletes your medicines there),
+  and an admin-only "remove member" (database function + test).
   Done: two test users can end up in the same group; tests for join with expired/used codes.
 
 ## 3. Medicines
