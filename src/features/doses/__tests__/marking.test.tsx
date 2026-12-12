@@ -30,6 +30,14 @@ const mockDb = {
   /** The next change is refused with this code. */
   refusal: null as string | null,
   calls: [] as { p_dose_id: string; p_status: string; p_revision: number }[],
+  /** The open Realtime channels. */
+  channels: new Set<MockChannel>(),
+};
+
+type MockChannel = {
+  /** A dose or medicine changed. */
+  change: () => void;
+  status: (status: string) => void;
 };
 
 jest.mock('@/lib/supabase', () => {
@@ -85,9 +93,29 @@ jest.mock('@/lib/supabase', () => {
     return { data: { ...row }, error: null };
   }
 
+  function channel() {
+    const each = {
+      change: () => {},
+      status: (_status: string) => {},
+      on: (type: string, _filter: unknown, listener: () => void) => {
+        if (type === 'postgres_changes') each.change = listener;
+        return each;
+      },
+      subscribe: (callback: (status: string) => void) => {
+        each.status = callback;
+        mockDb.channels.add(each);
+        return each;
+      },
+    };
+    return each;
+  }
+
   return {
     supabase: {
       from,
+      channel,
+      removeChannel: (each: MockChannel) => mockDb.channels.delete(each),
+      realtime: { setAuth: async () => {} },
       rpc: (_name: string, args: (typeof mockDb.calls)[number]) => ({
         abortSignal: async () => setStatus(args),
       }),
@@ -152,6 +180,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
   Object.assign(mockDb, { readsFail: false, offline: false, refusal: null, calls: [] });
+  mockDb.channels.clear();
   mockDb.doses = [
     dose('Morning', 'rin', '2030-01-01T08:00:00Z'),
     dose('Yesterday', 'rin', '2029-12-31T08:00:00Z'),
@@ -176,7 +205,11 @@ async function today() {
 }
 
 describe('Today', () => {
-  it('shows your own doses for today, earliest first, with who recorded them', async () => {
+  beforeEach(() => {
+    mockDb.doses = mockDb.doses.filter((each) => each.for_user_id === 'rin');
+  });
+
+  it('shows your own doses first, earliest first, with who recorded them', async () => {
     mockDb.doses = [
       dose('Night', 'rin', '2030-01-01T21:00:00Z'),
       dose('Morning', 'rin', '2030-01-01T08:00:00Z', takenBy('ari', '2030-01-01T08:05:00Z')),
@@ -184,18 +217,22 @@ describe('Today', () => {
       dose('Yesterday', 'rin', '2029-12-31T23:59:00Z'),
       dose('Tomorrow', 'rin', '2030-01-02T00:00:00Z'),
       dose('Evening', 'ari', '2030-01-01T09:30:00Z'),
+      dose('Early', 'ari', '2030-01-01T01:30:00Z'),
     ];
     await today();
 
     expect(screen.getByText('Tuesday, 1 January')).toBeTruthy();
+    // Ari's are on Ari's clock.
     expect(screen.getAllByText(/ · 1 tablet$/).map((each) => each.props.children)).toEqual([
       '8:00 AM · Morning · 1 tablet',
       '8:30 AM · Gone · 1 tablet',
       '9:00 PM · Night · 1 tablet',
+      '7:00 AM · Early · 1 tablet',
+      '3:00 PM · Evening · 1 tablet',
     ]);
     expect(screen.getByText('Marked by Ari at 8:05 AM')).toBeTruthy();
     expect(screen.getByText('Marked by a former member at 8:35 AM')).toBeTruthy();
-    expect(screen.getByLabelText('Pending')).toBeTruthy();
+    expect(screen.getAllByLabelText('Pending')).toHaveLength(3);
     expect(screen.getAllByLabelText('Taken')).toHaveLength(2);
   });
 
@@ -304,7 +341,7 @@ describe('Today', () => {
 
     await pressLabel('Mark Morning at 8:00 AM as taken');
 
-    expect(await find('No doses today.')).toBeTruthy();
+    expect(await find('No doses scheduled today.')).toBeTruthy();
     expect(announce).toHaveBeenCalledWith('Morning at 8:00 AM. This dose is no longer scheduled.');
   });
 
@@ -374,16 +411,140 @@ describe('Today', () => {
     expect(screen.queryByText("Couldn't load today's doses.")).toBeNull();
   });
 
-  it('offers the medicines when there is nothing today, and your own detail', async () => {
+  it('offers the medicines when nobody has a dose today', async () => {
     mockDb.doses = [];
-    const router = await today();
-    expect(await find('No doses today.')).toBeTruthy();
-    expect(screen.getByText('View medicines')).toBeTruthy();
+    const router = await open('/today');
 
-    await press('View doses');
+    expect(await find('No doses scheduled today.')).toBeTruthy();
+    await press('View medicines');
+
+    expect(router.getPathname()).toBe('/medicines');
+  });
+
+  it('keeps members with nothing today, and opens their detail', async () => {
+    const router = await today();
+
+    expect(screen.getByText('Ari')).toBeTruthy();
+    expect(screen.getByText('No doses today.')).toBeTruthy();
+
+    await pressLabel("View Ari's doses and medicines");
 
     expect(await find("Today's doses")).toBeTruthy();
-    expect(router.getPathname()).toBe('/member/rin');
+    expect(router.getPathname()).toBe('/member/ari');
+  });
+});
+
+describe("the group on Today", () => {
+  const status = (value: string) =>
+    act(async () => mockDb.channels.forEach((channel) => channel.status(value)));
+
+  it('asks before marking another member’s dose', async () => {
+    await today();
+
+    await pressLabel("Mark Ari's Evening at 3:00 PM as taken");
+
+    expect(screen.getByText("Mark Ari's 3:00 PM Evening (1 tablet) as taken?")).toBeTruthy();
+    expect(mockDb.calls).toEqual([]);
+  });
+
+  it('shows changes made by others as they arrive', async () => {
+    await today();
+    Object.assign(row('Evening'), takenBy('ari', '2030-01-01T08:59:00Z'));
+
+    await act(async () => mockDb.channels.forEach((channel) => channel.change()));
+    await later(1000);
+
+    expect(await find('Marked by Ari at 2:29 PM')).toBeTruthy();
+  });
+
+  it('keeps the rows when updates stop, and reconnects', async () => {
+    await today();
+
+    await status('CHANNEL_ERROR');
+
+    expect(screen.getByText('Updates paused. Last updated 9:00 AM.')).toBeTruthy();
+    expect(screen.getByText('8:00 AM · Morning · 1 tablet')).toBeTruthy();
+
+    Object.assign(row('Morning'), takenBy('ari', '2030-01-01T08:59:00Z'));
+    const [before] = mockDb.channels;
+    await press('Reconnect');
+    await status('SUBSCRIBED');
+
+    expect(await find('Marked by Ari at 8:59 AM')).toBeTruthy();
+    expect(screen.queryByText(/^Updates paused/)).toBeNull();
+    expect(mockDb.channels.size).toBe(1);
+    expect(mockDb.channels.has(before)).toBe(false);
+  });
+
+  it('keeps the rows when a reload fails', async () => {
+    await today();
+    mockDb.readsFail = true;
+
+    await status('SUBSCRIBED');
+    await later(1000);
+
+    expect(await find(/^Updates paused/)).toBeTruthy();
+    expect(screen.getByText('8:00 AM · Morning · 1 tablet')).toBeTruthy();
+  });
+});
+
+describe('tapping a reminder', () => {
+  const tap = (actionIdentifier: string) =>
+    ({
+      actionIdentifier,
+      notification: {
+        date: NOW,
+        request: {
+          identifier: 'dose-Morning',
+          content: {
+            data: {
+              doseId: 'Morning',
+              userId: 'rin',
+              revision: 0,
+              scheduledAt: NOW,
+              medicine: 'Morning',
+            },
+          },
+        },
+      },
+    }) as unknown as Notifications.NotificationResponse;
+
+  /** Delivers a tap to whoever is listening. */
+  const deliver = (response: Notifications.NotificationResponse) =>
+    act(async () => {
+      for (const [listener] of jest.mocked(Notifications.addNotificationResponseReceivedListener)
+        .mock.calls) {
+        listener(response);
+      }
+    });
+
+  it('opens Today from another screen', async () => {
+    const router = await open('/member/ari?groupId=fern');
+    await find("Today's doses");
+
+    await deliver(tap(Notifications.DEFAULT_ACTION_IDENTIFIER));
+
+    expect(router.getPathname()).toBe('/today');
+    expect(Notifications.clearLastNotificationResponse).toHaveBeenCalled();
+  });
+
+  it('opens Today when the tap started the app', async () => {
+    jest
+      .mocked(Notifications.getLastNotificationResponse)
+      .mockReturnValueOnce(tap(Notifications.DEFAULT_ACTION_IDENTIFIER));
+
+    const router = await open('/settings');
+
+    expect(await find('You · Rin')).toBeTruthy();
+    expect(router.getPathname()).toBe('/today');
+  });
+
+  it('stays put for the Taken and Snooze buttons', async () => {
+    const router = await open('/settings');
+
+    await deliver(tap('snooze'));
+
+    expect(router.getPathname()).toBe('/settings');
   });
 });
 

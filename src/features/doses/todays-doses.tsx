@@ -4,7 +4,6 @@ import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { useAuth } from '@/features/auth/auth-provider';
 
-import { dosesToday } from './dose-rules';
 import { MemberDoses } from './member-doses';
 import { useDoses, useNow } from './use-doses';
 
@@ -13,8 +12,6 @@ type Props = {
   memberId: string;
   /** Shown above the rows, whether or not they have loaded. */
   heading: ReactNode;
-  /** Shown under "No doses today." */
-  empty?: ReactNode;
 };
 
 /** Loads and shows one member's doses for today. Key it by group and member. */
@@ -27,7 +24,7 @@ export function TodaysDoses(props: Props) {
 
 type ViewerProps = Props & { viewerId: string; timezone: string };
 
-function Doses({ groupId, memberId, heading, empty, viewerId, timezone }: ViewerProps) {
+function Doses({ groupId, memberId, heading, viewerId, timezone }: ViewerProps) {
   const { data, failed, queued, refresh, refreshQueue } = useDoses(groupId, viewerId, memberId);
   const now = useNow();
   const member = data?.members.find((each) => each.userId === memberId);
@@ -43,19 +40,16 @@ function Doses({ groupId, memberId, heading, empty, viewerId, timezone }: Viewer
       )}
       {!data && !failed && <Message>{"Loading today's doses…"}</Message>}
       {data && member && (
-        <>
-          <MemberDoses
-            member={member}
-            members={data.members}
-            viewer={{ id: viewerId, timezone }}
-            doses={data.doses}
-            queued={queued}
-            now={now}
-            onChanged={refresh}
-            onQueueChanged={refreshQueue}
-          />
-          {dosesToday(data.doses, member.userId, member.timezone, now).length === 0 && empty}
-        </>
+        <MemberDoses
+          member={member}
+          members={data.members}
+          viewer={{ id: viewerId, timezone }}
+          doses={data.doses}
+          queued={queued}
+          now={now}
+          onChanged={refresh}
+          onQueueChanged={refreshQueue}
+        />
       )}
     </>
   );

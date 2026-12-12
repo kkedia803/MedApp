@@ -5,6 +5,7 @@ import { ActivityIndicator } from 'react-native';
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { Screen } from '@/components/screen';
+import { useOpenTodayOnTap } from '@/features/reminders/use-open-today-on-tap';
 import { useTheme } from '@/theme/use-theme';
 
 import { useAuth } from './auth-provider';
@@ -13,6 +14,7 @@ import { useAuth } from './auth-provider';
 export function RootNavigator() {
   const { status } = useAuth();
   const { colors } = useTheme();
+  useOpenTodayOnTap(status === 'ready');
 
   if (status === 'loading') return <Opening />;
   if (status === 'error') return <CouldNotOpen />;

@@ -9,12 +9,14 @@ import { onDosesChanged } from '@/features/reminders/events';
 import { queuedFor } from '@/features/reminders/store';
 
 import { fetchDoses } from './doses-api';
+import { watchGroupDoses } from './live-doses';
 
 /**
  * A group's members and recent doses (one member's with `userId`), and the
- * viewer's marks still waiting to be sent. Reloads when the screen or app comes
- * to the front, and when a queued mark is settled. The component must be keyed
- * by the group and member.
+ * viewer's marks still waiting to be sent. While the screen is in front it
+ * reloads as the group's doses change; also when the screen or app comes to the
+ * front, and when a queued mark is settled. The component must be keyed by the
+ * group and member.
  */
 export function useDoses(groupId: string, viewerId: string, userId?: string) {
   const load = useCallback(async () => {
@@ -22,10 +24,12 @@ export function useDoses(groupId: string, viewerId: string, userId?: string) {
       fetchMembers(groupId),
       fetchDoses(groupId, Date.now(), userId),
     ]);
-    return { members, doses };
+    return { members, doses, loadedAt: Date.now() };
   }, [groupId, userId]);
   const { data, failed, reload } = useLoad(load);
   const [queued, setQueued] = useState<ReadonlyMap<string, MarkStatus>>(new Map());
+  const [live, setLive] = useState(true);
+  const [connection, setConnection] = useState(0);
 
   const refreshQueue = useCallback(async () => {
     // On failure the rows keep what they last knew.
@@ -54,7 +58,24 @@ export function useDoses(groupId: string, viewerId: string, userId?: string) {
     }, [refresh]),
   );
 
-  return { data, failed, queued, refresh, refreshQueue };
+  useFocusEffect(
+    useCallback(
+      () => watchGroupDoses(groupId, refresh, setLive),
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- a new `connection` resubscribes
+      [groupId, refresh, connection],
+    ),
+  );
+
+  /** Subscribes afresh and reloads. */
+  const reconnect = useCallback(() => {
+    setConnection((previous) => previous + 1);
+    return refresh();
+  }, [refresh]);
+
+  /** The rows may be out of date. */
+  const paused = data !== undefined && (failed || !live);
+
+  return { data, failed, paused, queued, refresh, refreshQueue, reconnect };
 }
 
 /** The time, updated often enough to open and close the undo and early limits. */

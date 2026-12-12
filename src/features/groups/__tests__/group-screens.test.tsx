@@ -19,6 +19,7 @@ import { activeGroupKey } from '../groups-provider';
 
 // The real routes, signed in as Rin, with the database functions replaced.
 
+jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
 jest.mock('@/features/reminders/engine', () => ({
   clearReminders: jest.fn(async () => {}),
   handleResponse: jest.fn(async () => {}),
@@ -53,7 +54,7 @@ const fern = { id: 'fern', name: 'Fern family' };
 const oak = { id: 'oak', name: 'Oak family' };
 const rin: Member = { userId: 'rin', name: 'Rin', isAdmin: true, timezone: 'UTC' };
 const ari: Member = { userId: 'ari', name: 'Ari', isAdmin: false, timezone: 'UTC' };
-const noDoses = 'No doses today.';
+const noDoses = 'No doses scheduled today.';
 const offline = () => Promise.reject(new Error('offline'));
 const refused = (code: string) => Promise.reject(Object.assign(new Error('refused'), { code }));
 
