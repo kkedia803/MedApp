@@ -74,9 +74,12 @@ WhatsApp messages (Business API), pill stock / refills, members without the app
 - 2026-12-12: (default) Any group member can add or edit medicines for any member; each medicine shows who added it.
 - 2026-12-12: (default) All medicines are visible to the whole group; a "private" flag can come later.
 - 2026-12-12: (default) Missed after 30 minutes; nudges limited to one per dose per 15 minutes.
+- 2026-12-12: (default) Any member can mark another member's dose Taken / Skipped, shown as "Marked by {name}" (caregivers).
+- 2026-12-12: (default) Push and WhatsApp messages never include medicine names; on-phone reminders do, hidden on the lock screen.
+- 2026-12-12: (default) Snooze is 10 minutes, at most twice, never past the 30-minute missed cutoff.
 
 ## Who does what
 - Planning and architecture: Claude Code on Opus (plan mode / `plan-feature`).
-- Implementation: Claude Code on Sonnet for `[claude]` tasks; Codex on GPT-6.2 Sol for `[codex]` tasks.
+- Implementation: Claude Code on Sonnet by default, to spare Codex's usage limit.
 - UI/UX design: Codex `codex -p ui` (GPT-6.2 Astra) or Claude Design.
-- Every change is reviewed by the other agent before merge.
+- Review once per phase (Codex), not per task; security rules and auth are reviewed before merge.
