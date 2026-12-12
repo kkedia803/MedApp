@@ -19,6 +19,8 @@ const SNOOZES = 'medapp.reminders.snoozes';
 const HANDLED = 'medapp.reminders.handled';
 const PROMPT = 'medapp.reminders.promptDismissed';
 const HANDLED_KEPT = 100;
+/** Per person, and kept through sign out. */
+const offKey = (userId: string) => `medapp.reminders.off.${userId}`;
 
 async function read<T>(key: string, fallback: T): Promise<T> {
   const value = await AsyncStorage.getItem(key);
@@ -67,6 +69,19 @@ export async function markHandled(key: string): Promise<void> {
 
 /** On sign out. Queued taps stay: they are sent only when that person is back. */
 export const clearReminderState = () => AsyncStorage.multiRemove([SNOOZES, HANDLED]);
+
+/** Whether this person turned reminders off on this phone. */
+export const areRemindersOff = async (userId: string) =>
+  (await AsyncStorage.getItem(offKey(userId))) !== null;
+
+export const setRemindersOff = (userId: string, off: boolean) =>
+  off ? AsyncStorage.setItem(offKey(userId), '1') : AsyncStorage.removeItem(offKey(userId));
+
+/** For a deleted account: its unsent marks and preference. */
+export async function forgetUser(userId: string): Promise<void> {
+  await writeQueue((await readQueue()).filter((each) => each.userId !== userId));
+  await setRemindersOff(userId, false);
+}
 
 export const isPromptDismissed = async () => (await AsyncStorage.getItem(PROMPT)) !== null;
 export const dismissPrompt = () => AsyncStorage.setItem(PROMPT, '1');

@@ -48,6 +48,7 @@ jest.mock('../groups-api', () => ({
 }));
 jest.mock('@/features/doses/doses-api', () => ({ fetchDoses: jest.fn(async () => []) }));
 jest.mock('@/features/medicines/medicines-api', () => ({ fetchMedicines: jest.fn(async () => []) }));
+jest.mock('@/features/settings/account-api', () => ({ deleteAccount: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
 const fern = { id: 'fern', name: 'Fern family' };

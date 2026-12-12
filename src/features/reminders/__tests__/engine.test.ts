@@ -5,16 +5,18 @@ import { currentUser, fetchDoseState, fetchReminderDoses, setDoseStatus } from '
 import {
   cancelQueuedMark,
   clearReminders,
+  forgetReminders,
   handleResponse,
   markDose,
   OFFLINE_NOTICE,
+  setReminders,
   STALE_NOTICE,
   syncReminders,
   undoDose,
 } from '../engine';
 import { onDosesChanged } from '../events';
 import { identifierFor } from '../plan';
-import { queuedFor, readQueue, readSnoozes, writeQueue } from '../store';
+import { areRemindersOff, queuedFor, readQueue, readSnoozes, writeQueue } from '../store';
 import type { ReminderData, ReminderDose } from '../types';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -538,5 +540,77 @@ describe('syncReminders', () => {
     await clearReminders();
 
     expect(scheduled.size).toBe(0);
+  });
+});
+
+describe('reminders turned off', () => {
+  it('takes them all away at once, and does not bring them back', async () => {
+    await syncReminders();
+    shown.set(identifierFor('two'), { identifier: identifierFor('two'), content: {}, trigger: null });
+
+    await setReminders('rin', false);
+
+    expect(scheduled.size).toBe(0);
+    expect(shown.size).toBe(0);
+    expect(await syncReminders()).toEqual({ upcoming: false });
+    expect(scheduled.size).toBe(0);
+  });
+
+  it('still sends queued marks', async () => {
+    await setReminders('rin', false);
+    await writeQueue([
+      { doseId: 'one', userId: 'rin', revision: 3, status: 'taken', tappedAt: start },
+    ]);
+
+    await syncReminders();
+
+    expect(setDoseStatus).toHaveBeenCalledWith('one', 'taken', 3, start);
+    expect(await readQueue()).toEqual([]);
+  });
+
+  it('does not put back the reminder of a withdrawn mark', async () => {
+    await setReminders('rin', false);
+    await writeQueue([
+      { doseId: 'one', userId: 'rin', revision: 3, status: 'taken', tappedAt: start },
+    ]);
+
+    await cancelQueuedMark({ ...dose, id: 'one' }, 'rin');
+
+    expect(scheduled.size).toBe(0);
+  });
+
+  it('is one person\u2019s choice, kept through sign out', async () => {
+    await setReminders('ari', false);
+    await clearReminders();
+
+    await syncReminders();
+
+    expect(scheduled.size).toBe(1);
+    expect(await areRemindersOff('ari')).toBe(true);
+  });
+
+  it('come back when turned on again', async () => {
+    await setReminders('rin', false);
+    await setReminders('rin', true);
+
+    await syncReminders();
+
+    expect(scheduled.size).toBe(1);
+  });
+
+  it('forgets a deleted account\u2019s marks and choice, and cancels its reminders', async () => {
+    await syncReminders();
+    await setReminders('gone', false);
+    const mark = { revision: 0, status: 'taken' as const, tappedAt: start };
+    await writeQueue([
+      { ...mark, doseId: 'a', userId: 'gone' },
+      { ...mark, doseId: 'b', userId: 'ari' },
+    ]);
+
+    await forgetReminders('gone');
+
+    expect(scheduled.size).toBe(0);
+    expect(await areRemindersOff('gone')).toBe(false);
+    expect((await readQueue()).map((each) => each.userId)).toEqual(['ari']);
   });
 });

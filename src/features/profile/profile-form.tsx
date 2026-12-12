@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/button';
 import { LabeledField } from '@/components/labeled-field';
@@ -11,13 +11,24 @@ import { TimeZonePicker } from './time-zone-picker';
 type Props = {
   initialValues: ProfileFormValues;
   onSubmit: (profile: ProfileInput) => Promise<void>;
+  /** Told whether anything differs from `initialValues` as they were first given. */
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
-export function ProfileForm({ initialValues, onSubmit }: Props) {
+export function ProfileForm({ initialValues, onSubmit, onDirtyChange }: Props) {
+  const [initial] = useState(initialValues);
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState<ProfileErrors>({});
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  const dirty =
+    values.displayName !== initial.displayName ||
+    values.timezone !== initial.timezone ||
+    values.phone !== initial.phone;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   function set(field: keyof ProfileFormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
