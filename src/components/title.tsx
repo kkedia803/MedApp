@@ -1,12 +1,13 @@
-import { Text } from 'react-native';
+import type { Ref } from 'react';
+import { type HostInstance, Text } from 'react-native';
 
 import { useTheme } from '@/theme/use-theme';
 
-export function Title({ children }: { children: string }) {
+export function Title({ children, ref }: { children: string; ref?: Ref<HostInstance> }) {
   const { colors, typography } = useTheme();
 
   return (
-    <Text accessibilityRole="header" style={[typography.title, { color: colors.text }]}>
+    <Text ref={ref} accessibilityRole="header" style={[typography.title, { color: colors.text }]}>
       {children}
     </Text>
   );

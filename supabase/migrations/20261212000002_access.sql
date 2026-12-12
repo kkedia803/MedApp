@@ -111,10 +111,9 @@ grant select, delete on public.schedules to authenticated;
 grant insert (medicine_id, time_of_day, days_of_week) on public.schedules to authenticated;
 grant update (time_of_day, days_of_week) on public.schedules to authenticated;
 
--- Doses are created by the server. Users only change the status; acted_by and
--- acted_at are filled in by a trigger.
+-- Doses are created by the server. Users change them only through set_dose_status
+-- (below), so there is no insert or update grant.
 grant select on public.doses to authenticated;
-grant update (status) on public.doses to authenticated;
 
 -- Push nudges are recorded by the server, which rate-limits them. The app records
 -- only that it opened WhatsApp.
@@ -186,10 +185,6 @@ create policy "members remove schedules" on public.schedules
 create policy "members read doses" on public.doses
   for select to authenticated
   using (private.is_group_member(group_id));
-create policy "members record doses" on public.doses
-  for update to authenticated
-  using (private.is_group_member(group_id))
-  with check (private.is_group_member(group_id));
 
 create policy "members read nudges" on public.nudges
   for select to authenticated
@@ -215,3 +210,88 @@ create policy "owner updates push tokens" on public.push_tokens
 create policy "owner removes push tokens" on public.push_tokens
   for delete to authenticated
   using (user_id = (select auth.uid()));
+
+---------------------------------------------------------------------------
+-- Recording doses
+---------------------------------------------------------------------------
+
+-- The only way an app user changes a dose: take, skip, undo or correct. p_revision
+-- is the revision the caller was looking at. If the dose has been recorded, undone
+-- or corrected since, this fails (PT409) instead of overwriting that. Server jobs
+-- update the table directly, and only they set `missed`.
+create function public.set_dose_status(p_dose_id uuid, p_status text, p_revision integer)
+returns public.doses
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_uid uuid := auth.uid();
+  v_dose public.doses;
+  v_owner_correcting boolean;
+begin
+  if v_uid is null then
+    raise exception 'not signed in' using errcode = '42501';
+  end if;
+  if p_status = 'missed' then
+    raise exception 'only the server can mark a dose missed' using errcode = '42501';
+  end if;
+  if p_status is null or p_status not in ('pending', 'taken', 'skipped') or p_revision is null then
+    raise exception 'a status and the revision seen are required' using errcode = '22023';
+  end if;
+
+  -- The row lock makes concurrent calls take turns, each seeing the latest record.
+  select * into v_dose from public.doses
+  where id = p_dose_id and private.is_group_member(group_id)
+  for update;
+  if not found then
+    raise exception 'dose not found' using errcode = 'PT404';
+  end if;
+
+  -- A repeat (double tap, stale confirm) keeps the first record.
+  if p_status = v_dose.status then
+    return v_dose;
+  end if;
+  if p_revision <> v_dose.revision then
+    raise exception 'this dose changed since you loaded it' using errcode = 'PT409';
+  end if;
+
+  -- The dose owner can always correct a record that someone else made.
+  v_owner_correcting := v_dose.status in ('taken', 'skipped')
+    and v_dose.for_user_id = v_uid
+    and v_dose.acted_by is distinct from v_uid;
+
+  if p_status in ('taken', 'skipped') then
+    if v_dose.scheduled_at > now() + interval '1 hour' then
+      raise exception 'this dose is not due yet' using errcode = 'PT422';
+    end if;
+    if v_dose.status not in ('pending', 'missed') and not v_owner_correcting then
+      raise exception 'dose already recorded' using errcode = 'PT409';
+    end if;
+    update public.doses set status = p_status, acted_by = v_uid, acted_at = now()
+    where id = p_dose_id
+    returning * into v_dose;
+    return v_dose;
+  end if;
+
+  -- Undo (back to pending): your own record within 5 minutes, or the owner
+  -- correcting someone else's at any time.
+  if v_dose.status not in ('taken', 'skipped')
+    or (not v_owner_correcting and (
+      v_dose.acted_by is distinct from v_uid
+      or v_dose.acted_at < now() - interval '5 minutes'
+    )) then
+    raise exception 'this dose cannot be undone' using errcode = 'PT409';
+  end if;
+  update public.doses set
+    status = case
+      when scheduled_at <= now() - interval '30 minutes' then 'missed'
+      else 'pending'
+    end,
+    acted_by = null,
+    acted_at = null
+  where id = p_dose_id
+  returning * into v_dose;
+  return v_dose;
+end;
+$$;
+
+revoke all on function public.set_dose_status(uuid, text, integer) from public, anon;
+grant execute on function public.set_dose_status(uuid, text, integer) to authenticated;

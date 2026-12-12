@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import type { Ref } from 'react';
+import { type HostInstance, Pressable, StyleSheet, Text } from 'react-native';
 
 import { useTheme } from '@/theme/use-theme';
 
@@ -9,6 +10,7 @@ type Props = {
   busy?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
+  ref?: Ref<HostInstance>;
 };
 
 export function Button({
@@ -18,6 +20,7 @@ export function Button({
   busy = false,
   disabled = false,
   accessibilityLabel,
+  ref,
 }: Props) {
   const { colors, typography, spacing, radii, minTouchTarget } = useTheme();
   const inactive = busy || disabled;
@@ -25,6 +28,7 @@ export function Button({
 
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: inactive, busy }}

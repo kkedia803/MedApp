@@ -36,7 +36,7 @@ WhatsApp messages (Business API), pill stock / refills, members without the app
 - `group_invites`: code, group_id, created_by, expires_at, max_uses, uses
 - `medicines`: id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active
 - `schedules`: id, medicine_id, time_of_day, days_of_week (empty = every day)
-- `doses`: id, medicine_id, for_user_id, scheduled_at (UTC), status (`pending` | `taken` | `skipped` | `missed`), acted_at, acted_by
+- `doses`: id, medicine_id, for_user_id, scheduled_at (UTC), status (`pending` | `taken` | `skipped` | `missed`), acted_at, acted_by, revision
 - `nudges`: id, dose_id, from_user_id, to_user_id, channel (`push` | `whatsapp`), created_at
 - `push_tokens`: user_id, token, platform, updated_at
 
@@ -46,6 +46,8 @@ WhatsApp messages (Business API), pill stock / refills, members without the app
   and daily via pg_cron.
 - **Reminders:** each phone schedules local notifications for its owner's upcoming
   doses, with Taken / Snooze actions. Taken updates the dose row.
+- **Recording:** the app calls `set_dose_status` with the dose's `revision` it was
+  showing; if someone recorded or undid it since, the call fails and the app reloads.
 - **Missed:** pg_cron runs every 5 minutes; a dose still `pending` 30 minutes after
   `scheduled_at` becomes `missed`, and the group gets a push alert.
 - **Today screen:** every member's doses for today with status, kept live with Realtime.

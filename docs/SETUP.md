@@ -83,10 +83,33 @@ In a development build the Metro terminal prints `Google sign-in failed:` with a
 - A message about the audience or provider: step 8 or 9 was missed.
 - A network error: run step 12 again.
 
-## Cloud projects and release builds
+## Environments and credentials
 
-- In each Supabase cloud project: **Authentication → Sign In / Providers → Google**, enable
-  it and enter the Web client ID and secret. Turn the **Email** provider off.
-- A release build is signed with a different key (task #15). Create another **Android** client
-  with that key's SHA-1. The debug key above is the same in every React Native project, so
-  never ship an APK signed with it.
+The steps above set up **development only**. Production gets its own Google Cloud project,
+because the debug key is the same in every React Native project: anything that trusts it can
+be imitated. Never add the debug SHA-1 to the production project, and never reuse a client ID
+or secret between development and production.
+
+| Environment | Google Cloud project | Web client (ID and secret) | Android client's signing key | Where the values go |
+|---|---|---|---|---|
+| Local Supabase | `MedApp` | `MedApp Web` | debug | `.env` |
+| `medapp-dev` (cloud) | `MedApp` | the same `MedApp Web` | debug | `medapp-dev` dashboard; app values in the development build's environment |
+| `medapp-prod` (cloud) | `MedApp Prod` | its own `MedApp Prod Web` | **release only** | `medapp-prod` dashboard; app values in the release build's environment |
+
+In each cloud Supabase project: **Authentication → Sign In / Providers → Google**, enable it
+and enter that row's Web client ID and secret. Turn the **Email** provider off.
+
+### Production (needs the release key, task #15)
+
+1. Create a second Google Cloud project, `MedApp Prod`, and repeat steps 1–3 there. On
+   **Audience**, choose **Publish app**.
+2. Create a **Web application** client, `MedApp Prod Web`.
+3. Create one **Android** client with package `com.kkedia.medapp` and the SHA-1 of the release
+   key (`eas credentials` shows it once task #15 has created the key). Add no other key.
+4. Enter the production Web client ID and secret in the `medapp-prod` dashboard. Give the
+   release build the `medapp-prod` URL and publishable key, and the production Web client ID
+   as `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`. The secret never goes into the app, and production
+   values do not go into your local `.env`.
+
+`npm run android` and any other build signed with the debug key must not use production
+values, and an APK signed with the debug key must never be shared.

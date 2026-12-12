@@ -1,7 +1,7 @@
 -- Who may write what: outsiders, forgery, and rows that must agree with each other.
 begin;
 \ir fixtures.psql
-select plan(65);
+select plan(67);
 
 ---------------------------------------------------------------------------
 -- Outsider writes against Fern
@@ -20,8 +20,8 @@ select is_empty($$update public.schedules set time_of_day = '10:00' where id = t
   'outsider cannot edit a schedule');
 select is_empty($$delete from public.schedules where id = tests.fern_schedule() returning 1$$,
   'outsider cannot delete a schedule');
-select is_empty($$update public.doses set status = 'taken' where id = tests.pending_dose() returning 1$$,
-  'outsider cannot record a dose');
+select throws_ok($$select public.set_dose_status(tests.pending_dose(), 'taken', 0)$$,
+  'PT404', null, 'outsider cannot record a dose');
 select throws_ok($$insert into public.nudges (dose_id, to_user_id, channel)
   values (tests.pending_dose(), tests.bob(), 'whatsapp')$$, '42501', null, 'outsider cannot nudge');
 select is_empty($$delete from public.group_invites where code = 'fern-code' returning 1$$,
@@ -80,6 +80,9 @@ select throws_ok($$update public.schedules set medicine_id = tests.oak_med()$$,
 select throws_ok($$insert into public.doses (medicine_id, group_id, for_user_id, scheduled_at)
   values (tests.fern_med(), tests.fern(), tests.bob(), now() + interval '1 day')$$, '42501', null, 'cannot create doses');
 select throws_ok($$delete from public.doses$$, '42501', null, 'cannot delete doses');
+select throws_ok($$update public.doses set status = 'taken'$$,
+  '42501', null, 'cannot set a status without saying which revision was seen');
+select throws_ok($$update public.doses set revision = 0$$, '42501', null, 'cannot rewind the revision');
 select throws_ok($$update public.doses set acted_by = tests.alice()$$, '42501', null, 'cannot forge acted_by');
 select throws_ok($$update public.doses set acted_at = now()$$, '42501', null, 'cannot forge acted_at');
 select throws_ok($$update public.doses set for_user_id = tests.alice()$$, '42501', null, 'cannot reassign a dose');

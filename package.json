@@ -13,7 +13,7 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts"
+    "db:types": "supabase gen types typescript --local --schema public > src/lib/database.types.ts.tmp && test -s src/lib/database.types.ts.tmp && mv src/lib/database.types.ts.tmp src/lib/database.types.ts || { rm -f src/lib/database.types.ts.tmp; exit 1; }"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

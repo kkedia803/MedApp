@@ -1,13 +1,29 @@
-import { useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  FlatList,
+  type HostInstance,
+  Modal,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { LabeledField } from '@/components/labeled-field';
 import { Message } from '@/components/message';
+import { Title } from '@/components/title';
 import { useTheme } from '@/theme/use-theme';
 
 import { searchTimeZones } from './time-zones';
+
+// Android ignores focus requests while the modal is still sliding away.
+export const REFOCUS_DELAY_MS = 500;
+
+function focusForScreenReader(target: HostInstance | null) {
+  if (target) AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
+}
 
 type Props = {
   value: string;
@@ -20,16 +36,24 @@ export function TimeZonePicker({ value, onChange, error, disabled }: Props) {
   const { colors, spacing, minTouchTarget } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const heading = useRef<HostInstance>(null);
+  const trigger = useRef<HostInstance>(null);
+  const refocus = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  useEffect(() => () => clearTimeout(refocus.current), []);
+
+  // Selection, Close and Android Back all end here.
   function close() {
     setOpen(false);
     setQuery('');
+    refocus.current = setTimeout(() => focusForScreenReader(trigger.current), REFOCUS_DELAY_MS);
   }
 
   return (
     <View style={{ gap: spacing.sm }}>
       <Message>Time zone</Message>
       <Button
+        ref={trigger}
         label={value || 'Choose time zone'}
         accessibilityLabel={`Time zone, ${value || 'not chosen'}. Change`}
         variant="secondary"
@@ -38,12 +62,17 @@ export function TimeZonePicker({ value, onChange, error, disabled }: Props) {
       />
       {error && <Message tone="error">{error}</Message>}
 
-      <Modal visible={open} animationType="slide" onRequestClose={close}>
+      <Modal
+        visible={open}
+        animationType="slide"
+        onShow={() => focusForScreenReader(heading.current)}
+        onRequestClose={close}>
         <SafeAreaView
           style={[
             styles.fill,
             { backgroundColor: colors.background, padding: spacing.lg, gap: spacing.md },
           ]}>
+          <Title ref={heading}>Choose time zone</Title>
           <Button label="Close" variant="secondary" onPress={close} />
           <LabeledField
             label="Search time zones"
