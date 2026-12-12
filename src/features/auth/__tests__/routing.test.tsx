@@ -2,9 +2,15 @@ import { router as appRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
+import {
+  confirmDeletion,
+  markDeletion,
+  readDeletionMarker,
+} from '@/features/auth/deletion-marker';
 import { fetchGroups, fetchMembers, joinGroup, previewInvite } from '@/features/groups/groups-api';
 import { fetchProfile, saveProfile } from '@/features/profile/profile-api';
 import { removePushToken } from '@/features/push/push-token';
+import { forgetReminders } from '@/features/reminders/engine';
 
 // Renders the real routes in app/, with Supabase and Google replaced.
 
@@ -23,6 +29,7 @@ const mockAuth = {
 jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
 jest.mock('@/features/reminders/engine', () => ({
   clearReminders: jest.fn(async () => {}),
+  forgetReminders: jest.fn(async () => {}),
   handleResponse: jest.fn(async () => {}),
   syncReminders: jest.fn(async () => null),
 }));
@@ -305,5 +312,53 @@ describe('invite link', () => {
 
     expect(await screen.findByText(onToday)).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
+  });
+});
+
+describe('after an account deletion whose reply was lost', () => {
+  it('forgets the data of a confirmed deletion when the phone is signed out', async () => {
+    await confirmDeletion('user-a');
+
+    await open('/');
+
+    await waitFor(() => expect(forgetReminders).toHaveBeenCalledWith('user-a'));
+    await act(async () => {});
+    expect(await readDeletionMarker()).toBeNull();
+  });
+
+  it('keeps the data when signed out without knowing the outcome', async () => {
+    await markDeletion('user-a');
+
+    await open('/');
+
+    await screen.findByText('Continue with Google');
+    expect(forgetReminders).not.toHaveBeenCalled();
+  });
+
+  it('drops the note when the account is still there', async () => {
+    await markDeletion('user-a');
+    mockAuth.session = signedIn;
+    jest.mocked(fetchProfile).mockResolvedValue(profile);
+
+    await open('/');
+
+    await act(async () => {});
+    expect(await readDeletionMarker()).toBeNull();
+    expect(forgetReminders).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['gone', async () => null, 1],
+    ['unknown', async () => Promise.reject(new Error('offline')), 0],
+  ])('asks before signing out, account %s', async (_case, answer, forgotten) => {
+    await markDeletion('user-a');
+    mockAuth.session = signedIn;
+    jest.mocked(fetchProfile).mockRejectedValueOnce(new Error('offline')).mockImplementation(answer);
+
+    await open('/');
+    await fireEvent.press(await screen.findByText('Sign out'));
+
+    await screen.findByText('Continue with Google');
+    await waitFor(() => expect(forgetReminders).toHaveBeenCalledTimes(forgotten));
   });
 });

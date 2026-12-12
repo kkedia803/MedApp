@@ -2,7 +2,7 @@
 -- other rows, so checks look only at the made-up test data.
 begin;
 \ir fixtures.psql
-select plan(36);
+select plan(49);
 
 -- The outbox for the made-up tokens: "kind token".
 create function tests.queued() returns setof text language sql as $$
@@ -144,14 +144,90 @@ select results_eq($$select tests.queued()$$, $$values ('resync test-token-bob')$
 delete from public.push_tokens where token = 'test-token-bob';
 select is_empty($$select tests.queued()$$, 'removing a token drops what waited for it');
 
+---------------------------------------------------------------------------
+-- Resync throttle. now() stands still here, so time is moved by hand.
+---------------------------------------------------------------------------
+select tests.clear_queue();
+delete from private.resync_times where token = 'test-token-bob';
+insert into public.medicines (id, group_id, for_user_id, added_by, name, dose_text, start_date)
+values ('c2000000-0000-4000-8000-000000000001', tests.oak(), tests.carol(), tests.carol(),
+  'Test syrup', '1 spoon', current_date);
+insert into public.group_members (group_id, user_id) values (tests.oak(), tests.alice());
+-- Alice changes carol's medicine.
+create function tests.change(p_text text) returns void language sql as $$
+  select tests.login(tests.alice());
+  update public.medicines set dose_text = p_text where id = 'c2000000-0000-4000-8000-000000000001';
+  select tests.logout();
+$$;
+delete from private.resync_times where token = 'test-token-carol';
+select tests.clear_queue();
+
+select tests.change('2 spoons');
+select is((select count(*)::int from public.claim_pushes(1000) where token = 'test-token-carol'), 1,
+  'the first resync goes at once');
+delete from private.push_outbox where token = 'test-token-carol';
+select tests.change('3 spoons');
+select is_empty($$select 1 from public.claim_pushes(1000) where token = 'test-token-carol'$$,
+  'one following within a minute is held');
+select tests.change('4 spoons');
+select results_eq(
+  $$select claimed_until from private.push_outbox where token = 'test-token-carol'$$,
+  $$values (now() + interval '60 seconds')$$,
+  'not dropped: it and later changes share one, due a minute after the first');
+
+-- That minute passes.
+update private.push_outbox set claimed_until = now() where token = 'test-token-carol';
+select is((select count(*)::int from public.claim_pushes(1000) where token = 'test-token-carol'), 1,
+  'and then it goes');
+delete from private.push_outbox where token = 'test-token-carol';
+update private.resync_times set send_at = now() - interval '60 seconds'
+where token = 'test-token-carol';
+select tests.change('5 spoons');
+select is((select count(*)::int from public.claim_pushes(1000) where token = 'test-token-carol'), 1,
+  'after a quiet minute the next goes at once');
+select results_eq(
+  $$select schedule, active from cron.job where jobname = 'held-resyncs'$$,
+  $$values ('* * * * *', true)$$,
+  'a job sends held ones');
+
 select tests.login(tests.alice());
-select lives_ok($$select public.register_push_token('test-token-new')$$, 'registers a device');
-select public.register_push_token('test-token-new');
+select lives_ok($$select public.register_push_token('ExponentPushToken[test-new]')$$, 'registers a device');
+select public.register_push_token('ExponentPushToken[test-new]');
 select tests.login(tests.carol());
-select public.register_push_token('test-token-new');
+select public.register_push_token('ExponentPushToken[test-new]');
 select tests.logout();
-select results_eq($$select user_id from public.push_tokens where token = 'test-token-new'$$,
+select results_eq($$select user_id from public.push_tokens where token = 'ExponentPushToken[test-new]'$$,
   $$values (tests.carol())$$, 'the device moves to whoever signs in on it');
+
+select tests.login(tests.alice());
+select lives_ok($$select public.register_push_token('ExpoPushToken[test-short]')$$, 'the short form too');
+select throws_ok($$select public.register_push_token('test-token-x')$$, 'PT422', null,
+  'only Expo tokens');
+select throws_ok($$select public.register_push_token('ExponentPushToken[]')$$, 'PT422', null,
+  'not an empty one');
+select throws_ok($$select public.register_push_token('ExponentPushToken[a]b')$$, 'PT422', null,
+  'nothing after it');
+select throws_ok($$select public.register_push_token('ExponentPushToken[' || repeat('a', 200) || ']')$$,
+  'PT422', null, 'nor an overlong one');
+select throws_ok($$select public.register_push_token(null)$$, 'PT422', null, 'nor none');
+select tests.logout();
+
+-- Alice has two; four more, each older than the last (without the timestamp trigger).
+alter table public.push_tokens disable trigger touch_updated_at;
+delete from public.push_tokens where user_id = tests.alice();
+insert into public.push_tokens (token, user_id, updated_at)
+select 'ExponentPushToken[test-old-' || n || ']', tests.alice(), now() - make_interval(days => n)
+from generate_series(1, 5) n;
+alter table public.push_tokens enable trigger touch_updated_at;
+select tests.login(tests.alice());
+select public.register_push_token('ExponentPushToken[test-sixth]');
+select tests.logout();
+select results_eq(
+  $$select token from public.push_tokens where user_id = tests.alice() order by updated_at desc$$,
+  $$values ('ExponentPushToken[test-sixth]'), ('ExponentPushToken[test-old-1]'),
+    ('ExponentPushToken[test-old-2]'), ('ExponentPushToken[test-old-3]'),
+    ('ExponentPushToken[test-old-4]')$$,
+  'each person keeps the newest 5');
 
 select tests.login(tests.alice());
 select throws_ok($$select * from public.claim_pushes()$$, '42501', null, 'users cannot claim pushes');
@@ -163,9 +239,9 @@ select throws_ok($$select public.register_push_token('test-token-x')$$, '42501',
 select tests.logout();
 
 set local role service_role;
-select lives_ok($$select public.finish_pushes('{}', '{test-token-new}')$$, 'the server can finish');
+select lives_ok($$select public.finish_pushes('{}', '{ExponentPushToken[test-new]}')$$, 'the server can finish');
 reset role;
-select is_empty($$select 1 from public.push_tokens where token = 'test-token-new'$$,
+select is_empty($$select 1 from public.push_tokens where token = 'ExponentPushToken[test-new]'$$,
   'and forget a dead device');
 
 select results_eq(

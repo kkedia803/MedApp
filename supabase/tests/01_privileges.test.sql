@@ -87,8 +87,6 @@ $$, $$ values
   ('profiles', 'insert', 'id,display_name,phone,timezone'),
   ('profiles', 'update', 'id,display_name,phone,timezone'),
   ('push_tokens', 'select', 'token,user_id,platform,updated_at'),
-  ('push_tokens', 'insert', 'token,user_id,platform'),
-  ('push_tokens', 'update', 'token,user_id,platform'),
   ('push_tokens', 'delete', '*'),
   ('schedules', 'select', 'id,medicine_id,time_of_day,days_of_week'),
   ('schedules', 'insert', 'medicine_id,time_of_day,days_of_week'),

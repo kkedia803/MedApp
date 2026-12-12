@@ -8,8 +8,8 @@ export const SETTLE_MS = 250;
 let channels = 0;
 
 /**
- * Calls `onChange` when a group's doses or medicines change, and each time the
- * subscription (re)connects, to catch what was missed. `onLive` says whether
+ * Calls `onChange` when a group's doses or medicines change, and each time
+ * database changes start arriving again, to catch what was missed. `onLive` says whether
  * changes are arriving. Returns how to stop.
  */
 export function watchGroupDoses(
@@ -28,9 +28,7 @@ export function watchGroupDoses(
     }, SETTLE_MS);
   };
   const report = (live: boolean) => {
-    if (stopped) return;
-    onLive(live);
-    if (live) changed();
+    if (!stopped) onLive(live);
   };
 
   function subscribe() {
@@ -44,7 +42,10 @@ export function watchGroupDoses(
     channel
       // The database changes start a little after the channel is joined.
       .on('system', {}, (message: { extension?: string; status?: string }) => {
-        if (message.extension === 'postgres_changes') report(message.status === 'ok');
+        if (message.extension !== 'postgres_changes') return;
+        report(message.status === 'ok');
+        // Only here: reloading on the join too would load everything twice.
+        if (!stopped && message.status === 'ok') changed();
       })
       .subscribe((status) => report(status === 'SUBSCRIBED'));
   }

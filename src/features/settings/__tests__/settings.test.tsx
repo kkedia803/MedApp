@@ -1,15 +1,17 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
 import { Alert } from 'react-native';
 
 import { useAuth } from '@/features/auth/auth-provider';
+import { readDeletionMarker } from '@/features/auth/deletion-marker';
 import { fetchGroups, fetchMembers, leaveGroup, type Member } from '@/features/groups/groups-api';
 import { activeGroupKey } from '@/features/groups/groups-provider';
 import { forgetReminders, setReminders } from '@/features/reminders/engine';
 import { areRemindersOff } from '@/features/reminders/store';
 
-import { deleteAccount } from '../account-api';
+import { accountExists, deleteAccount } from '../account-api';
+import { forgetDeletedAccount } from '../forget-account';
 
 // The real routes and settings screens, signed in as Rin.
 
@@ -44,7 +46,7 @@ jest.mock('@/features/groups/groups-api', () => ({
   fetchMembers: jest.fn(),
   leaveGroup: jest.fn(),
 }));
-jest.mock('../account-api', () => ({ deleteAccount: jest.fn() }));
+jest.mock('../account-api', () => ({ deleteAccount: jest.fn(), accountExists: jest.fn() }));
 
 const rin: Member = { userId: 'rin', name: 'Rin', isAdmin: true, timezone: 'UTC' };
 // One object for the whole file, as the mock above makes it.
@@ -54,6 +56,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   jest.mocked(deleteAccount).mockReset().mockResolvedValue();
   await AsyncStorage.clear();
+  jest.mocked(accountExists).mockReset().mockRejectedValue(new Error('offline'));
   auth = useAuth();
   jest.mocked(fetchGroups).mockResolvedValue([{ id: 'fern', name: 'Fern family' }]);
   jest.mocked(fetchMembers).mockResolvedValue([rin]);
@@ -179,5 +182,54 @@ describe('delete account', () => {
     expect(await screen.findByText(/Couldn't delete your account/)).toBeTruthy();
     expect(forgetReminders).not.toHaveBeenCalled();
     expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  const failToDelete = async (code = '') => {
+    jest.mocked(deleteAccount).mockRejectedValue({ code });
+    await open();
+    await AsyncStorage.setItem(activeGroupKey('rin'), 'fern');
+    await press('Delete account');
+    await press('Delete my account');
+    await screen.findByText(/Couldn't delete your account/);
+  };
+  const unconfirmed = { userId: 'rin', confirmed: false };
+
+  it('keeps this phone’s data while the outcome is unknown', async () => {
+    await failToDelete();
+
+    await forgetDeletedAccount();
+
+    expect(forgetReminders).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(activeGroupKey('rin'))).toBe('fern');
+    expect(await readDeletionMarker()).toEqual(unconfirmed);
+  });
+
+  it('forgets it once a lost reply turns out to be a deletion', async () => {
+    jest.mocked(accountExists).mockResolvedValue(false);
+    await failToDelete();
+    await act(async () => {});
+    expect((await readDeletionMarker())?.confirmed).toBe(true);
+
+    await forgetDeletedAccount();
+
+    expect(forgetReminders).toHaveBeenCalledWith('rin');
+    expect(await AsyncStorage.getItem(activeGroupKey('rin'))).toBeNull();
+    expect(await readDeletionMarker()).toBeNull();
+  });
+
+  it('keeps the note after a timeout, though the account is still there', async () => {
+    jest.mocked(accountExists).mockResolvedValue(true);
+    await failToDelete();
+
+    await waitFor(() => expect(accountExists).toHaveBeenCalled());
+    expect(await readDeletionMarker()).toEqual(unconfirmed);
+  });
+
+  it('drops the note when the server refused and the account is there', async () => {
+    jest.mocked(accountExists).mockResolvedValue(true);
+    await failToDelete('42501');
+
+    await act(async () => {});
+    expect(await readDeletionMarker()).toBeNull();
   });
 });

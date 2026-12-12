@@ -37,6 +37,7 @@ const mockDb = {
 type MockChannel = {
   /** A dose or medicine changed. */
   change: () => void;
+  system: (message: object) => void;
   status: (status: string) => void;
 };
 
@@ -97,9 +98,11 @@ jest.mock('@/lib/supabase', () => {
   function channel() {
     const each = {
       change: () => {},
+      system: (_message: object) => {},
       status: (_status: string) => {},
-      on: (type: string, _filter: unknown, listener: () => void) => {
+      on: (type: string, _filter: unknown, listener: (message?: object) => void) => {
         if (type === 'postgres_changes') each.change = listener;
+        if (type === 'system') each.system = listener;
         return each;
       },
       subscribe: (callback: (status: string) => void) => {
@@ -487,7 +490,11 @@ describe("the group on Today", () => {
     await today();
     mockDb.readsFail = true;
 
-    await status('SUBSCRIBED');
+    await act(async () =>
+      mockDb.channels.forEach((channel) =>
+        channel.system({ extension: 'postgres_changes', status: 'ok' }),
+      ),
+    );
     await later(1000);
 
     expect(await find(/^Updates paused/)).toBeTruthy();

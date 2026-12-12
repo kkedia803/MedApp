@@ -118,7 +118,8 @@ values, and an APK signed with the debug key must never be shared.
 
 The server marks a dose **missed** 30 minutes after it is due, and 15 minutes later (time for
 a phone that was offline to send its Taken) alerts the rest of the group. It also sends a
-silent push to a phone when someone else records its owner's dose or changes their medicines.
+silent push to a phone when someone else records its owner's dose or changes their medicines, at
+most one a minute to each phone (a change within that minute is sent when it ends).
 
 The path: database (pg_cron and triggers) → Edge Function `send-push` → Expo → Firebase →
 phone. The function accepts only calls that carry a shared secret, which the database and the
@@ -182,9 +183,19 @@ function both hold. Nothing here goes into git.
 
 9. In the dashboard's **SQL Editor**, the two `vault.create_secret` calls of step 6, with
    `https://<project ref>.supabase.co/functions/v1/send-push` and that secret.
-10. Only if you turn on **Enhanced push security** at expo.dev: also
-    `npx supabase secrets set EXPO_ACCESS_TOKEN=<token>` (locally, the same name in
-    `supabase/functions/.env`).
+10. **Enhanced push security** (recommended; a dashboard switch, so only you can turn it on).
+    Without it, anyone who learns a phone's push token can send it notifications. With it, Expo
+    refuses a push that carries no access token from your account. Do it in this order, or
+    pushes are refused in between:
+
+    1. At <https://expo.dev/settings/access-tokens>, create an access token.
+    2. Give it to the function: `npx supabase secrets set EXPO_ACCESS_TOKEN=<token>`, and
+       locally the line `EXPO_ACCESS_TOKEN=<token>` in `supabase/functions/.env`, then
+       `npm run db:stop && npm run db:start`. Do this for every project that sends pushes.
+    3. On the same page, turn on **Enhanced push security**.
+
+    If `push_outbox` then stops emptying and the function's log shows `send failed: Expo
+    answered 401` (or another error status, or `push refused: UNAUTHORIZED`), check the token.
 
 For EAS Build (task #15): the build needs `google-services.json` as a file environment
 variable, because git ignores it.
