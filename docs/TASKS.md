@@ -23,7 +23,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
   Code merged 2026-12-12; unticked until tested with real Google credentials (docs/SETUP.md).
 
 ## 2. Groups
-- [ ] #5 [claude] after: #3, #4. Create group, invite by code/link, join, member list, leave group (warn that it deletes your medicines there),
+- [x] #5 [claude] after: #3, #4. Create group, invite by code/link, join, member list, leave group (warn that it deletes your medicines there),
   and an admin-only "remove member" (database function + test).
   Done: two test users can end up in the same group; tests for join with expired/used codes.
 

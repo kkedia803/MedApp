@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-12: claude, task #5 (groups)
+**Done:** bottom tabs, create/join/invite/leave, admin remove member (also revokes unused invites). 251 pgTAP, 121 Jest.
+**Watch out:** nothing tried on a device yet; new native modules need a fresh `npm run android`. `medapp://` links may not be tappable in WhatsApp, so the share text carries the code too. Member detail screen is still to do.
+**Next:** #6 dose generation, then #7 medicines.
+
 ## 2026-12-12: claude, task #4 and phase 1 review
 **Done:** Google sign-in, profile setup, route guard. Codex reviewed phase 1; all 5 findings fixed (226 pgTAP, 63 Jest).
 **Watch out:** sign-in is untested live (Google values empty). Change dose status only through `set_dose_status(dose, status, revision)`. The Google sign-in library uses the legacy API per the builder; recheck when testing.
