@@ -34,6 +34,7 @@ export function RootNavigator() {
         <Stack.Screen name="group/create" options={{ presentation: 'modal' }} />
         <Stack.Screen name="group/invite" options={{ presentation: 'modal' }} />
         <Stack.Screen name="member/[memberId]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="dose/[doseId]/nudge" options={{ presentation: 'modal' }} />
         <Stack.Screen name="medicine/add" options={{ presentation: 'modal' }} />
         <Stack.Screen name="medicine/[medicineId]/edit" options={{ presentation: 'modal' }} />
         <Stack.Screen name="reminders/setup" options={{ presentation: 'modal' }} />

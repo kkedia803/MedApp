@@ -8,8 +8,8 @@ import { readAlert } from '@/features/push/alert';
 import { readTap } from './response';
 
 /**
- * Opens Today when a reminder itself or a missed-dose alert is tapped, including
- * the tap that started the app. A reminder's buttons are handled in the background
+ * Opens Today when a reminder itself, a missed-dose alert or a nudge is tapped,
+ * including the tap that started the app. A reminder's buttons are handled in the background
  * (`background.ts`). An alert also switches to its group. `ready` means the
  * signed-in screens are showing.
  */

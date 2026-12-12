@@ -296,6 +296,11 @@ isOneToOne: false
 "remove_member":
 { Args: { "p_group_id": string,"p_user_id": string }; Returns: undefined
                            },
+"send_nudge":
+{ Args: { "p_dose_id": string }; Returns: {
+              "next_at": string,"result": string
+            }[]
+                           },
 "set_dose_status":
 { Args: { "p_acted_at"?: string,"p_dose_id": string,"p_revision": number,"p_status": string }; Returns: {
               "acted_at": string | null,

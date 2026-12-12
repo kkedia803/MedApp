@@ -88,3 +88,16 @@ it('marks nothing done when the request to Expo fails', async () => {
   expect((await handle(request, deps)).status).toBe(502);
   expect(deps.finish).not.toHaveBeenCalled();
 });
+
+it('says nothing about the medicine or the sender in a nudge', () => {
+  expect(toMessage({ ...missed(1), kind: 'nudge' })).toEqual({
+    to: 'ExponentPushToken[device-1]',
+    title: 'MedApp reminder',
+    body: 'Please check MedApp.',
+    data: { kind: 'nudge', doseId: 'dose-1', groupId: 'group-1' },
+    channelId: 'group-alerts',
+    priority: 'high',
+    tag: 'nudge-dose-1',
+    ttl: 3600,
+  });
+});

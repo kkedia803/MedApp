@@ -52,6 +52,7 @@ $$, $$ values
   ('private.shares_group(uuid)'),
   ('register_push_token(text)'),
   ('remove_member(uuid,uuid)'),
+  ('send_nudge(uuid)'),
   ('set_dose_status(uuid,text,integer,timestamp with time zone)'),
   ('update_medicine(uuid,text,text,date,jsonb,date,text)')
 $$, 'signed-in users can execute only these functions');

@@ -210,6 +210,12 @@ describe('Today', () => {
     mockDb.doses = mockDb.doses.filter((each) => each.for_user_id === 'rin');
   });
 
+  it('offers no nudge for your own dose', async () => {
+    await today();
+
+    expect(screen.queryByText('Nudge')).toBeNull();
+  });
+
   it('shows your own doses first, earliest first, with who recorded them', async () => {
     mockDb.doses = [
       dose('Night', 'rin', '2030-01-01T21:00:00Z'),
@@ -598,6 +604,14 @@ describe("someone else's dose", () => {
     expect(mockDb.calls).toEqual([{ p_dose_id: 'Evening', p_status: 'taken', p_revision: 0 }]);
     expect(await find('Marked by Rin at 2:30 PM')).toBeTruthy();
     expect(screen.getByText('Undo')).toBeTruthy();
+  });
+
+  it('can be nudged from its row', async () => {
+    const router = await detail();
+
+    await pressLabel('Nudge Ari about Evening at 3:00 PM');
+
+    expect(router.getPathname()).toBe('/dose/Evening/nudge');
   });
 
   it('asks in the same way before skipping', async () => {
