@@ -19,6 +19,7 @@ import {
 
 // The real routes, signed in as Rin, with the database and Android pickers replaced.
 
+jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
 jest.mock('@/features/reminders/engine', () => ({
   clearReminders: jest.fn(async () => {}),
   handleResponse: jest.fn(async () => {}),

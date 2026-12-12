@@ -18,6 +18,7 @@ const mockAuth = {
   },
 };
 
+jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
 jest.mock('@/features/reminders/engine', () => ({
   clearReminders: jest.fn(async () => {}),
   handleResponse: jest.fn(async () => {}),
@@ -77,7 +78,7 @@ const profile = { id: 'user-a', display_name: 'Rin', phone: null, timezone: 'Asi
 const signedIn = { user: { id: 'user-a' } };
 const fern = { id: 'group-fern', name: 'Fern family' };
 /** Only the Today tab has it. */
-const onToday = 'View doses';
+const onToday = 'No doses scheduled today.';
 
 beforeEach(() => {
   jest.clearAllMocks();

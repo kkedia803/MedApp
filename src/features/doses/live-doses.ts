@@ -1,0 +1,61 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
+
+import { supabase } from '@/lib/supabase';
+
+/** One save changes many doses; they are reloaded once. */
+export const SETTLE_MS = 250;
+
+let channels = 0;
+
+/**
+ * Calls `onChange` when a group's doses or medicines change, and each time the
+ * subscription (re)connects, to catch what was missed. `onLive` says whether
+ * changes are arriving. Returns how to stop.
+ */
+export function watchGroupDoses(
+  groupId: string,
+  onChange: () => void,
+  onLive: (live: boolean) => void,
+): () => void {
+  let stopped = false;
+  let channel: RealtimeChannel | undefined;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+
+  const changed = () => {
+    settling ??= setTimeout(() => {
+      settling = undefined;
+      onChange();
+    }, SETTLE_MS);
+  };
+  const report = (live: boolean) => {
+    if (stopped) return;
+    onLive(live);
+    if (live) changed();
+  };
+
+  function subscribe() {
+    if (stopped) return;
+    const filter = `group_id=eq.${groupId}`;
+    // A new name each time: a channel still closing would otherwise be handed back.
+    channel = supabase.channel(`group-doses:${groupId}:${++channels}`);
+    for (const table of ['doses', 'medicines']) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, changed);
+    }
+    channel
+      // The database changes start a little after the channel is joined.
+      .on('system', {}, (message: { extension?: string; status?: string }) => {
+        if (message.extension === 'postgres_changes') report(message.status === 'ok');
+      })
+      .subscribe((status) => report(status === 'SUBSCRIBED'));
+  }
+
+  // The token first: without it, row level security hides every change. If it
+  // cannot be read now, supabase-js sends it on once it can.
+  supabase.realtime.setAuth().then(subscribe, subscribe);
+
+  return () => {
+    stopped = true;
+    clearTimeout(settling);
+    if (channel) supabase.removeChannel(channel);
+  };
+}
