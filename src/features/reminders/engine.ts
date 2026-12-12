@@ -11,7 +11,7 @@ import { notifyDosesChanged } from './events';
 import * as notifications from './notifications';
 import { identifierFor, IMMINENT_MS, planReminders } from './plan';
 import { type ActionTap, readTap } from './response';
-import { snoozeUntil } from './rules';
+import { MISSED_AFTER_MS, snoozeUntil } from './rules';
 import * as store from './store';
 import type { ReminderData } from './types';
 
@@ -29,6 +29,12 @@ function serially<T>(task: () => Promise<T>): Promise<T> {
 const QUEUE_KEEP_MS = 7 * 24 * 60 * 60_000;
 
 export const OFFLINE_NOTICE = "Not sent yet. MedApp will record it when you're back online.";
+
+export const STALE_NOTICE =
+  "Not recorded: a dose marked over 7 days ago couldn't be sent. Open MedApp.";
+
+const alreadyRecorded = (at: number | null) =>
+  at === null ? 'Already recorded.' : `Already recorded at ${notifications.formatReminderTime(at)}.`;
 
 const REFUSED: Record<Refusal, string> = {
   changed: 'Not recorded: this dose was changed or already recorded. Open MedApp.',
@@ -52,22 +58,26 @@ async function flush(userId: string, known: Map<string, ReminderData> = new Map(
   for (const item of await store.readQueue()) {
     const stale = Date.now() - item.tappedAt > QUEUE_KEEP_MS;
     if (!stale && item.userId !== userId) continue;
-    const result = stale
+    const reply = stale
       ? null
-      : (await setDoseStatus(item.doseId, item.status, item.revision)).result;
+      : await setDoseStatus(item.doseId, item.status, item.revision, item.tappedAt);
     // Stays queued. One that keeps failing must not hold back the others.
-    if (result === 'retry') continue;
+    if (reply?.result === 'retry') continue;
 
     await store.unqueue(item.doseId);
     notifyDosesChanged();
-    if (result === null) continue;
     await forget(item.doseId);
-    if (result === 'recorded') {
-      await notifications.dismiss(identifierFor(item.doseId));
+    // Only the message: the medicine name is not known on a later retry.
+    const data = known.get(item.doseId) ?? { ...item, scheduledAt: 0, medicine: '' };
+    if (reply === null) {
+      // Addressed to whoever is signed in, or the next sync would take it away.
+      await notifications.showNow('notice', { ...data, userId }, STALE_NOTICE);
+    } else if (reply.result !== 'recorded') {
+      await notifications.showNow('notice', data, REFUSED[reply.result]);
+    } else if (reply.record.actedBy !== userId) {
+      await notifications.showNow('notice', data, alreadyRecorded(reply.record.actedAt));
     } else {
-      // Only the message: the medicine name is not known on a later retry.
-      const data = known.get(item.doseId) ?? { ...item, scheduledAt: 0, medicine: '' };
-      await notifications.showNow('notice', data, REFUSED[result]);
+      await notifications.dismiss(identifierFor(item.doseId));
     }
   }
 }
@@ -211,13 +221,15 @@ export function cancelQueuedMark(dose: SeenDose, userId: string | null): Promise
     await store.unqueue(dose.id);
     await notifications.dismiss(identifierFor(dose.id));
     // The tap cancelled the reminder. Put it back here: offline, a sync cannot.
-    if (userId && dose.scheduledAt - Date.now() > IMMINENT_MS) {
-      const { id: doseId, revision, scheduledAt, medicine } = dose;
-      await notifications.scheduleReminder(
-        { doseId, userId, revision, scheduledAt, medicine },
-        scheduledAt,
-        true,
-      );
+    if (!userId) return;
+    const { id: doseId, revision, scheduledAt, medicine } = dose;
+    const data = { doseId, userId, revision, scheduledAt, medicine };
+    const now = Date.now();
+    if (scheduledAt - now > IMMINENT_MS) {
+      await notifications.scheduleReminder(data, scheduledAt, true);
+    } else if (now < scheduledAt + MISSED_AFTER_MS) {
+      // Due already, and not yet missed.
+      await notifications.presentReminder(data, snoozeUntil(now, scheduledAt, 0) !== null);
     }
   });
 }

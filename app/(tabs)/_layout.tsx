@@ -22,6 +22,8 @@ function icon(name: AndroidSymbol) {
   };
 }
 
+export const unstable_settings = { anchor: 'today' };
+
 export default function TabsLayout() {
   const { colors } = useTheme();
   const { code, clear } = usePendingInvite();

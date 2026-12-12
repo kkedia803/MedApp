@@ -50,7 +50,7 @@ $$, $$ values
   ('private.is_group_member(uuid)'),
   ('private.shares_group(uuid)'),
   ('remove_member(uuid,uuid)'),
-  ('set_dose_status(uuid,text,integer)'),
+  ('set_dose_status(uuid,text,integer,timestamp with time zone)'),
   ('update_medicine(uuid,text,text,date,jsonb,date,text)')
 $$, 'signed-in users can execute only these functions');
 

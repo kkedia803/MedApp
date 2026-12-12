@@ -8,7 +8,7 @@ create function tests.mark(p_dose uuid, p_status text) returns public.doses lang
     (select revision from public.doses where id = p_dose));
 $$;
 
-select plan(53);
+select plan(57);
 
 select tests.login(tests.bob());
 select throws_ok($$select tests.mark(tests.pending_dose(), 'missed')$$,
@@ -216,6 +216,29 @@ select results_eq($$select status, revision from
   $$values ('missed', 2)$$, 'an undo that lands on missed is a new revision');
 select throws_ok($$select public.set_dose_status('e0000000-0000-4000-8000-000000000011', 'skipped', 1)$$,
   'PT409', null, 'so a request made before that undo fails');
+
+---------------------------------------------------------------------------
+-- A mark sent late keeps the time it was made, within limits
+---------------------------------------------------------------------------
+select tests.logout();
+insert into public.doses (id, medicine_id, group_id, for_user_id, scheduled_at)
+select ('e0000000-0000-4000-8000-00000000002' || n)::uuid, tests.fern_med(), tests.fern(),
+  tests.bob(), now() - interval '3 hours' - n * interval '1 minute'
+from generate_series(0, 3) as n;
+
+select tests.login(tests.bob());
+select is((public.set_dose_status('e0000000-0000-4000-8000-000000000020', 'taken', 0,
+    now() - interval '2 hours')).acted_at,
+  now() - interval '2 hours', 'the time it was made is recorded');
+select is((public.set_dose_status('e0000000-0000-4000-8000-000000000021', 'taken', 0,
+    now() - interval '2 days')).acted_at,
+  now() - interval '4 hours 1 minute', 'no earlier than 1 hour before the dose');
+select is((public.set_dose_status('e0000000-0000-4000-8000-000000000022', 'skipped', 0,
+    now() + interval '1 day')).acted_at,
+  now(), 'never in the future');
+select is((public.set_dose_status('e0000000-0000-4000-8000-000000000023', 'taken', 0,
+    null)).acted_at,
+  now(), 'now when no time is given');
 
 select * from finish();
 rollback;

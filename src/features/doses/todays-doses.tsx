@@ -18,9 +18,16 @@ type Props = {
 };
 
 /** Loads and shows one member's doses for today. Key it by group and member. */
-export function TodaysDoses({ groupId, memberId, heading, empty }: Props) {
+export function TodaysDoses(props: Props) {
   const { profile } = useAuth();
-  const viewerId = profile!.id;
+  // Gone for a moment while signing out.
+  if (!profile) return null;
+  return <Doses {...props} viewerId={profile.id} timezone={profile.timezone} />;
+}
+
+type ViewerProps = Props & { viewerId: string; timezone: string };
+
+function Doses({ groupId, memberId, heading, empty, viewerId, timezone }: ViewerProps) {
   const { data, failed, queued, refresh, refreshQueue } = useDoses(groupId, viewerId, memberId);
   const now = useNow();
   const member = data?.members.find((each) => each.userId === memberId);
@@ -40,7 +47,7 @@ export function TodaysDoses({ groupId, memberId, heading, empty }: Props) {
           <MemberDoses
             member={member}
             members={data.members}
-            viewer={{ id: viewerId, timezone: profile!.timezone }}
+            viewer={{ id: viewerId, timezone }}
             doses={data.doses}
             queued={queued}
             now={now}

@@ -1,4 +1,4 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect } from 'react';
 
 import { useAuth } from '@/features/auth/auth-provider';
@@ -18,6 +18,7 @@ export default function JoinGroup() {
 
 function HoldInvite({ code, href }: { code: string; href: '/sign-in' | '/profile' }) {
   const { remember } = usePendingInvite();
+  const navigation = useNavigation();
 
   useEffect(() => {
     if (code) remember(code);
@@ -26,9 +27,12 @@ function HoldInvite({ code, href }: { code: string; href: '/sign-in' | '/profile
   useFocusEffect(
     useCallback(() => {
       // Going back keeps what was typed on the screen the link arrived over.
-      if (router.canGoBack()) router.back();
+      // The tabs beneath are only the link's anchor, and closed to this visitor.
+      const state = navigation.getState();
+      const beneath = state?.routes[(state.index ?? 0) - 1]?.name;
+      if (beneath && beneath !== '(tabs)') router.back();
       else router.replace(href);
-    }, [href]),
+    }, [href, navigation]),
   );
 
   return null;

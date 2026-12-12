@@ -88,6 +88,15 @@ export async function scheduleReminder(
   });
 }
 
+/** Shows the reminder at once. */
+export async function presentReminder(data: ReminderData, canSnooze: boolean): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    identifier: identifierFor(data.doseId),
+    content: content('reminder', data, reminderBody(data), canSnooze ? CATEGORY : CATEGORY_NO_SNOOZE),
+    trigger: { channelId: CHANNEL },
+  });
+}
+
 export const reminderFor = (planned: Planned, userId: string): ReminderData => ({
   doseId: planned.dose.id,
   userId,

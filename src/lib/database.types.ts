@@ -283,7 +283,7 @@ isOneToOne: false
 { Args: { "p_group_id": string,"p_user_id": string }; Returns: undefined
                            },
 "set_dose_status":
-{ Args: { "p_dose_id": string,"p_revision": number,"p_status": string }; Returns: {
+{ Args: { "p_acted_at"?: string,"p_dose_id": string,"p_revision": number,"p_status": string }; Returns: {
               "acted_at": string | null,
 "acted_by": string | null,
 "for_user_id": string,

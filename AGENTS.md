@@ -25,6 +25,7 @@ Run these from the repo root. Only list commands that have been verified to work
 - Test: `npm test`
 - Lint: `npm run lint`
 - Type-check: `npm run typecheck`
+- After changing `app.json` or native dependencies, run `npx expo prebuild --platform android` before `npm run android`: a stale `android/` folder silently drops new permissions.
 - Check the Android bundle builds: `npx expo export --platform android` (writes `dist/`, git-ignored)
 - Check Expo dependency versions: `npx expo-doctor`
 - Local Supabase: `npm run db:start`, `npm run db:stop`

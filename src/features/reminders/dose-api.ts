@@ -104,16 +104,23 @@ const REFUSALS: Record<string, Refusal> = {
 /**
  * Records, or with `pending` undoes. `revision` is the one the person was looking
  * at. Safe to repeat: asking for the status a dose already has keeps that record.
+ * `actedAt` is when a mark sent late was made; the server limits how far back.
  */
 export async function setDoseStatus(
   doseId: string,
   status: MarkStatus | 'pending',
   revision: number,
+  actedAt?: number,
 ): Promise<StatusReply> {
   try {
     const { data, error } = await withTimeout((signal) =>
       supabase
-        .rpc('set_dose_status', { p_dose_id: doseId, p_status: status, p_revision: revision })
+        .rpc('set_dose_status', {
+          p_dose_id: doseId,
+          p_status: status,
+          p_revision: revision,
+          p_acted_at: actedAt === undefined ? undefined : new Date(actedAt).toISOString(),
+        })
         .abortSignal(signal),
     );
     if (error) return { result: REFUSALS[error.code] ?? 'retry' };

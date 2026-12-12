@@ -35,6 +35,19 @@ it('records through set_dose_status with the revision, and returns the record', 
   });
 });
 
+it('sends when a late mark was made', async () => {
+  answer({ code: '' });
+
+  await setDoseStatus('one', 'taken', 3, Date.UTC(2030, 0, 1, 8));
+
+  expect(rpc).toHaveBeenLastCalledWith('set_dose_status', {
+    p_dose_id: 'one',
+    p_status: 'taken',
+    p_revision: 3,
+    p_acted_at: '2030-01-01T08:00:00.000Z',
+  });
+});
+
 it.each([
   ['PT409', 'changed'],
   ['PT404', 'gone'],

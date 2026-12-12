@@ -40,3 +40,30 @@ export function useNotificationPermission() {
 
   return { permission, request };
 }
+
+export type ExactAlarms = 'checking' | 'allowed' | 'not-allowed' | 'unknown';
+
+/** Whether exact alarms are allowed, checked again on returning from system settings. */
+export function useExactAlarms(): ExactAlarms {
+  const [exactAlarms, setExactAlarms] = useState<ExactAlarms>('checking');
+
+  useEffect(() => {
+    let active = true;
+    const check = () => {
+      Notifications.getExactAlarmPermissionsAsync().then(
+        ({ granted }) => active && setExactAlarms(granted ? 'allowed' : 'not-allowed'),
+        () => active && setExactAlarms('unknown'),
+      );
+    };
+    check();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => {
+      active = false;
+      appState.remove();
+    };
+  }, []);
+
+  return exactAlarms;
+}
