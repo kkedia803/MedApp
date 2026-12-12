@@ -2,6 +2,21 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, paused by the user
+
+**Unfinished, #17:** branch `claude/task-17` (worktree `../MedApp-claude-task-17`, WIP commit, local only, not merged). Tests passed before review (351 Jest, 427 pgTAP). Still to fix:
+- If `delete_account` fails and `accountExists` cannot run, a later sign-out wipes unsent dose marks of an account that still exists. Wipe only when deletion is confirmed; keep data when unknown.
+- After a timeout, do not clear the deletion marker on an immediate "account exists" (the delete may still commit).
+
+Migration `20261213000005` is already applied to the local database but is not on `main`.
+
+**Unfinished, #15:** `medapp-prod` exists and is linked from the main checkout; nothing pushed to it. After #17 is merged: `npx supabase db push --linked`, deploy `send-push`, set its secret and the Vault entries (docs/SETUP.md, "Cloud").
+Google production sign-in is not set up. The user hit the Google Cloud project limit. Choose: reuse the `MedApp` project and delete its debug Android client (recommended; new emulator sign-ins then stop working), or reuse an unused project. The release SHA-1 is shown by `eas credentials` (production). Then EAS environment values, `google-services.json` as a file variable, and the APK build.
+
+**Stopped:** emulator, Metro, local Supabase (data kept). Start again with `npm run db:start`, then `npm run android`.
+
+**Next:** finish #17, then #15, then the phase review.
+
 ## 2026-12-13: claude, task #12 (nudges)
 **Done:** push nudge (one per dose per 15 min), WhatsApp link, history. A real nudge reached the emulator. 416 pgTAP, 347 Jest.
 **Watch out:** emulator delivery is sometimes delayed. Not seen on a device: the Nudge screen with a second member, and WhatsApp opening. Without WhatsApp installed, history still says it was opened. Cloud needs db push and a send-push redeploy.

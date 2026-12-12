@@ -65,6 +65,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
 - [ ] #17 [claude] Small review notes: forget local data if the phone signs out after a failed or lost "delete account"
   reply; Today reloads twice on each live reconnect.
   Push: cap tokens per user and check their format; throttle resync pushes; turn on Expo enhanced push security.
+  Also: `send_nudge` allows one push per dose, so several open doses allow several; consider a per-person limit.
   Done: tests.
 - [ ] #15 [claude] EAS Android build (APK) shared by link, and EAS Update for fixes.
   Done: a family member can install from the link and receive an update.
