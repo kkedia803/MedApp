@@ -40,12 +40,13 @@ jest.mock('../groups-api', () => ({
   leaveGroup: jest.fn(),
   removeMember: jest.fn(),
 }));
+jest.mock('@/features/medicines/medicines-api', () => ({ fetchMedicines: jest.fn(async () => []) }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
 const fern = { id: 'fern', name: 'Fern family' };
 const oak = { id: 'oak', name: 'Oak family' };
-const rin: Member = { userId: 'rin', name: 'Rin', isAdmin: true };
-const ari: Member = { userId: 'ari', name: 'Ari', isAdmin: false };
+const rin: Member = { userId: 'rin', name: 'Rin', isAdmin: true, timezone: 'UTC' };
+const ari: Member = { userId: 'ari', name: 'Ari', isAdmin: false, timezone: 'UTC' };
 const todayPlaceholder = "Today's doses will show here in a later update.";
 const offline = () => Promise.reject(new Error('offline'));
 const refused = (code: string) => Promise.reject(Object.assign(new Error('refused'), { code }));
@@ -83,7 +84,7 @@ describe('tabs', () => {
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Medicines' }));
 
-    expect(await screen.findByText(/comes in a later update/)).toBeTruthy();
+    expect(await screen.findByText('No medicines in this group yet.')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Medicines' })).toBeSelected();
     expect(router.getPathname()).toBe('/medicines');
   });
@@ -160,7 +161,7 @@ describe('member list', () => {
     jest.mocked(fetchGroups).mockResolvedValue([fern, oak]);
     await open('/group');
     await screen.findByText('Ari');
-    jest.mocked(fetchMembers).mockResolvedValue([rin, { userId: 'kai', name: 'Kai', isAdmin: false }]);
+    jest.mocked(fetchMembers).mockResolvedValue([rin, { ...ari, userId: 'kai', name: 'Kai' }]);
 
     await press('Fern family ▾');
     await press('Oak family');

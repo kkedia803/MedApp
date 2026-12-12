@@ -31,6 +31,9 @@ export function RootNavigator() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="group/create" options={{ presentation: 'modal' }} />
         <Stack.Screen name="group/invite" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="member/[memberId]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="medicine/add" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="medicine/[medicineId]/edit" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       {/* Unguarded and last: it keeps the code of an invite link, then moves on. */}
       <Stack.Screen name="group/join" options={{ presentation: 'modal' }} />

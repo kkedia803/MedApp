@@ -239,7 +239,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "create_group":
+            "add_medicine":
+{ Args: { "p_dose_text": string,"p_end_date"?: string,"p_for_user_id": string,"p_group_id": string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_start_date": string }; Returns: undefined
+                           },
+"create_group":
 { Args: { "p_name": string }; Returns: {
               "created_at": string,
 "created_by": string | null,
@@ -298,7 +301,10 @@ isOneToOne: false
         to: "doses"
         isOneToOne: true
         isSetofReturn: false
-      } }
+      } },
+"update_medicine":
+{ Args: { "p_dose_text": string,"p_end_date"?: string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_start_date": string }; Returns: undefined
+                           }
           }
           Enums: {
             [_ in never]: never

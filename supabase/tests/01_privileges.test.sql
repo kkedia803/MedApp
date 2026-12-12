@@ -37,6 +37,7 @@ select results_eq($$
   where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')
   order by p.oid::regprocedure::text collate "C"
 $$, $$ values
+  ('add_medicine(uuid,uuid,uuid,text,text,date,jsonb,date,text)'),
   ('create_group(text)'),
   ('create_invite(uuid,integer,integer)'),
   ('join_group(text)'),
@@ -49,7 +50,8 @@ $$, $$ values
   ('private.is_group_member(uuid)'),
   ('private.shares_group(uuid)'),
   ('remove_member(uuid,uuid)'),
-  ('set_dose_status(uuid,text,integer)')
+  ('set_dose_status(uuid,text,integer)'),
+  ('update_medicine(uuid,text,text,date,jsonb,date,text)')
 $$, 'signed-in users can execute only these functions');
 
 -- Exactly which operations, on which columns.
@@ -74,7 +76,7 @@ $$, $$ values
   ('group_members', 'select', 'group_id,user_id,role,joined_at'),
   ('groups', 'select', 'id,name,created_by,created_at'),
   ('medicines', 'select', 'id,group_id,for_user_id,added_by,name,dose_text,notes,start_date,end_date,active'),
-  ('medicines', 'insert', 'group_id,for_user_id,name,dose_text,notes,start_date,end_date,active'),
+  ('medicines', 'insert', 'id,group_id,for_user_id,name,dose_text,notes,start_date,end_date,active'),
   ('medicines', 'update', 'name,dose_text,notes,start_date,end_date,active'),
   ('nudges', 'select', 'id,dose_id,from_user_id,to_user_id,channel,created_at'),
   ('nudges', 'insert', 'dose_id,to_user_id,channel'),

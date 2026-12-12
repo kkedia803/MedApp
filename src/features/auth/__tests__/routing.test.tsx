@@ -97,7 +97,17 @@ async function open(initialUrl: string) {
 }
 
 describe('route guard', () => {
-  it.each(['/', '/profile', '/today', '/settings', '/group/create', '/group/invite'])('sends a signed-out visitor of %s to sign-in', async (url) => {
+  it.each([
+    '/',
+    '/profile',
+    '/today',
+    '/settings',
+    '/group/create',
+    '/group/invite',
+    '/member/user-a',
+    '/medicine/add',
+    '/medicine/abc/edit',
+  ])('sends a signed-out visitor of %s to sign-in', async (url) => {
     const router = await open(url);
 
     expect(await screen.findByText('Continue with Google')).toBeTruthy();

@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
 export type Group = { id: string; name: string };
-export type Member = { userId: string; name: string; isAdmin: boolean };
+export type Member = { userId: string; name: string; isAdmin: boolean; timezone: string };
 export type Invite = { code: string; expiresAt: string; maxUses: number; uses: number };
 
 /** Why a code cannot be used. */
@@ -19,13 +19,14 @@ export async function fetchGroups(): Promise<Group[]> {
 export async function fetchMembers(groupId: string): Promise<Member[]> {
   const { data, error } = await supabase
     .from('group_members')
-    .select('user_id, role, profiles(display_name)')
+    .select('user_id, role, profiles(display_name, timezone)')
     .eq('group_id', groupId);
   if (error) throw error;
   return data.map((row) => ({
     userId: row.user_id,
     name: row.profiles.display_name,
     isAdmin: row.role === 'admin',
+    timezone: row.profiles.timezone,
   }));
 }
 
