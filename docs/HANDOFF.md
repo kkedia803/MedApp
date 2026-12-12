@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-12: claude, phase 4 fixes and checkpoint
+**Done:** review and emulator findings fixed. 337 pgTAP, 275 Jest. Main flow walked through on the emulator with a test user.
+**Watch out:** apply migrations to cloud before shipping the app. After app.json changes run `npx expo prebuild --platform android`.
+**Next:** user tries the app (needs Google values, docs/SETUP.md). Then #10 Today screen for the whole group.
+
 ## 2026-12-12: claude, tasks #9 and #16 (marking doses)
 **Done:** mark Taken/Skipped with undo and offline queue; today's own doses on Today; others' on member detail. 333 pgTAP, 264 Jest.
 **Watch out:** offline marks record `acted_at` when sent, not tapped (matters for #11). New dose query not yet run against the real API.
