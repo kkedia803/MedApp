@@ -31,3 +31,21 @@ venv/
 
 # Firebase config (task #11)
 google-services.json
+
+# Expo
+.expo/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+/ios
+/android
+.kotlin/
+.metro-health-check*
+
+# Supabase local
+supabase/.temp/
+supabase/.branches/

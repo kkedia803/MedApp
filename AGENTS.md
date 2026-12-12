@@ -5,24 +5,55 @@ Instructions for coding agents (Codex reads this file; Claude Code reads it via
 and Codex work together live in the agent kit and apply on top of this file.
 
 ## Overview
-TODO: one paragraph on what this app does and who uses it.
+MedApp is an Android medicine tracker for families and small groups. Members of a group
+add their own medicines (or add them for another member), get reminders, see whether the
+others took theirs today, and nudge anyone who hasn't by push notification or WhatsApp.
+See `docs/PLAN.md` for scope, data model and decisions.
 
 ## Stack
-TODO: languages, frameworks, database, hosting.
+- App: TypeScript, React Native 0.88 + Expo SDK 58, Expo Router. Android only.
+- Backend: Supabase (Postgres, Auth, RLS, Realtime, Edge Functions, pg_cron), run locally
+  with the `supabase` CLI from devDependencies (needs Docker).
+- Tests: Jest (`jest-expo`) + React Native Testing Library; pgTAP for the database.
+- Hosting: Supabase cloud projects (dev and prod); APKs through EAS Build (not set up yet).
 
 ## Commands
 Run these from the repo root. Only list commands that have been verified to work.
-- Install: TODO
-- Dev server: TODO
-- Test: TODO
-- Lint / format: TODO
-- Type-check: TODO
+- Install: `npm ci`
+- Dev server: `npm start` (Metro)
+- Test: `npm test`
+- Lint: `npm run lint`
+- Type-check: `npm run typecheck`
+- Check the Android bundle builds: `npx expo export --platform android` (writes `dist/`, git-ignored)
+- Check Expo dependency versions: `npx expo-doctor`
+- Local Supabase: `npm run db:start`, `npm run db:stop`
+- Reset local database (re-applies migrations): `npm run db:reset`
+- Database tests (Supabase must be running): `npm run db:test`
+
+Add packages with `npx expo install <name>` so versions match the Expo SDK.
+
+First-time setup: copy `.env.example` to `.env`, run `npm run db:start`, then put the
+publishable key from `npx supabase status` into `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 
 ## Structure
-TODO: the main folders and what lives in each.
+- `app/`: Expo Router routes only; keep screens thin.
+- `src/features/<feature>/`: feature code (screens, hooks, data access).
+- `src/components/`: shared UI components.
+- `src/lib/`: shared clients and utilities (`config.ts`, `supabase.ts`).
+- `src/theme/`: design tokens (task #2, see `docs/DESIGN.md`).
+- `assets/`: app icon and splash images.
+- `supabase/`: `config.jsonc`, migrations, Edge Functions; `supabase/tests/` holds pgTAP tests.
 
 ## Conventions
-TODO: naming, patterns to follow, libraries to prefer or avoid.
+- TypeScript strict; no `any` without a reason.
+- Functional components and hooks only.
+- File names in kebab-case (`home-screen.tsx`); components in PascalCase.
+- Import from `src/` with the `@/` alias (`@/lib/supabase`).
+- Tests sit next to the code or in a `__tests__/` folder (never under `app/`, which is routes).
+  With React Native Testing Library, `await render(...)`.
+- Read environment variables only in `src/lib/config.ts`.
+- On the Android emulator or a phone, `127.0.0.1` is the device itself: forward the port with
+  `adb reverse tcp:54321 tcp:54321` (not yet verified here).
 
 ## Project rules
 - Never commit secrets or `.env` files; read config from environment variables.

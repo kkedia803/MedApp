@@ -1,0 +1,6 @@
+// The only place that reads environment variables. Expo inlines EXPO_PUBLIC_*
+// values at build time, so each one must be referenced literally.
+export const config = {
+  supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
+  supabasePublishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '',
+};
