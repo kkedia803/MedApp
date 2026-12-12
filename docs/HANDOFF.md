@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, task #10 (group Today screen)
+**Done:** everyone's doses today, live via Realtime (member gets updates, outsider doesn't: checked against the local server). 340 pgTAP, 288 Jest.
+**Watch out:** the publication sends inserts and updates only. A reminder tap for another group's dose opens the active group. Not yet tried with two devices.
+**Next:** #13 history and #14 settings; #11 waits for the user's Firebase and Expo accounts.
+
 ## 2026-12-13: claude, first try-out passed
 **Done:** real Google sign-in and reminders confirmed by the user on the emulator; #4 ticked.
 **Watch out:** the local database now holds the user's own test data: don't run `db:reset` or `db:stop` without asking; apply migrations with `npx supabase migration up`.

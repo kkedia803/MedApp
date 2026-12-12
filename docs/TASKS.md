@@ -42,7 +42,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
   Done: status updates in the DB; tests.
 
 ## 5. Family view
-- [ ] #10 [claude] after: #9. Today screen: each member's doses with taken / pending / missed, live via Realtime.
+- [x] #10 [claude] after: #9. Today screen: each member's doses with taken / pending / missed, live via Realtime.
   Done: marking a dose on one emulator updates the other within seconds.
 
 ## 6. Missed doses and nudges
