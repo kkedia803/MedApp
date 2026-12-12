@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-12: claude, task #8 (reminders)
+**Done:** local reminders with Taken/Snooze, offline queue, setup screen. 223 Jest. Verified on the emulator with the app killed and after reboot.
+**Watch out:** not tried on a real phone (maker battery limits). Lock screen hides the medicine name only if the phone hides sensitive content. Max 100 scheduled reminders.
+**Next:** #9 mark taken/skipped in the app.
+
 ## 2026-12-12: claude, task #7 (medicines)
 **Done:** medicines tab, add/edit/stop with schedule picker, member detail. 321 pgTAP, 169 Jest.
 **Watch out:** not tried on a device (date/time dialogs are mocked). Concurrent edits: last save wins. "Today's doses" on member detail waits for #9/#10.

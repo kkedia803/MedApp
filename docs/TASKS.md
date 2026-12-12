@@ -35,7 +35,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
   with a schedule picker. Done: dose rows appear for the right person; form tests.
 
 ## 4. Reminders
-- [ ] #8 [claude] after: #7. Local reminders: schedule upcoming doses on the device with Taken / Snooze
+- [x] #8 [claude] after: #7. Local reminders: schedule upcoming doses on the device with Taken / Snooze
   actions; reschedule when doses change; ask for exact alarms and battery-optimisation exclusion.
   Done: a reminder fires on the emulator and Taken marks the dose.
 - [ ] #9 [claude] after: #8. Mark taken / skipped from the app; undo within a few minutes.
@@ -49,6 +49,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
 - [ ] #11 [claude] after: #10. pg_cron job marks missed doses; Edge Function sends push through Expo;
   store push tokens. **You:** create the Firebase project and give its FCM key to EAS.
   Also: the missed-dose job must skip doses whose medicine is stopped or whose schedule was removed.
+  And handle offline "Taken" taps arriving late: do not alert the group too eagerly; record when it was tapped.
   Done: a missed dose triggers a push alert on a real Android phone.
 - [ ] #12 [claude] after: #11. Nudge button: push nudge (rate-limited) and WhatsApp `wa.me` link; nudge history.
   Done: nudge arrives as a push; WhatsApp opens with the message filled in; rate-limit test.
