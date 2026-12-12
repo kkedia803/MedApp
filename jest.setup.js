@@ -1,0 +1,27 @@
+// The notification and background libraries need a device. Tests that care
+// about a call replace these again in their own file.
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { LOW: 4, HIGH: 6 },
+  AndroidNotificationVisibility: { PRIVATE: 2 },
+  SchedulableTriggerInputTypes: { DATE: 'date' },
+  addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
+  cancelAllScheduledNotificationsAsync: jest.fn(async () => {}),
+  cancelScheduledNotificationAsync: jest.fn(async () => {}),
+  dismissAllNotificationsAsync: jest.fn(async () => {}),
+  dismissNotificationAsync: jest.fn(async () => {}),
+  getAllScheduledNotificationsAsync: jest.fn(async () => []),
+  getPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
+  getPresentedNotificationsAsync: jest.fn(async () => []),
+  registerTaskAsync: jest.fn(async () => null),
+  requestPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
+  scheduleNotificationAsync: jest.fn(async () => 'id'),
+  setNotificationCategoryAsync: jest.fn(async () => null),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  setNotificationHandler: jest.fn(),
+}));
+jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
+jest.mock('expo-background-task', () => ({
+  BackgroundTaskResult: { Success: 1, Failed: 2 },
+  registerTaskAsync: jest.fn(async () => {}),
+}));
+jest.mock('expo-intent-launcher', () => ({ startActivityAsync: jest.fn(async () => ({})) }));

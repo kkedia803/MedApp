@@ -18,6 +18,11 @@ const mockAuth = {
   },
 };
 
+jest.mock('@/features/reminders/engine', () => ({
+  clearReminders: jest.fn(async () => {}),
+  handleResponse: jest.fn(async () => {}),
+  syncReminders: jest.fn(async () => null),
+}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );

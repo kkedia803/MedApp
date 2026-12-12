@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Alert } from 'react-native';
 
 import { fetchGroups, fetchMembers, type Member } from '@/features/groups/groups-api';
+import { syncReminders } from '@/features/reminders/engine';
 
 import { todayIn } from '../date-time';
 import {
@@ -18,6 +19,11 @@ import {
 
 // The real routes, signed in as Rin, with the database and Android pickers replaced.
 
+jest.mock('@/features/reminders/engine', () => ({
+  clearReminders: jest.fn(async () => {}),
+  handleResponse: jest.fn(async () => {}),
+  syncReminders: jest.fn(async () => null),
+}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -237,7 +243,9 @@ describe('adding a medicine', () => {
     expect(jest.mocked(DateTimePickerAndroid.open).mock.lastCall![0].minimumDate).toBeTruthy();
     await pick(new Date(2031, 0, 31));
     await type('Notes (optional)', 'With water');
+    jest.mocked(syncReminders).mockClear();
     await press('Save medicine');
+    expect(syncReminders).toHaveBeenCalled();
 
     expect(addMedicine).toHaveBeenCalledWith('new-id', 'fern', 'ari', {
       name: 'Night tablet',
@@ -380,9 +388,11 @@ describe('editing a medicine', () => {
     expect(stopMedicine).not.toHaveBeenCalled();
 
     await press('Stop medicine');
+    jest.mocked(syncReminders).mockClear();
     await press('Stop medicine');
 
     expect(stopMedicine).toHaveBeenCalledWith('tablet');
+    expect(syncReminders).toHaveBeenCalled();
     expect(await screen.findByText('Morning tablet · 1 tablet')).toBeTruthy();
     expect(router.getPathname()).toBe('/medicines');
   });

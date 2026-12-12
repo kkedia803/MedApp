@@ -42,6 +42,9 @@ publishable key from `npx supabase status` into `EXPO_PUBLIC_SUPABASE_PUBLISHABL
 - `src/features/<feature>/`: feature code (screens, hooks, data access).
 - `src/components/`: shared UI components.
 - `src/lib/`: shared clients and utilities (`config.ts`, `supabase.ts`).
+- `index.ts`: app entry. Loads the reminder background tasks before the router, so a
+  notification action works while the app is closed. `jest.setup.js` mocks the native
+  notification libraries.
 - `src/theme/`: design tokens (task #2, see `docs/DESIGN.md`).
 - `assets/`: app icon and splash images.
 - `supabase/`: `config.jsonc`, migrations, Edge Functions; `supabase/tests/` holds pgTAP tests.

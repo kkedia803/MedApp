@@ -7,13 +7,16 @@ import { Screen } from '@/components/screen';
 import { Title } from '@/components/title';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useGroups } from '@/features/groups/groups-provider';
+import { openNotificationSettings } from '@/features/reminders/system-settings';
+import { useNotificationPermission } from '@/features/reminders/use-notification-permission';
 
-/** Profile editing, reminders and account deletion arrive with later tasks. */
+/** Profile editing, the reminder preference and account deletion arrive with later tasks. */
 export function SettingsScreen() {
   const { profile, signOut } = useAuth();
   const { groups, activeGroup, failed: groupsFailed } = useGroups();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const { permission } = useNotificationPermission();
 
   async function onSignOut() {
     setBusy(true);
@@ -30,6 +33,22 @@ export function SettingsScreen() {
     <Screen edges={['top', 'left', 'right']}>
       <Title>Settings</Title>
       {profile && <Message>{`Signed in as ${profile.display_name}`}</Message>}
+
+      {permission === 'denied' && (
+        <>
+          <Message tone="error">Reminders are blocked</Message>
+          <Button
+            label="Open settings"
+            variant="secondary"
+            onPress={() => openNotificationSettings().catch(() => {})}
+          />
+        </>
+      )}
+      <Button
+        label="Set up reminders"
+        variant="secondary"
+        onPress={() => router.push('/reminders/setup')}
+      />
 
       {activeGroup ? (
         <Message>{`Group · ${activeGroup.name}`}</Message>

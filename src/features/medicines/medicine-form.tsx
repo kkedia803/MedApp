@@ -10,6 +10,7 @@ import { SelectField } from '@/components/select-field';
 import { useDiscardGuard } from '@/components/use-discard-guard';
 import { closeModal } from '@/features/groups/close-modal';
 import type { Group, Member } from '@/features/groups/groups-api';
+import { requestReminderSync } from '@/features/reminders/events';
 
 import { todayIn } from './date-time';
 import { DateField } from './date-field';
@@ -101,6 +102,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
     try {
       if (medicine) await updateMedicine(medicine.id, result.input);
       else await addMedicine(newId, group.id, values.forUserId, result.input);
+      requestReminderSync();
       AccessibilityInfo.announceForAccessibility('Medicine saved');
       setDone(true);
     } catch (error) {
@@ -114,6 +116,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
     setStopFailed(false);
     try {
       await stopMedicine(id);
+      requestReminderSync();
       AccessibilityInfo.announceForAccessibility('Medicine stopped');
       setDone(true);
     } catch {
