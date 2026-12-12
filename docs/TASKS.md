@@ -61,5 +61,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
   today; keep today's pending dose instead. Done: pgTAP case.
 - [x] #13 [claude] History and streaks per member.
 - [x] #14 [claude] Settings: edit profile, notification preferences, leave group, delete account (with data).
+- [ ] #17 [claude] Small review notes: forget local data if the phone signs out after a failed or lost "delete account"
+  reply; Today reloads twice on each live reconnect. Done: tests.
 - [ ] #15 [claude] EAS Android build (APK) shared by link, and EAS Update for fixes.
   Done: a family member can install from the link and receive an update.
