@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-12: claude, tasks #9 and #16 (marking doses)
+**Done:** mark Taken/Skipped with undo and offline queue; today's own doses on Today; others' on member detail. 333 pgTAP, 264 Jest.
+**Watch out:** offline marks record `acted_at` when sent, not tapped (matters for #11). New dose query not yet run against the real API.
+**Next:** phase 4 review and emulator check, then the user tries the app; after that #10.
+
 ## 2026-12-12: claude, task #8 (reminders)
 **Done:** local reminders with Taken/Snooze, offline queue, setup screen. 223 Jest. Verified on the emulator with the app killed and after reboot.
 **Watch out:** not tried on a real phone (maker battery limits). Lock screen hides the medicine name only if the phone hides sensitive content. Max 100 scheduled reminders.

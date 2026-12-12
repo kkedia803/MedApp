@@ -38,7 +38,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
 - [x] #8 [claude] after: #7. Local reminders: schedule upcoming doses on the device with Taken / Snooze
   actions; reschedule when doses change; ask for exact alarms and battery-optimisation exclusion.
   Done: a reminder fires on the emulator and Taken marks the dose.
-- [ ] #9 [claude] after: #8. Mark taken / skipped from the app; undo within a few minutes.
+- [x] #9 [claude] after: #8. Mark taken / skipped from the app; undo within a few minutes.
   Done: status updates in the DB; tests.
 
 ## 5. Family view
@@ -55,7 +55,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
   Done: nudge arrives as a push; WhatsApp opens with the message filled in; rate-limit test.
 
 ## 7. Polish and install
-- [ ] #16 [claude] after: #9. Moving a dose time from later today to an already-past time leaves no dose
+- [x] #16 [claude] after: #9. Moving a dose time from later today to an already-past time leaves no dose
   today; keep today's pending dose instead. Done: pgTAP case.
 - [ ] #13 [claude] History and streaks per member.
 - [ ] #14 [claude] Settings: edit profile, notification preferences, leave group, delete account (with data).
