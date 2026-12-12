@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-12: claude, task #6 (dose generation)
+**Done:** doses generated for today + 6 days per owner's time zone; triggers plus daily pg_cron (00:15 UTC). 292 pgTAP.
+**Watch out:** #7 must edit a schedule with an update, not delete and add. #8 must reschedule reminders when pending doses are replaced (new ids).
+**Next:** #7 medicines, then #8 reminders and #9 mark taken.
+
 ## 2026-12-12: claude, task #5 (groups)
 **Done:** bottom tabs, create/join/invite/leave, admin remove member (also revokes unused invites). 251 pgTAP, 121 Jest.
 **Watch out:** nothing tried on a device yet; new native modules need a fresh `npm run android`. `medapp://` links may not be tappable in WhatsApp, so the share text carries the code too. Member detail screen is still to do.

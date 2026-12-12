@@ -36,7 +36,7 @@ WhatsApp messages (Business API), pill stock / refills, members without the app
 - `group_invites`: code, group_id, created_by, expires_at, max_uses, uses
 - `medicines`: id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active
 - `schedules`: id, medicine_id, time_of_day, days_of_week (empty = every day)
-- `doses`: id, medicine_id, for_user_id, scheduled_at (UTC), status (`pending` | `taken` | `skipped` | `missed`), acted_at, acted_by, revision
+- `doses`: id, medicine_id, schedule_id, local_date, for_user_id, scheduled_at (UTC), status (`pending` | `taken` | `skipped` | `missed`), acted_at, acted_by, revision
 - `nudges`: id, dose_id, from_user_id, to_user_id, channel (`push` | `whatsapp`), created_at
 - `push_tokens`: user_id, token, platform, updated_at
 
@@ -82,6 +82,7 @@ WhatsApp messages (Business API), pill stock / refills, members without the app
 - 2026-12-12: (default) Leaving a group deletes your medicines and doses there; admins can remove members.
 - 2026-12-12: (default) Invites: 1 use, 7 days by default; any member can create one.
 - 2026-12-12: (default) A dose can be marked from 1 hour before it is due; its owner can always correct someone else's record.
+- 2026-12-12: (default) At most one dose per schedule per day; a time changed after it has passed applies from tomorrow.
 
 ## Who does what
 - Planning and architecture: Claude Code on Opus (plan mode / `plan-feature`).
