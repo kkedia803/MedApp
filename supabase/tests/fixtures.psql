@@ -1,0 +1,95 @@
+-- Shared made-up data. Each test file runs `\ir fixtures.psql` inside its own
+-- transaction and rolls it back.
+--
+-- alice (admin) and bob are in Fern; carol (admin) is alone in Oak, the outsider;
+-- dave has a profile but no group; erin has signed in but has no profile.
+
+set client_min_messages = warning;
+create extension if not exists pgtap with schema extensions;
+
+create schema tests;
+
+create function tests.alice() returns uuid language sql immutable as $$ select 'a0000000-0000-4000-8000-000000000001'::uuid $$;
+create function tests.bob() returns uuid language sql immutable as $$ select 'a0000000-0000-4000-8000-000000000002'::uuid $$;
+create function tests.carol() returns uuid language sql immutable as $$ select 'a0000000-0000-4000-8000-000000000003'::uuid $$;
+create function tests.dave() returns uuid language sql immutable as $$ select 'a0000000-0000-4000-8000-000000000004'::uuid $$;
+create function tests.erin() returns uuid language sql immutable as $$ select 'a0000000-0000-4000-8000-000000000005'::uuid $$;
+create function tests.fern() returns uuid language sql immutable as $$ select 'b0000000-0000-4000-8000-000000000001'::uuid $$;
+create function tests.oak() returns uuid language sql immutable as $$ select 'b0000000-0000-4000-8000-000000000002'::uuid $$;
+-- Bob's medicine in Fern (added by alice), and carol's in Oak.
+create function tests.fern_med() returns uuid language sql immutable as $$ select 'c0000000-0000-4000-8000-000000000001'::uuid $$;
+create function tests.oak_med() returns uuid language sql immutable as $$ select 'c0000000-0000-4000-8000-000000000002'::uuid $$;
+create function tests.fern_schedule() returns uuid language sql immutable as $$ select 'd0000000-0000-4000-8000-000000000001'::uuid $$;
+-- Bob's doses: due now (pending), long overdue (missed). Carol's: pending.
+create function tests.pending_dose() returns uuid language sql immutable as $$ select 'e0000000-0000-4000-8000-000000000001'::uuid $$;
+create function tests.missed_dose() returns uuid language sql immutable as $$ select 'e0000000-0000-4000-8000-000000000002'::uuid $$;
+create function tests.oak_dose() returns uuid language sql immutable as $$ select 'e0000000-0000-4000-8000-000000000003'::uuid $$;
+
+-- Act as a signed-in user, a visitor, or the database owner again.
+create function tests.login(p_user uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', p_user, 'role', 'authenticated')::text, true);
+  perform set_config('role', 'authenticated', true);
+end;
+$$;
+create function tests.anon() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  perform set_config('role', 'anon', true);
+end;
+$$;
+create function tests.logout() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('role', 'postgres', true);
+end;
+$$;
+
+grant usage on schema tests to anon, authenticated, service_role;
+grant execute on all functions in schema tests to anon, authenticated, service_role;
+
+insert into auth.users (id, email)
+select id, name || '@example.test'
+from (values (tests.alice(), 'alice'), (tests.bob(), 'bob'), (tests.carol(), 'carol'),
+  (tests.dave(), 'dave'), (tests.erin(), 'erin')) as u (id, name);
+
+insert into public.profiles (id, display_name, timezone, phone) values
+  (tests.alice(), 'Alice Test', 'Asia/Kolkata', null),
+  (tests.bob(), 'Bob Test', 'Asia/Kolkata', '+10000000002'),
+  (tests.carol(), 'Carol Test', 'Europe/London', '+10000000003'),
+  (tests.dave(), 'Dave Test', 'UTC', null);
+
+insert into public.groups (id, name, created_by) values
+  (tests.fern(), 'Fern family', tests.alice()),
+  (tests.oak(), 'Oak family', tests.carol());
+
+insert into public.group_members (group_id, user_id, role, joined_at) values
+  (tests.fern(), tests.alice(), 'admin', now() - interval '2 days'),
+  (tests.fern(), tests.bob(), 'member', now() - interval '1 day'),
+  (tests.oak(), tests.carol(), 'admin', now() - interval '1 day');
+
+insert into public.group_invites (code, group_id, created_by, expires_at, max_uses) values
+  ('fern-code', tests.fern(), tests.alice(), now() + interval '1 day', 1),
+  ('oak-code', tests.oak(), tests.carol(), now() + interval '1 day', 1);
+
+insert into public.medicines (id, group_id, for_user_id, added_by, name, dose_text, start_date) values
+  (tests.fern_med(), tests.fern(), tests.bob(), tests.alice(), 'Morning tablet', '1 tablet', current_date),
+  (tests.oak_med(), tests.oak(), tests.carol(), tests.carol(), 'Example drops', '1 drop', current_date);
+
+insert into public.schedules (id, medicine_id, time_of_day) values
+  (tests.fern_schedule(), tests.fern_med(), '08:00'),
+  (gen_random_uuid(), tests.oak_med(), '09:00');
+
+insert into public.doses (id, medicine_id, group_id, for_user_id, scheduled_at, status) values
+  (tests.pending_dose(), tests.fern_med(), tests.fern(), tests.bob(), now(), 'pending'),
+  (tests.missed_dose(), tests.fern_med(), tests.fern(), tests.bob(), now() - interval '2 hours', 'missed'),
+  (tests.oak_dose(), tests.oak_med(), tests.oak(), tests.carol(), now(), 'pending');
+
+insert into public.nudges (dose_id, from_user_id, to_user_id, channel)
+values (tests.pending_dose(), tests.alice(), tests.bob(), 'push');
+
+insert into public.push_tokens (token, user_id) values
+  ('test-token-alice', tests.alice()),
+  ('test-token-bob', tests.bob()),
+  ('test-token-carol', tests.carol());

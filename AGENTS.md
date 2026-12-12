@@ -30,6 +30,7 @@ Run these from the repo root. Only list commands that have been verified to work
 - Local Supabase: `npm run db:start`, `npm run db:stop`
 - Reset local database (re-applies migrations): `npm run db:reset`
 - Database tests (Supabase must be running): `npm run db:test`
+- Regenerate `src/lib/database.types.ts` after a migration (Supabase must be running): `npm run db:types`
 
 Add packages with `npx expo install <name>` so versions match the Expo SDK.
 
@@ -53,6 +54,9 @@ publishable key from `npx supabase status` into `EXPO_PUBLIC_SUPABASE_PUBLISHABL
 - Tests sit next to the code or in a `__tests__/` folder (never under `app/`, which is routes).
   With React Native Testing Library, `await render(...)`.
 - Read environment variables only in `src/lib/config.ts`.
+- New tables and functions get no app access by default: enable RLS, grant only the needed
+  operations and columns to `authenticated`, `revoke ... from public` on each function, and
+  update `supabase/tests/01_privileges.test.sql`. Server-only helpers go in the `private` schema.
 - On the Android emulator or a phone, `127.0.0.1` is the device itself: forward the port with
   `adb reverse tcp:54321 tcp:54321` (not yet verified here).
 
