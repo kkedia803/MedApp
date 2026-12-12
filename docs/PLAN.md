@@ -1,0 +1,82 @@
+# MedApp plan
+
+## Goal
+A medicine tracker for families and small groups. Everyone in a group installs the
+app, adds their medicines (or adds them for another member), gets reminders, and can
+see whether the others took theirs today. If someone hasn't, any member can nudge
+them by push notification or WhatsApp.
+
+## Scope
+**MVP (in order):** Google sign-in → groups and invites → medicines and schedules
+(for self or another member) → on-device reminders with Taken / Snooze → today's
+status for the whole group, live → missed-dose detection → nudges (push + WhatsApp link).
+Then: history and streaks, settings, account deletion.
+
+**Not now:** iPhone, Play Store / App Store release, SMS or email login, automated
+WhatsApp messages (Business API), pill stock / refills, members without the app
+("managed" members), widgets.
+
+## Platform and stack
+| Part | Choice |
+|---|---|
+| App | React Native + Expo (TypeScript), Expo Router. **Android only for now** |
+| Install | APK from EAS Build, shared by link; JS fixes via EAS Update |
+| Backend | Supabase: Postgres, Auth (Google), Row Level Security, Realtime, Edge Functions, pg_cron |
+| Environments | Supabase local (`supabase start`, needs Docker) → `medapp-dev` → `medapp-prod` (free plan, 2 projects) |
+| Reminders | `expo-notifications` local scheduled notifications (no server needed) |
+| Push (nudges, alerts) | Expo push service → Firebase Cloud Messaging (Firebase used for push only) |
+| WhatsApp | `https://wa.me/<phone>?text=<message>` link; the user taps Send |
+| Tests | Jest + React Native Testing Library; pgTAP tests for database rules |
+| Budget | $0 |
+
+## Data model (first cut)
+- `profiles`: id (= auth user), display_name, phone (optional, for WhatsApp), timezone, created_at
+- `groups`: id, name, created_by, created_at
+- `group_members`: group_id, user_id, role (`admin` | `member`), joined_at
+- `group_invites`: code, group_id, created_by, expires_at, max_uses, uses
+- `medicines`: id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active
+- `schedules`: id, medicine_id, time_of_day, days_of_week (empty = every day)
+- `doses`: id, medicine_id, for_user_id, scheduled_at (UTC), status (`pending` | `taken` | `skipped` | `missed`), acted_at, acted_by
+- `nudges`: id, dose_id, from_user_id, to_user_id, channel (`push` | `whatsapp`), created_at
+- `push_tokens`: user_id, token, platform, updated_at
+
+## Key flows
+- **Dose rows:** a Postgres function creates `doses` for the next 7 days from each
+  schedule, in the member's timezone; it reruns when a medicine or schedule changes
+  and daily via pg_cron.
+- **Reminders:** each phone schedules local notifications for its owner's upcoming
+  doses, with Taken / Snooze actions. Taken updates the dose row.
+- **Missed:** pg_cron runs every 5 minutes; a dose still `pending` 30 minutes after
+  `scheduled_at` becomes `missed`, and the group gets a push alert.
+- **Today screen:** every member's doses for today with status, kept live with Realtime.
+- **Nudge:** button on a pending or missed dose. Push goes through an Edge Function
+  (rate-limited: one nudge per dose per 15 minutes); WhatsApp opens a prefilled message.
+
+## Security (health data)
+- RLS on every table from the first migration. Rule of thumb: you can read or change
+  a row only if you are a member of its group.
+- pgTAP tests prove a user from another group sees nothing.
+- The `service_role` key lives only in Edge Function secrets, never in the app or git.
+- Store the minimum: medicine name, dose text, times. No diagnoses.
+- Run Supabase's Security Advisor before each prod deploy.
+
+## Android gotchas
+- Ask for exact-alarm permission and to exclude MedApp from battery optimisation,
+  or reminders arrive late on Xiaomi, Oppo, Vivo, Samsung and similar phones.
+- Google sign-in needs the app's signing SHA-1 registered in Google Cloud (dev and release keys).
+
+## Decisions
+<!-- date: decision (why). Defaults marked (default) can be changed by the user. -->
+- 2026-12-12: Android only, no store release (focus; $0 budget).
+- 2026-12-12: Expo + Supabase (built-in auth, RLS, realtime and cron; nothing to host).
+- 2026-12-12: Google sign-in only (free; no SMS/email cost).
+- 2026-12-12: WhatsApp via `wa.me` link, not the Business API (free, no Meta approval).
+- 2026-12-12: (default) Any group member can add or edit medicines for any member; each medicine shows who added it.
+- 2026-12-12: (default) All medicines are visible to the whole group; a "private" flag can come later.
+- 2026-12-12: (default) Missed after 30 minutes; nudges limited to one per dose per 15 minutes.
+
+## Who does what
+- Planning and architecture: Claude Code on Opus (plan mode / `plan-feature`).
+- Implementation: Claude Code on Sonnet for `[claude]` tasks; Codex on GPT-6.2 Sol for `[codex]` tasks.
+- UI/UX design: Codex `codex -p ui` (GPT-6.2 Astra) or Claude Design.
+- Every change is reviewed by the other agent before merge.
