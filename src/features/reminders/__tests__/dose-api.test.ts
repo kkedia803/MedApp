@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 
-import { currentUser, fetchDoseState, recordTaken } from '../dose-api';
+import { currentUser, fetchDoseState, setDoseStatus } from '../dose-api';
 
 jest.mock('@/lib/supabase', () => ({
   supabase: { rpc: jest.fn(), from: jest.fn(), auth: { getSession: jest.fn() } },
@@ -8,15 +8,29 @@ jest.mock('@/lib/supabase', () => ({
 
 const rpc = jest.mocked(supabase.rpc) as unknown as jest.Mock;
 const getSession = jest.mocked(supabase.auth.getSession) as unknown as jest.Mock;
-const answer = (error: object | null) => rpc.mockReturnValue({ abortSignal: async () => ({ error }) });
+const answer = (error: object | null, data: object | null = null) =>
+  rpc.mockReturnValue({ abortSignal: async () => ({ data, error }) });
 
-it('records through set_dose_status with the revision', async () => {
-  answer(null);
+it('records through set_dose_status with the revision, and returns the record', async () => {
+  answer(null, {
+    status: 'skipped',
+    acted_by: 'rin',
+    acted_at: '2030-01-01T08:00:00+00:00',
+    revision: 4,
+  });
 
-  expect(await recordTaken('one', 3)).toBe('recorded');
+  expect(await setDoseStatus('one', 'skipped', 3)).toEqual({
+    result: 'recorded',
+    record: {
+      status: 'skipped',
+      actedBy: 'rin',
+      actedAt: Date.UTC(2030, 0, 1, 8),
+      revision: 4,
+    },
+  });
   expect(rpc).toHaveBeenCalledWith('set_dose_status', {
     p_dose_id: 'one',
-    p_status: 'taken',
+    p_status: 'skipped',
     p_revision: 3,
   });
 });
@@ -31,7 +45,7 @@ it.each([
 ])('treats the error %p as %s', async (code, result) => {
   answer({ code });
 
-  expect(await recordTaken('one', 0)).toBe(result);
+  expect(await setDoseStatus('one', 'taken', 0)).toEqual({ result });
 });
 
 it('retries when the call itself fails', async () => {
@@ -39,7 +53,7 @@ it('retries when the call itself fails', async () => {
     throw new TypeError('Network request failed');
   });
 
-  expect(await recordTaken('one', 0)).toBe('retry');
+  expect(await setDoseStatus('one', 'taken', 0)).toEqual({ result: 'retry' });
 });
 
 it('tells signed out apart from not being able to tell', async () => {

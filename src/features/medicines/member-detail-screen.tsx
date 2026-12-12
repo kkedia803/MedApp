@@ -4,6 +4,7 @@ import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
 import { SectionHeading } from '@/components/section-heading';
+import { TodaysDoses } from '@/features/doses/todays-doses';
 import { closeModal } from '@/features/groups/close-modal';
 import type { Group } from '@/features/groups/groups-api';
 
@@ -52,6 +53,11 @@ function Member({ group, memberId }: { group: Group; memberId: string }) {
       {data && !member && <Unavailable />}
       {data && member && (
         <>
+          <TodaysDoses
+            groupId={group.id}
+            memberId={memberId}
+            heading={<SectionHeading>{"Today's doses"}</SectionHeading>}
+          />
           <SectionHeading>Medicines</SectionHeading>
           {medicines.length === 0 && <Message>{`No medicines for ${member.name} yet.`}</Message>}
           <MedicineList medicines={medicines} owner={member} members={data.members} />

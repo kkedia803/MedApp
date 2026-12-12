@@ -2,11 +2,14 @@ import {
   currentUser,
   fetchDoseState,
   fetchReminderDoses,
-  recordTaken,
-  type TakenResult,
+  type MarkStatus,
+  type Refusal,
+  setDoseStatus,
+  type StatusReply,
 } from './dose-api';
+import { notifyDosesChanged } from './events';
 import * as notifications from './notifications';
-import { identifierFor, planReminders } from './plan';
+import { identifierFor, IMMINENT_MS, planReminders } from './plan';
 import { type ActionTap, readTap } from './response';
 import { snoozeUntil } from './rules';
 import * as store from './store';
@@ -22,12 +25,12 @@ function serially<T>(task: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** Queued taps older than this are dropped. */
+/** Queued marks older than this are dropped. */
 const QUEUE_KEEP_MS = 7 * 24 * 60 * 60_000;
 
 export const OFFLINE_NOTICE = "Not sent yet. MedApp will record it when you're back online.";
 
-const REFUSED: Record<Exclude<TakenResult, 'recorded' | 'retry'>, string> = {
+const REFUSED: Record<Refusal, string> = {
   changed: 'Not recorded: this dose was changed or already recorded. Open MedApp.',
   gone: 'Not recorded: this dose is no longer scheduled. Open MedApp.',
   'too-early': "Not recorded: it's too early to record this dose. Open MedApp.",
@@ -38,17 +41,25 @@ async function forget(doseId: string): Promise<void> {
   await store.setSnooze(doseId, null);
 }
 
-/** Sends the queued Taken taps of the signed-in user. */
+/** Takes a dose's notification away, scheduled or showing. */
+async function silence(doseId: string): Promise<void> {
+  await forget(doseId);
+  await notifications.dismiss(identifierFor(doseId));
+}
+
+/** Sends the queued marks of the signed-in user. */
 async function flush(userId: string, known: Map<string, ReminderData> = new Map()): Promise<void> {
   for (const item of await store.readQueue()) {
     const stale = Date.now() - item.tappedAt > QUEUE_KEEP_MS;
     if (!stale && item.userId !== userId) continue;
-    const result = stale ? null : await recordTaken(item.doseId, item.revision);
+    const result = stale
+      ? null
+      : (await setDoseStatus(item.doseId, item.status, item.revision)).result;
     // Stays queued. One that keeps failing must not hold back the others.
     if (result === 'retry') continue;
 
-    const queue = await store.readQueue();
-    await store.writeQueue(queue.filter((each) => each.doseId !== item.doseId));
+    await store.unqueue(item.doseId);
+    notifyDosesChanged();
     if (result === null) continue;
     await forget(item.doseId);
     if (result === 'recorded') {
@@ -66,10 +77,12 @@ async function taken({ data }: ActionTap): Promise<void> {
   const queue = await store.readQueue();
   // Saved before anything else, so a killed app still sends it later.
   if (!queue.some((item) => item.doseId === doseId)) {
-    await store.writeQueue([...queue, { doseId, userId, revision, tappedAt: Date.now() }]);
+    await store.writeQueue([
+      ...queue,
+      { doseId, userId, revision, status: 'taken', tappedAt: Date.now() },
+    ]);
   }
-  await forget(doseId);
-  await notifications.dismiss(identifierFor(doseId));
+  await silence(doseId);
 
   const user = await currentUser();
   if (user.kind === 'user') await flush(user.id, new Map([[doseId, data]]));
@@ -139,6 +152,76 @@ export function handleResponse(response: unknown): Promise<void> {
   });
 }
 
+/** A dose as the person saw it when they tapped. */
+export type SeenDose = { id: string; revision: number; scheduledAt: number; medicine: string };
+
+export type MarkOutcome = Exclude<StatusReply, { result: 'retry' }> | { result: 'queued' | 'failed' };
+
+/**
+ * Taken or Skip from a screen, for the signed-in user's own dose or another
+ * member's. Offline it is queued like a notification tap. A refusal changes
+ * nothing on the phone.
+ */
+export function markDose(dose: SeenDose, status: MarkStatus, userId: string): Promise<MarkOutcome> {
+  return serially(async () => {
+    const user = await currentUser();
+    if (user.kind === 'signed-out' || (user.kind === 'user' && user.id !== userId)) {
+      return { result: 'failed' };
+    }
+    const { id: doseId, revision } = dose;
+    // Saved before sending, so a killed app still sends it later.
+    await store.unqueue(doseId);
+    await store.writeQueue([
+      ...(await store.readQueue()),
+      { doseId, userId, revision, status, tappedAt: Date.now() },
+    ]);
+    const reply: StatusReply =
+      user.kind === 'user'
+        ? await setDoseStatus(doseId, status, revision)
+        : { result: 'retry' };
+    if (reply.result !== 'retry') await store.unqueue(doseId);
+    if (reply.result === 'recorded' || reply.result === 'retry') {
+      // Only tidying: the next sync does it again if this fails.
+      await silence(doseId).catch(() => {});
+    }
+    return reply.result === 'retry' ? { result: 'queued' } : reply;
+  });
+}
+
+export type UndoOutcome = Exclude<StatusReply, { result: 'retry' }> | { result: 'failed' };
+
+/**
+ * Puts a recorded dose back. Never queued: sent late, it would be outside the
+ * time allowed. Call `requestReminderSync` afterwards to bring the reminder back.
+ */
+export function undoDose(doseId: string, revision: number): Promise<UndoOutcome> {
+  return serially(async () => {
+    const reply = await setDoseStatus(doseId, 'pending', revision);
+    if (reply.result === 'retry') return { result: 'failed' };
+    // A mark still queued for it (its reply was lost) has been superseded.
+    if (reply.result === 'recorded') await store.unqueue(doseId);
+    return reply;
+  });
+}
+
+/** Withdraws a mark that has not been sent. `userId` is set for one's own dose. */
+export function cancelQueuedMark(dose: SeenDose, userId: string | null): Promise<void> {
+  return serially(async () => {
+    if (!(await store.readQueue()).some((item) => item.doseId === dose.id)) return;
+    await store.unqueue(dose.id);
+    await notifications.dismiss(identifierFor(dose.id));
+    // The tap cancelled the reminder. Put it back here: offline, a sync cannot.
+    if (userId && dose.scheduledAt - Date.now() > IMMINENT_MS) {
+      const { id: doseId, revision, scheduledAt, medicine } = dose;
+      await notifications.scheduleReminder(
+        { doseId, userId, revision, scheduledAt, medicine },
+        scheduledAt,
+        true,
+      );
+    }
+  });
+}
+
 async function clear(): Promise<void> {
   await notifications.cancelEverything();
   await store.clearReminderState();
@@ -155,7 +238,7 @@ export type SyncResult = {
 };
 
 /**
- * Sends queued taps, then makes the scheduled reminders match the database.
+ * Sends queued marks, then makes the scheduled reminders match the database.
  * Returns null when nothing could be checked; existing reminders then stay.
  */
 export function syncReminders(): Promise<SyncResult | null> {

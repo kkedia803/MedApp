@@ -1,11 +1,18 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import type { MarkStatus } from './dose-api';
 import type { Snooze } from './types';
 
 // What must survive the app being killed. Dose ids only: no names.
 
-/** A Taken tap that the server has not confirmed. */
-export type QueuedTaken = { doseId: string; userId: string; revision: number; tappedAt: number };
+/** A Taken or Skip that the server has not confirmed. `userId` is who tapped it. */
+export type QueuedMark = {
+  doseId: string;
+  userId: string;
+  revision: number;
+  status: MarkStatus;
+  tappedAt: number;
+};
 
 const QUEUE = 'medapp.reminders.queue';
 const SNOOZES = 'medapp.reminders.snoozes';
@@ -25,8 +32,18 @@ async function read<T>(key: string, fallback: T): Promise<T> {
 
 const write = (key: string, value: unknown) => AsyncStorage.setItem(key, JSON.stringify(value));
 
-export const readQueue = () => read<QueuedTaken[]>(QUEUE, []);
-export const writeQueue = (queue: QueuedTaken[]) => write(QUEUE, queue);
+export const readQueue = () => read<QueuedMark[]>(QUEUE, []);
+export const writeQueue = (queue: QueuedMark[]) => write(QUEUE, queue);
+
+export async function unqueue(doseId: string): Promise<void> {
+  await writeQueue((await readQueue()).filter((each) => each.doseId !== doseId));
+}
+
+/** This person's unsent marks, by dose. */
+export async function queuedFor(userId: string): Promise<Map<string, MarkStatus>> {
+  const mine = (await readQueue()).filter((each) => each.userId === userId);
+  return new Map(mine.map((each) => [each.doseId, each.status]));
+}
 
 export const readSnoozes = () => read<Record<string, Snooze>>(SNOOZES, {});
 export const writeSnoozes = (snoozes: Record<string, Snooze>) => write(SNOOZES, snoozes);

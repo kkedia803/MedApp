@@ -45,6 +45,7 @@ jest.mock('../groups-api', () => ({
   leaveGroup: jest.fn(),
   removeMember: jest.fn(),
 }));
+jest.mock('@/features/doses/doses-api', () => ({ fetchDoses: jest.fn(async () => []) }));
 jest.mock('@/features/medicines/medicines-api', () => ({ fetchMedicines: jest.fn(async () => []) }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
@@ -52,7 +53,7 @@ const fern = { id: 'fern', name: 'Fern family' };
 const oak = { id: 'oak', name: 'Oak family' };
 const rin: Member = { userId: 'rin', name: 'Rin', isAdmin: true, timezone: 'UTC' };
 const ari: Member = { userId: 'ari', name: 'Ari', isAdmin: false, timezone: 'UTC' };
-const todayPlaceholder = "Today's doses will show here in a later update.";
+const noDoses = 'No doses today.';
 const offline = () => Promise.reject(new Error('offline'));
 const refused = (code: string) => Promise.reject(Object.assign(new Error('refused'), { code }));
 
@@ -77,7 +78,7 @@ async function open(url: string) {
 describe('tabs', () => {
   it('offers the four destinations and marks the current one', async () => {
     const router = await open('/today');
-    await screen.findByText(todayPlaceholder);
+    await screen.findByText(noDoses);
 
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual([
       'Today',
@@ -327,7 +328,7 @@ describe('creating a group', () => {
     jest.mocked(fetchGroups).mockResolvedValue([fern, oak]);
     await press('Try again');
 
-    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(await screen.findByText(noDoses)).toBeTruthy();
     expect(screen.getByText('Oak family')).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
     expect(createGroup).toHaveBeenLastCalledWith('Oak family');
@@ -399,7 +400,7 @@ describe('joining with a code', () => {
 
     await fireEvent.press(await screen.findByText('Join Oak family'));
 
-    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(await screen.findByText(noDoses)).toBeTruthy();
     expect(screen.getByText('Oak family')).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
     expect(previewInvite).toHaveBeenCalledWith('abc123');
@@ -447,7 +448,7 @@ describe('joining with a code', () => {
     expect(await screen.findByText("Couldn't join the group.")).toBeTruthy();
     await press('Try again');
 
-    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(await screen.findByText(noDoses)).toBeTruthy();
   });
 });
 

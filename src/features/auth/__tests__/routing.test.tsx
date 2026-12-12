@@ -70,12 +70,14 @@ jest.mock('@/features/groups/groups-api', () => ({
   previewInvite: jest.fn(),
   joinGroup: jest.fn(),
 }));
+jest.mock('@/features/doses/doses-api', () => ({ fetchDoses: jest.fn(async () => []) }));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ timeZone: 'Asia/Kolkata' }] }));
 
 const profile = { id: 'user-a', display_name: 'Rin', phone: null, timezone: 'Asia/Kolkata' };
 const signedIn = { user: { id: 'user-a' } };
 const fern = { id: 'group-fern', name: 'Fern family' };
-const todayPlaceholder = "Today's doses will show here in a later update.";
+/** Only the Today tab has it. */
+const onToday = 'View doses';
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -133,7 +135,7 @@ describe('route guard', () => {
     jest.mocked(fetchProfile).mockResolvedValue(profile);
     const router = await open(url);
 
-    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(await screen.findByText(onToday)).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
   });
 
@@ -152,7 +154,7 @@ describe('route guard', () => {
 
     await signInAndSaveProfile();
 
-    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(await screen.findByText(onToday)).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
     expect(saveProfile).toHaveBeenCalledWith('user-a', {
       display_name: 'Rin',
@@ -184,7 +186,7 @@ describe('route guard', () => {
     expect(await screen.findByText("Couldn't open MedApp")).toBeTruthy();
     await fireEvent.press(screen.getByText('Try again'));
 
-    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(await screen.findByText(onToday)).toBeTruthy();
   });
 
   it('offers a retry when the session cannot be read', async () => {
@@ -202,7 +204,7 @@ describe('route guard', () => {
     mockAuth.session = signedIn;
     jest.mocked(fetchProfile).mockResolvedValue(profile);
     await open('/');
-    await screen.findByText(todayPlaceholder);
+    await screen.findByText(onToday);
 
     await act(async () => mockAuth.emit('SIGNED_OUT', null));
 
@@ -230,7 +232,7 @@ describe('invite link', () => {
 
     await fireEvent.press(screen.getByText('Join Fern family'));
 
-    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(await screen.findByText(onToday)).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
     expect(joinGroup).toHaveBeenCalledWith('abc123');
   });
@@ -278,7 +280,7 @@ describe('invite link', () => {
     await signInAndSaveProfile();
     await fireEvent.press(await screen.findByText('Close'));
 
-    expect(await screen.findByText(todayPlaceholder)).toBeTruthy();
+    expect(await screen.findByText(onToday)).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
   });
 });
