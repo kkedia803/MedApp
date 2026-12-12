@@ -49,7 +49,11 @@ WhatsApp messages (Business API), pill stock / refills, members without the app
 - **Recording:** the app calls `set_dose_status` with the dose's `revision` it was
   showing; if someone recorded or undid it since, the call fails and the app reloads.
 - **Missed:** pg_cron runs every 5 minutes; a dose still `pending` 30 minutes after
-  `scheduled_at` becomes `missed`, and the group gets a push alert.
+  `scheduled_at` becomes `missed` (not if its medicine is stopped or its time removed).
+  15 minutes later, if still missed, the rest of the group gets one push alert.
+- **Push:** the database queues pushes and calls the `send-push` Edge Function, which only
+  accepts the database's secret. A silent push tells a phone to resync its reminders when
+  someone else records its owner's dose or changes their medicines.
 - **Today screen:** every member's doses for today with status, kept live with Realtime.
 - **Nudge:** button on a pending or missed dose. Push goes through an Edge Function
   (rate-limited: one nudge per dose per 15 minutes); WhatsApp opens a prefilled message.
@@ -76,6 +80,7 @@ WhatsApp messages (Business API), pill stock / refills, members without the app
 - 2026-12-12: (default) Any group member can add or edit medicines for any member; each medicine shows who added it.
 - 2026-12-12: (default) All medicines are visible to the whole group; a "private" flag can come later.
 - 2026-12-12: (default) Missed after 30 minutes; nudges limited to one per dose per 15 minutes.
+- 2026-12-13: (default) Missed alert at 45 minutes, so a Taken tapped offline can arrive first; none for doses over 6 hours old.
 - 2026-12-12: (default) Any member can mark another member's dose Taken / Skipped, shown as "Marked by {name}" (caregivers).
 - 2026-12-12: (default) Push and WhatsApp messages never include medicine names; on-phone reminders do, hidden on the lock screen.
 - 2026-12-12: (default) Snooze is 10 minutes, at most twice, never past the 30-minute missed cutoff.

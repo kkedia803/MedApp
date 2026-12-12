@@ -242,6 +242,11 @@ isOneToOne: false
             "add_medicine":
 { Args: { "p_dose_text": string,"p_end_date"?: string,"p_for_user_id": string,"p_group_id": string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_start_date": string }; Returns: undefined
                            },
+"claim_pushes":
+{ Args: { "p_limit"?: number }; Returns: {
+              "dose_id": string,"group_id": string,"id": number,"kind": string,"token": string
+            }[]
+                           },
 "create_group":
 { Args: { "p_name": string }; Returns: {
               "created_at": string,
@@ -273,6 +278,9 @@ isOneToOne: false
 "delete_account":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"finish_pushes":
+{ Args: { "p_dead_tokens"?: (string)[],"p_done": (number)[] }; Returns: undefined
+                           },
 "join_group":
 { Args: { "p_code": string }; Returns: Json
                            },
@@ -281,6 +289,9 @@ isOneToOne: false
                            },
 "preview_invite":
 { Args: { "p_code": string }; Returns: Json
+                           },
+"register_push_token":
+{ Args: { "p_token": string }; Returns: undefined
                            },
 "remove_member":
 { Args: { "p_group_id": string,"p_user_id": string }; Returns: undefined

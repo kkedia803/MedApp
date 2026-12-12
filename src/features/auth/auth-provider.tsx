@@ -2,6 +2,7 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from '
 import { AppState } from 'react-native';
 
 import { fetchProfile, type Profile, type ProfileInput, saveProfile } from '@/features/profile/profile-api';
+import { removePushToken } from '@/features/push/push-token';
 import { supabase } from '@/lib/supabase';
 
 import { signOut } from './google-sign-in';
@@ -96,7 +97,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession({ kind: 'loading' });
       setAttempt((count) => count + 1);
     },
-    signOut,
+    async signOut() {
+      // While there is still a session that may delete it.
+      await removePushToken();
+      await signOut();
+    },
   };
 
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;

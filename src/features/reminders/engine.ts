@@ -9,7 +9,7 @@ import {
 } from './dose-api';
 import { notifyDosesChanged } from './events';
 import * as notifications from './notifications';
-import { identifierFor, IMMINENT_MS, planReminders } from './plan';
+import { doseIdOf, identifierFor, IMMINENT_MS, planReminders } from './plan';
 import { type ActionTap, readTap } from './response';
 import { MISSED_AFTER_MS, snoozeUntil } from './rules';
 import * as store from './store';
@@ -244,13 +244,15 @@ export function clearReminders(): Promise<void> {
   return serially(clear);
 }
 
-/** Takes away every reminder, scheduled or showing. Messages about taps stay. */
+/** Takes away every reminder, scheduled or showing. Messages and group alerts stay. */
 async function silenceAll(): Promise<void> {
   for (const identifier of await notifications.scheduledIdentifiers()) {
     await notifications.cancel(identifier);
   }
   for (const { identifier, kind } of await notifications.presentedNotifications()) {
-    if (kind !== 'notice') await notifications.dismiss(identifier);
+    if (kind !== 'notice' && doseIdOf(identifier) !== null) {
+      await notifications.dismiss(identifier);
+    }
   }
   await store.writeSnoozes({});
 }

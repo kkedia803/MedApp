@@ -1,8 +1,10 @@
 import { router as appRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 
 import { fetchGroups, fetchMembers, joinGroup, previewInvite } from '@/features/groups/groups-api';
 import { fetchProfile, saveProfile } from '@/features/profile/profile-api';
+import { removePushToken } from '@/features/push/push-token';
 
 // Renders the real routes in app/, with Supabase and Google replaced.
 
@@ -168,6 +170,25 @@ describe('route guard', () => {
 
     expect(await screen.findByText('Continue with Google')).toBeTruthy();
     expect(router.getPathname()).toBe('/sign-in');
+    expect(removePushToken).toHaveBeenCalled();
+  });
+
+  it('opens Today in the group of a tapped missed-dose alert', async () => {
+    mockAuth.session = signedIn;
+    jest.mocked(fetchProfile).mockResolvedValue(profile);
+    jest.mocked(fetchGroups).mockResolvedValue([fern, { id: 'group-oak', name: 'Oak family' }]);
+    jest.mocked(Notifications.getLastNotificationResponse).mockReturnValueOnce({
+      actionIdentifier: Notifications.DEFAULT_ACTION_IDENTIFIER,
+      notification: {
+        request: { content: { data: { kind: 'missed', doseId: 'd', groupId: 'group-oak' } } },
+      },
+    } as never);
+    const router = await open('/settings');
+
+    await waitFor(() => expect(router.getPathname()).toBe('/today'));
+    expect(await screen.findByText(onToday)).toBeTruthy();
+    expect(fetchMembers).toHaveBeenLastCalledWith('group-oak');
+    expect(Notifications.clearLastNotificationResponse).toHaveBeenCalled();
   });
 
   it('shows the opening message while the profile loads', async () => {
