@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, first try-out passed
+**Done:** real Google sign-in and reminders confirmed by the user on the emulator; #4 ticked.
+**Watch out:** the local database now holds the user's own test data: don't run `db:reset` or `db:stop` without asking; apply migrations with `npx supabase migration up`.
+**Next:** #10 Today screen for the whole group.
+
 ## 2026-12-12: claude, phase 4 fixes and checkpoint
 **Done:** review and emulator findings fixed. 337 pgTAP, 275 Jest. Main flow walked through on the emulator with a test user.
 **Watch out:** apply migrations to cloud before shipping the app. After app.json changes run `npx expo prebuild --platform android`.

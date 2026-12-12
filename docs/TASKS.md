@@ -17,10 +17,10 @@ security rules and auth are reviewed before merge. Claude builds by default to s
 ## 1. Data and security
 - [x] #3 [claude] after: #1. Database migrations for all tables in PLAN.md, with RLS on every table.
   Done: migrations apply on a fresh local DB; pgTAP tests prove members can read their group and outsiders can't.
-- [ ] #4 [claude] after: #1 ‖ #3. Google sign-in through Supabase Auth on Android; create the profile
+- [x] #4 [claude] after: #1 ‖ #3. Google sign-in through Supabase Auth on Android; create the profile
   (name, timezone, optional phone) on first sign-in; sign out. **You:** create the Google Cloud OAuth client.
   Done: sign-in works on the emulator; profile row exists; tests for the profile form.
-  Code merged 2026-12-12; unticked until tested with real Google credentials (docs/SETUP.md).
+  Verified with real Google sign-in on the emulator, 2026-12-13.
 
 ## 2. Groups
 - [x] #5 [claude] after: #3, #4. Create group, invite by code/link, join, member list, leave group (warn that it deletes your medicines there),
