@@ -1,0 +1,63 @@
+import { Stack } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator } from 'react-native';
+
+import { Button } from '@/components/button';
+import { Message } from '@/components/message';
+import { Screen } from '@/components/screen';
+import { useTheme } from '@/theme/use-theme';
+
+import { useAuth } from './auth-provider';
+
+/** Signed out: sign-in. Signed in without a profile: profile setup. Otherwise: home. */
+export function RootNavigator() {
+  const { status } = useAuth();
+  const { colors } = useTheme();
+
+  if (status === 'loading') return <Opening />;
+  if (status === 'error') return <CouldNotOpen />;
+
+  return (
+    <Stack
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      <Stack.Protected guard={status === 'signed-out'}>
+        <Stack.Screen name="(auth)/sign-in" />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'needs-profile'}>
+        <Stack.Screen name="profile" />
+      </Stack.Protected>
+      <Stack.Protected guard={status === 'ready'}>
+        <Stack.Screen name="index" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+function Opening() {
+  const { colors } = useTheme();
+
+  return (
+    <Screen centered>
+      <ActivityIndicator size="large" color={colors.primary} />
+      <Message>Opening MedApp…</Message>
+    </Screen>
+  );
+}
+
+function CouldNotOpen() {
+  const { retry, signOut } = useAuth();
+  const [signOutFailed, setSignOutFailed] = useState(false);
+
+  return (
+    <Screen centered>
+      <Message tone="error">{"Couldn't open MedApp"}</Message>
+      <Button label="Try again" onPress={retry} />
+      <Button
+        label="Sign out"
+        variant="secondary"
+        onPress={() => signOut().catch(() => setSignOutFailed(true))}
+      />
+      {signOutFailed && <Message tone="error">{"Couldn't sign out. Try again."}</Message>}
+    </Screen>
+  );
+}

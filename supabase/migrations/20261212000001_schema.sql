@@ -103,6 +103,8 @@ create table public.doses (
     check (status in ('pending', 'taken', 'skipped', 'missed')),
   acted_at timestamptz,
   acted_by uuid references public.profiles (id) on delete set null,
+  -- Changes whenever someone records, undoes or corrects the dose (see set_dose_status).
+  revision integer not null default 0,
   foreign key (medicine_id, group_id, for_user_id)
     references public.medicines (id, group_id, for_user_id) on delete cascade,
   unique (medicine_id, scheduled_at),
@@ -207,68 +209,48 @@ create trigger check_added_by
   after insert or update of added_by on public.medicines
   for each row execute function private.check_added_by();
 
--- What app users may do to a dose. Server jobs (service_role, pg_cron and
--- SECURITY DEFINER functions) are not restricted: only they set `missed`.
-create function private.guard_dose_status() returns trigger
+-- The server marking a pending dose missed is not a new revision: nobody recorded
+-- anything, so a Taken sent from the Pending view must still work.
+create function private.bump_dose_revision() returns trigger
 language plpgsql set search_path = '' as $$
-declare
-  v_owner_correcting boolean;
 begin
-  if current_user not in ('authenticated', 'anon') then
-    return new;
-  end if;
-
-  -- A repeat (double tap, stale confirm) keeps the first record.
-  if new.status = old.status then
-    return old;
-  end if;
-
-  if new.status = 'missed' then
-    raise exception 'only the server can mark a dose missed' using errcode = '42501';
-  end if;
-
-  -- The dose owner can always correct a record that someone else made.
-  v_owner_correcting := old.status in ('taken', 'skipped')
-    and old.for_user_id = auth.uid()
-    and old.acted_by is distinct from auth.uid();
-
-  if new.status in ('taken', 'skipped') then
-    if old.scheduled_at > now() + interval '1 hour' then
-      raise exception 'this dose is not due yet' using errcode = 'PT422';
-    end if;
-    if old.status not in ('pending', 'missed') and not v_owner_correcting then
-      raise exception 'dose already recorded' using errcode = 'PT409';
-    end if;
-    new.acted_by := auth.uid();
-    new.acted_at := now();
-    return new;
-  end if;
-
-  if new.status is distinct from 'pending' then
-    return new; -- Not a status: the check constraint rejects it.
-  end if;
-
-  -- Undo (back to pending): your own record within 5 minutes, or the owner
-  -- correcting someone else's at any time.
-  if old.status not in ('taken', 'skipped')
-    or (not v_owner_correcting and (
-      old.acted_by is distinct from auth.uid()
-      or old.acted_at < now() - interval '5 minutes'
-    )) then
-    raise exception 'this dose cannot be undone' using errcode = 'PT409';
-  end if;
-  new.acted_by := null;
-  new.acted_at := null;
-  if old.scheduled_at <= now() - interval '30 minutes' then
-    new.status := 'missed';
+  if new.status is distinct from old.status
+    and not (old.status = 'pending' and new.status = 'missed') then
+    new.revision := old.revision + 1;
   end if;
   return new;
 end;
 $$;
 
-create trigger guard_dose_status
-  before update on public.doses
-  for each row execute function private.guard_dose_status();
+create trigger bump_dose_revision
+  before update of status on public.doses
+  for each row execute function private.bump_dose_revision();
+
+-- Deadlock rule: whatever deletes memberships locks the affected groups first.
+-- leave_group does it itself. Deleting an account reaches several groups, so this
+-- locks all of them, in id order, before anything cascades. "Affected" includes
+-- groups the user has left but whose rows still name them.
+create function private.lock_groups_of_profile() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.groups g
+  where g.created_by = old.id or g.id in (
+    select group_id from public.group_members where user_id = old.id
+    union select group_id from public.medicines where added_by = old.id
+    union select group_id from public.doses where acted_by = old.id
+    union select d.group_id from public.nudges n
+      join public.doses d on d.id = n.dose_id
+      where n.from_user_id = old.id
+  )
+  order by g.id
+  for update;
+  return old;
+end;
+$$;
+
+create trigger lock_groups_of_profile
+  before delete on public.profiles
+  for each row execute function private.lock_groups_of_profile();
 
 -- Covers leaving and account deletion: drop an empty group, and keep an admin.
 create function private.after_member_removed() returns trigger
@@ -305,6 +287,7 @@ revoke all on function
   private.check_timezone(),
   private.touch_updated_at(),
   private.check_added_by(),
-  private.guard_dose_status(),
+  private.bump_dose_revision(),
+  private.lock_groups_of_profile(),
   private.after_member_removed()
 from public;
