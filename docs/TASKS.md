@@ -31,7 +31,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
 - [x] #6 [claude] after: #3 ‖ #5. Dose generation: Postgres function that creates 7 days of `doses`
   from schedules in each member's timezone; runs on change and daily (pg_cron).
   Done: pgTAP tests for daily, weekday-only and timezone cases.
-- [ ] #7 [claude] after: #2, #5, #6. Add / edit / stop a medicine for yourself or another member,
+- [x] #7 [claude] after: #2, #5, #6. Add / edit / stop a medicine for yourself or another member,
   with a schedule picker. Done: dose rows appear for the right person; form tests.
 
 ## 4. Reminders

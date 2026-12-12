@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-12: claude, task #7 (medicines)
+**Done:** medicines tab, add/edit/stop with schedule picker, member detail. 321 pgTAP, 169 Jest.
+**Watch out:** not tried on a device (date/time dialogs are mocked). Concurrent edits: last save wins. "Today's doses" on member detail waits for #9/#10.
+**Next:** #8 reminders; phases 2 and 3 get one Codex review.
+
 ## 2026-12-12: claude, task #6 (dose generation)
 **Done:** doses generated for today + 6 days per owner's time zone; triggers plus daily pg_cron (00:15 UTC). 292 pgTAP.
 **Watch out:** #7 must edit a schedule with an update, not delete and add. #8 must reschedule reminders when pending doses are replaced (new ids).
