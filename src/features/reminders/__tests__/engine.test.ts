@@ -8,6 +8,7 @@ import {
   handleResponse,
   markDose,
   OFFLINE_NOTICE,
+  STALE_NOTICE,
   syncReminders,
   undoDose,
 } from '../engine';
@@ -118,7 +119,7 @@ describe('Taken', () => {
 
     await handleResponse(tap('taken'));
 
-    expect(setDoseStatus).toHaveBeenCalledWith('one', 'taken', 3);
+    expect(setDoseStatus).toHaveBeenCalledWith('one', 'taken', 3, start);
     expect(await readQueue()).toEqual([]);
     expect(shown.size).toBe(0);
     expect(scheduled.size).toBe(0);
@@ -147,8 +148,8 @@ describe('Taken', () => {
     await syncReminders();
 
     expect(jest.mocked(setDoseStatus).mock.calls).toEqual([
-      ['one', 'taken', 3],
-      ['one', 'taken', 3],
+      ['one', 'taken', 3, start],
+      ['one', 'taken', 3, start],
     ]);
     expect(await readQueue()).toEqual([]);
     expect(shown.size).toBe(0);
@@ -173,6 +174,47 @@ describe('Taken', () => {
     expect(await readQueue()).toHaveLength(1);
     expect(body()).toBe(OFFLINE_NOTICE);
   });
+
+  it.each([
+    ['someone else', 'ari'],
+    ['a former member', null],
+  ])('says when %s had already recorded it', async (_name, actedBy) => {
+    jest.mocked(setDoseStatus).mockResolvedValue({
+      result: 'recorded',
+      record: { ...recorded.record, actedBy, actedAt: start - 5 * MINUTE },
+    });
+
+    await handleResponse(tap('taken'));
+
+    expect(body()).toBe('Already recorded at 07:55.');
+    expect(await readQueue()).toEqual([]);
+  });
+
+  it('sends a queued mark with the time it was tapped', async () => {
+    jest.mocked(setDoseStatus).mockResolvedValue({ result: 'retry' });
+    await handleResponse(tap('taken'));
+    jest.mocked(setDoseStatus).mockClear().mockResolvedValue(recorded);
+    jest.setSystemTime(start + 20 * MINUTE);
+
+    await syncReminders();
+
+    expect(setDoseStatus).toHaveBeenCalledWith('one', 'taken', 3, start);
+  });
+
+  it.each(['rin', 'ari'])(
+    "says so when %s's mark is over 7 days old and is dropped",
+    async (userId) => {
+      const tappedAt = start - 7 * 24 * 60 * MINUTE - 1;
+      await writeQueue([{ doseId: 'one', userId, revision: 0, status: 'taken', tappedAt }]);
+      jest.mocked(fetchReminderDoses).mockResolvedValue([]);
+
+      await syncReminders();
+
+      expect(setDoseStatus).not.toHaveBeenCalled();
+      expect(await readQueue()).toEqual([]);
+      expect(body()).toBe(STALE_NOTICE);
+    },
+  );
 
   it.each([
     ['changed', 'changed or already recorded'],
@@ -323,7 +365,7 @@ describe('marking from a screen', () => {
     await syncReminders();
     stop();
 
-    expect(setDoseStatus).toHaveBeenCalledWith('one', 'skipped', 0);
+    expect(setDoseStatus).toHaveBeenCalledWith('one', 'skipped', 0, start);
     expect(await readQueue()).toEqual([]);
     expect(changed).toHaveBeenCalled();
   });
@@ -401,6 +443,34 @@ describe('marking from a screen', () => {
 
     expect(await readQueue()).toEqual([]);
     expect(scheduled.get(identifier)?.trigger).toMatchObject({ date: dose.scheduledAt });
+  });
+
+  it.each([
+    [0, 'dose_reminder'],
+    [25, 'dose_reminder_final'],
+  ])(
+    'shows the reminder again at once when withdrawn %i minutes after it was due',
+    async (minutes, category) => {
+      offline();
+      await markDose(seen, 'taken', 'rin');
+      jest.setSystemTime(seen.scheduledAt + minutes * MINUTE);
+
+      await cancelQueuedMark(seen, 'rin');
+
+      expect(scheduled.size).toBe(0);
+      expect(shown.get(identifier)?.content.categoryIdentifier).toBe(category);
+      expect(body()).toBe('Morning tablet · 09:00.');
+    },
+  );
+
+  it('does not bring back a reminder 30 minutes after the dose was due', async () => {
+    offline();
+    await markDose(seen, 'taken', 'rin');
+    jest.setSystemTime(seen.scheduledAt + 30 * MINUTE);
+
+    await cancelQueuedMark(seen, 'rin');
+
+    expect(shown.size + scheduled.size).toBe(0);
   });
 
   it("sets no reminder when withdrawing a mark on someone else's dose", async () => {

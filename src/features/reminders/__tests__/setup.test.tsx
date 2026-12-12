@@ -1,8 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as IntentLauncher from 'expo-intent-launcher';
 import * as Notifications from 'expo-notifications';
+import { AppState } from 'react-native';
 
 import { useReminders } from '../reminder-provider';
 import { SetupPrompt } from '../setup-prompt';
@@ -57,6 +58,19 @@ describe('Set up reminders', () => {
     );
     await fireEvent.press(screen.getByText('Done'));
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it('shows whether exact alarms are allowed, and checks again on return', async () => {
+    const listen = jest.mocked(AppState.addEventListener);
+    const exact = jest.mocked(Notifications.getExactAlarmPermissionsAsync);
+    await render(<SetupScreen />);
+    await fireEvent.press(await screen.findByText('Skip for now'));
+    expect(await screen.findByText('Exact alarms not allowed')).toBeTruthy();
+
+    exact.mockResolvedValueOnce({ granted: true } as Notifications.PermissionResponse);
+    await act(async () => listen.mock.calls.forEach(([, listener]) => listener('active')));
+
+    expect(screen.getByText('Exact alarms allowed')).toBeTruthy();
   });
 
   it('can be skipped without asking for anything', async () => {

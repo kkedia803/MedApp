@@ -271,8 +271,9 @@ describe('invite link', () => {
     expect(await screen.findByText('Join Fern family')).toBeTruthy();
     await fireEvent.press(screen.getByText('Close'));
 
-    expect(await screen.findByText('Members')).toBeTruthy();
-    expect(router.getPathname()).toBe('/group');
+    // The link opened over the tabs, so closing it returns to them.
+    expect(await screen.findByText(onToday)).toBeTruthy();
+    expect(router.getPathname()).toBe('/today');
   });
 
   it('is not offered again after it has been closed', async () => {

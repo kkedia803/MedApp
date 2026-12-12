@@ -7,6 +7,9 @@ import { GroupsProvider } from '@/features/groups/groups-provider';
 import { PendingInviteProvider } from '@/features/groups/pending-invite';
 import { ReminderProvider } from '@/features/reminders/reminder-provider';
 
+// A link to a modal route, such as an invite, opens it over the tabs.
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   const dark = useColorScheme() === 'dark';
 

@@ -13,7 +13,7 @@ import {
   openExactAlarmSettings,
   openNotificationSettings,
 } from './system-settings';
-import { useNotificationPermission } from './use-notification-permission';
+import { useExactAlarms, useNotificationPermission } from './use-notification-permission';
 
 const STEPS = ['Notifications', 'Exact alarms', 'Battery optimisation'] as const;
 
@@ -24,6 +24,7 @@ export function SetupScreen() {
   const [step, setStep] = useState(0);
   const [failed, setFailed] = useState(false);
   const { permission, request } = useNotificationPermission();
+  const exactAlarms = useExactAlarms();
 
   useEffect(() => {
     if (step > 0) {
@@ -82,6 +83,9 @@ export function SetupScreen() {
       {step === 1 && (
         <>
           <Message>Allow exact alarms to help reminders arrive at the scheduled time.</Message>
+          {exactAlarms === 'checking' && <Message tone="muted">Checking…</Message>}
+          {exactAlarms === 'allowed' && <Message>Exact alarms allowed</Message>}
+          {exactAlarms === 'not-allowed' && <Message>Exact alarms not allowed</Message>}
           <Button label="Open settings" onPress={() => run(openExactAlarmSettings)} />
           <Button label="Continue" variant="secondary" onPress={next} />
           {skip(next)}
@@ -91,6 +95,7 @@ export function SetupScreen() {
       {step === 2 && (
         <>
           <Message>Allow MedApp to run in the background so reminders can arrive on time.</Message>
+          <Message>In the list, find MedApp and turn off battery optimisation for it.</Message>
           <Button label="Open settings" onPress={() => run(openBatterySettings)} />
           <Button label="Done" variant="secondary" onPress={finish} />
           {skip(finish)}
