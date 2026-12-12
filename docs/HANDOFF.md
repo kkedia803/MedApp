@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, push verified
+**Done:** FCM key uploaded by the user; missed-dose alert seen end to end on the emulator (test member removed afterwards).
+**Watch out:** alert text is generic ("MedApp update"). Not yet tried on a real phone.
+**Next:** #12 nudges.
+
 ## 2026-12-13: claude, task #11 (missed-dose alerts)
 **Done:** missed job, send-push Edge Function, token registration, silent resync. Security review: low findings only (in #17). 394 pgTAP, 334 Jest.
 **Watch out:** no push seen on a device yet. Group is alerted 45 min after due (missed at 30). Cloud needs db push, functions deploy, secret and Vault entries.
