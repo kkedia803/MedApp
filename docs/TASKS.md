@@ -53,6 +53,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
   And send the owner a silent push when someone else records their dose or changes their medicine,
   so their phone resyncs and does not remind them to take it twice.
   Done: a missed dose triggers a push alert on a real Android phone.
+  Code merged 2026-12-13; unticked until a push is seen on a device.
 - [ ] #12 [claude] after: #11. Nudge button: push nudge (rate-limited) and WhatsApp `wa.me` link; nudge history.
   Done: nudge arrives as a push; WhatsApp opens with the message filled in; rate-limit test.
 
@@ -62,6 +63,8 @@ security rules and auth are reviewed before merge. Claude builds by default to s
 - [x] #13 [claude] History and streaks per member.
 - [x] #14 [claude] Settings: edit profile, notification preferences, leave group, delete account (with data).
 - [ ] #17 [claude] Small review notes: forget local data if the phone signs out after a failed or lost "delete account"
-  reply; Today reloads twice on each live reconnect. Done: tests.
+  reply; Today reloads twice on each live reconnect.
+  Push: cap tokens per user and check their format; throttle resync pushes; turn on Expo enhanced push security.
+  Done: tests.
 - [ ] #15 [claude] EAS Android build (APK) shared by link, and EAS Update for fixes.
   Done: a family member can install from the link and receive an update.

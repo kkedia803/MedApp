@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, task #11 (missed-dose alerts)
+**Done:** missed job, send-push Edge Function, token registration, silent resync. Security review: low findings only (in #17). 394 pgTAP, 334 Jest.
+**Watch out:** no push seen on a device yet. Group is alerted 45 min after due (missed at 30). Cloud needs db push, functions deploy, secret and Vault entries.
+**Next:** verify push on the emulator, then #12 nudges.
+
 ## 2026-12-13: claude, tasks #13 and #14
 **Done:** history and streaks, edit profile, reminders on/off, leave group, delete account. 358 pgTAP, 310 Jest.
 **Watch out:** not tried on a device. History shows overdue pending doses as missed until #11. Delete account is permanent.
