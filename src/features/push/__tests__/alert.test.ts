@@ -6,6 +6,10 @@ const response = (content: object) => ({
 });
 const data = { kind: 'missed', doseId: 'dose-1', groupId: 'group-1' };
 
+it('opens the group of a tapped nudge', () => {
+  expect(readAlert(response({ data: { ...data, kind: 'nudge' } }))).toEqual({ groupId: 'group-1' });
+});
+
 it('reads the group from an alert, as an object or as the string Expo sends', () => {
   expect(readAlert(response({ data }))).toEqual({ groupId: 'group-1' });
   expect(readAlert(response({ dataString: JSON.stringify(data) }))).toEqual({ groupId: 'group-1' });

@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, type HostInstance, Text, View } from 'react-native';
 
@@ -283,6 +283,17 @@ export function DoseRow(props: Props) {
               disabled={saving || tooEarly}
               onPress={() => choose('skipped')}
             />
+            {!own && (
+              <Button
+                label="Nudge"
+                accessibilityLabel={`Nudge ${owner.name} about ${dose.medicine} at ${time}`}
+                variant="secondary"
+                disabled={saving}
+                onPress={() =>
+                  router.push({ pathname: '/dose/[doseId]/nudge', params: { doseId: dose.id } })
+                }
+              />
+            )}
           </View>
         </>
       )}

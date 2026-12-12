@@ -4,7 +4,7 @@
 export type Push = {
   id: number;
   token: string;
-  kind: 'missed' | 'resync';
+  kind: 'missed' | 'resync' | 'nudge';
   dose_id: string | null;
   group_id: string | null;
 };
@@ -31,6 +31,18 @@ export function toMessage(push: Push) {
   if (push.kind === 'resync') {
     // No title or body: nothing is shown, the app just syncs.
     return { to: push.token, data: { kind: 'resync' }, priority: 'high' as const };
+  }
+  if (push.kind === 'nudge') {
+    return {
+      to: push.token,
+      title: 'MedApp reminder',
+      body: 'Please check MedApp.',
+      data: { kind: 'nudge', doseId: push.dose_id, groupId: push.group_id },
+      channelId: 'group-alerts',
+      priority: 'high' as const,
+      tag: `nudge-${push.dose_id}`,
+      ttl: 60 * 60,
+    };
   }
   return {
     to: push.token,
