@@ -7,10 +7,10 @@ One branch per task; merge when tests pass. One review per phase (the numbered h
 security rules and auth are reviewed before merge. Claude builds by default to spare Codex's limit. **You** = a step only you can do (accounts, keys).
 
 ## 0. Setup
-- [ ] #1 [claude] Scaffold the Expo app (TypeScript, Expo Router, Android only) and Supabase locally
+- [x] #1 [claude] Scaffold the Expo app (TypeScript, Expo Router, Android only) and Supabase locally
   (`supabase init`, `supabase start`); fill every TODO in AGENTS.md (use `project-setup`).
   Done: app opens in the Android emulator, `supabase start` works, a sample test passes, AGENTS.md commands verified.
-- [ ] #2 [codex-ui] ‖ #1 UI/UX: screen map and wireframes for Sign in, Groups, Today, Member, Medicine form,
+- [x] #2 [codex-ui] ‖ #1 UI/UX: screen map and wireframes for Sign in, Groups, Today, Member, Medicine form,
   Nudge; colours, type scale, spacing as theme tokens. Large text and high contrast (older family members).
   Done: `docs/DESIGN.md` plus a theme tokens file.
 

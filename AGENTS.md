@@ -21,6 +21,7 @@ See `docs/PLAN.md` for scope, data model and decisions.
 Run these from the repo root. Only list commands that have been verified to work.
 - Install: `npm ci`
 - Dev server: `npm start` (Metro)
+- Build and run on the Android emulator: `npm run android` (needs `ANDROID_HOME=~/Library/Android/sdk` and `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`)
 - Test: `npm test`
 - Lint: `npm run lint`
 - Type-check: `npm run typecheck`
