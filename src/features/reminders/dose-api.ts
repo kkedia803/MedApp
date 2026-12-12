@@ -7,7 +7,7 @@ const TIMEOUT_MS = 10_000;
 const LOOK_BACK_MS = 24 * 60 * 60_000;
 const ROWS = 300;
 
-async function withTimeout<T>(run: (signal: AbortSignal) => PromiseLike<T>): Promise<T> {
+export async function withTimeout<T>(run: (signal: AbortSignal) => PromiseLike<T>): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -72,13 +72,28 @@ export async function fetchDoseState(
   }
 }
 
+export type MarkStatus = 'taken' | 'skipped';
+
+/** What the database holds for a dose after a change. */
+export type DoseRecord = {
+  status: MarkStatus | 'pending' | 'missed';
+  actedBy: string | null;
+  /** Epoch ms. */
+  actedAt: number | null;
+  revision: number;
+};
+
 /**
  * What the server refused for good. `retry` covers everything that may work
  * later: no network, a server error, an expired token.
  */
-export type TakenResult = 'recorded' | 'changed' | 'gone' | 'too-early' | 'retry';
+export type Refusal = 'changed' | 'gone' | 'too-early';
+export type StatusReply =
+  | { result: 'recorded'; record: DoseRecord }
+  | { result: Refusal }
+  | { result: 'retry' };
 
-const REFUSALS: Record<string, TakenResult> = {
+const REFUSALS: Record<string, Refusal> = {
   PT409: 'changed',
   PT404: 'gone',
   PT422: 'too-early',
@@ -86,17 +101,32 @@ const REFUSALS: Record<string, TakenResult> = {
   '22P02': 'gone',
 };
 
-/** Safe to repeat: recording a dose that is already taken keeps the first record. */
-export async function recordTaken(doseId: string, revision: number): Promise<TakenResult> {
+/**
+ * Records, or with `pending` undoes. `revision` is the one the person was looking
+ * at. Safe to repeat: asking for the status a dose already has keeps that record.
+ */
+export async function setDoseStatus(
+  doseId: string,
+  status: MarkStatus | 'pending',
+  revision: number,
+): Promise<StatusReply> {
   try {
-    const { error } = await withTimeout((signal) =>
+    const { data, error } = await withTimeout((signal) =>
       supabase
-        .rpc('set_dose_status', { p_dose_id: doseId, p_status: 'taken', p_revision: revision })
+        .rpc('set_dose_status', { p_dose_id: doseId, p_status: status, p_revision: revision })
         .abortSignal(signal),
     );
-    if (!error) return 'recorded';
-    return REFUSALS[error.code] ?? 'retry';
+    if (error) return { result: REFUSALS[error.code] ?? 'retry' };
+    return {
+      result: 'recorded',
+      record: {
+        status: data.status as DoseRecord['status'],
+        actedBy: data.acted_by,
+        actedAt: data.acted_at ? Date.parse(data.acted_at) : null,
+        revision: data.revision,
+      },
+    };
   } catch {
-    return 'retry';
+    return { result: 'retry' };
   }
 }

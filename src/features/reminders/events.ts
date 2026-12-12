@@ -13,3 +13,17 @@ export function onReminderSyncRequested(listener: () => void): () => void {
     listeners.delete(listener);
   };
 }
+
+const changeListeners = new Set<() => void>();
+
+/** A queued mark was settled, so screens showing doses are out of date. */
+export function notifyDosesChanged(): void {
+  changeListeners.forEach((listener) => listener());
+}
+
+export function onDosesChanged(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}

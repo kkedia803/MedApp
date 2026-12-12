@@ -13,7 +13,20 @@ export const DAY_NAMES = [
   'Sunday',
 ] as const;
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -52,11 +65,34 @@ export function todayIn(timeZone: string, now = new Date()): string {
   }
 }
 
+/** The "HH:MM" that clocks show at `at` in a zone; the phone's if it does not know it. */
+export function timeIn(timeZone: string, at: number): string {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date(at));
+    const part = (type: string) => Number(parts.find((each) => each.type === type)!.value);
+    // Some engines write midnight as 24:00.
+    return `${pad(part('hour') % 24)}:${pad(part('minute'))}`;
+  } catch {
+    return toTime(new Date(at));
+  }
+}
+
 export const uses24HourClock = () => getCalendars()[0]?.uses24hourClock ?? false;
 
 export function formatDate(value: string): string {
   const [year, month, day] = value.split('-').map(Number);
-  return `${day} ${MONTHS[month - 1]} ${year}`;
+  return `${day} ${MONTH_NAMES[month - 1].slice(0, 3)} ${year}`;
+}
+
+/** "Saturday, 12 December" */
+export function formatDay(value: string): string {
+  const date = fromDate(value);
+  return `${DAY_NAMES[(date.getDay() + 6) % 7]}, ${date.getDate()} ${MONTH_NAMES[date.getMonth()]}`;
 }
 
 export function formatTime(value: string, use24Hour = uses24HourClock()): string {

@@ -10,6 +10,8 @@ type Props = {
   message: string;
   cancelLabel: string;
   confirmLabel: string;
+  /** `primary` when what is confirmed destroys nothing. */
+  confirmVariant?: 'primary' | 'danger';
   busyLabel: string;
   busy: boolean;
   error?: string;
@@ -17,7 +19,7 @@ type Props = {
   onConfirm: () => void;
 };
 
-/** An inline "are you sure" for something destructive. */
+/** An inline "are you sure". */
 export function ConfirmAction(props: Props) {
   const { colors, spacing, radii } = useTheme();
 
@@ -41,7 +43,7 @@ export function ConfirmAction(props: Props) {
       />
       <Button
         label={props.busy ? props.busyLabel : props.confirmLabel}
-        variant="danger"
+        variant={props.confirmVariant ?? 'danger'}
         busy={props.busy}
         onPress={props.onConfirm}
       />

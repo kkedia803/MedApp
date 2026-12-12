@@ -1,10 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 
-import { currentUser, fetchDoseState, fetchReminderDoses, recordTaken } from '../dose-api';
-import { clearReminders, handleResponse, OFFLINE_NOTICE, syncReminders } from '../engine';
+import { currentUser, fetchDoseState, fetchReminderDoses, setDoseStatus } from '../dose-api';
+import {
+  cancelQueuedMark,
+  clearReminders,
+  handleResponse,
+  markDose,
+  OFFLINE_NOTICE,
+  syncReminders,
+  undoDose,
+} from '../engine';
+import { onDosesChanged } from '../events';
 import { identifierFor } from '../plan';
-import { readQueue, readSnoozes } from '../store';
+import { queuedFor, readQueue, readSnoozes, writeQueue } from '../store';
 import type { ReminderData, ReminderDose } from '../types';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -15,7 +24,7 @@ jest.mock('../dose-api', () => ({
   currentUser: jest.fn(),
   fetchDoseState: jest.fn(),
   fetchReminderDoses: jest.fn(),
-  recordTaken: jest.fn(),
+  setDoseStatus: jest.fn(),
 }));
 
 const MINUTE = 60_000;
@@ -40,6 +49,11 @@ const dose: ReminderDose = {
   status: 'pending',
   revision: 0,
   medicine: 'Morning tablet',
+};
+
+const recorded = {
+  result: 'recorded' as const,
+  record: { status: 'taken' as const, actedBy: 'rin', actedAt: start, revision: 4 },
 };
 
 let delivery = 0;
@@ -91,7 +105,7 @@ beforeEach(async () => {
   jest.mocked(currentUser).mockReset().mockResolvedValue({ kind: 'user', id: 'rin' });
   jest.mocked(fetchDoseState).mockReset().mockResolvedValue('pending');
   jest.mocked(fetchReminderDoses).mockReset().mockResolvedValue([dose]);
-  jest.mocked(recordTaken).mockReset().mockResolvedValue('recorded');
+  jest.mocked(setDoseStatus).mockReset().mockResolvedValue(recorded);
 });
 
 afterEach(() => jest.useRealTimers());
@@ -104,7 +118,7 @@ describe('Taken', () => {
 
     await handleResponse(tap('taken'));
 
-    expect(recordTaken).toHaveBeenCalledWith('one', 3);
+    expect(setDoseStatus).toHaveBeenCalledWith('one', 'taken', 3);
     expect(await readQueue()).toEqual([]);
     expect(shown.size).toBe(0);
     expect(scheduled.size).toBe(0);
@@ -115,33 +129,33 @@ describe('Taken', () => {
 
     await Promise.all([handleResponse(response), handleResponse(response)]);
 
-    expect(recordTaken).toHaveBeenCalledTimes(1);
+    expect(setDoseStatus).toHaveBeenCalledTimes(1);
   });
 
   it('queues the tap while offline and sends it once later', async () => {
-    jest.mocked(recordTaken).mockResolvedValue('retry');
+    jest.mocked(setDoseStatus).mockResolvedValue({ result: 'retry' });
 
     await handleResponse(tap('taken'));
 
     expect(await readQueue()).toEqual([
-      { doseId: 'one', userId: 'rin', revision: 3, tappedAt: start },
+      { doseId: 'one', userId: 'rin', revision: 3, status: 'taken', tappedAt: start },
     ]);
     expect(body()).toBe(OFFLINE_NOTICE);
 
-    jest.mocked(recordTaken).mockResolvedValue('recorded');
+    jest.mocked(setDoseStatus).mockResolvedValue(recorded);
     await syncReminders();
     await syncReminders();
 
-    expect(jest.mocked(recordTaken).mock.calls).toEqual([
-      ['one', 3],
-      ['one', 3],
+    expect(jest.mocked(setDoseStatus).mock.calls).toEqual([
+      ['one', 'taken', 3],
+      ['one', 'taken', 3],
     ]);
     expect(await readQueue()).toEqual([]);
     expect(shown.size).toBe(0);
   });
 
   it('does not remind again about a queued dose', async () => {
-    jest.mocked(recordTaken).mockResolvedValue('retry');
+    jest.mocked(setDoseStatus).mockResolvedValue({ result: 'retry' });
     await handleResponse(tap('taken'));
 
     await syncReminders();
@@ -155,7 +169,7 @@ describe('Taken', () => {
 
     await handleResponse(tap('taken'));
 
-    expect(recordTaken).not.toHaveBeenCalled();
+    expect(setDoseStatus).not.toHaveBeenCalled();
     expect(await readQueue()).toHaveLength(1);
     expect(body()).toBe(OFFLINE_NOTICE);
   });
@@ -165,12 +179,12 @@ describe('Taken', () => {
     ['gone', 'no longer scheduled'],
     ['too-early', 'too early'],
   ] as const)('says so and stops retrying when the server answers %s', async (result, words) => {
-    jest.mocked(recordTaken).mockResolvedValue(result);
+    jest.mocked(setDoseStatus).mockResolvedValue({ result });
 
     await handleResponse(tap('taken'));
     await syncReminders();
 
-    expect(recordTaken).toHaveBeenCalledTimes(1);
+    expect(setDoseStatus).toHaveBeenCalledTimes(1);
     expect(await readQueue()).toEqual([]);
     expect(body()).toContain(words);
   });
@@ -183,20 +197,20 @@ describe('Taken', () => {
 
     await handleResponse(tap('taken'));
 
-    expect(recordTaken).not.toHaveBeenCalled();
+    expect(setDoseStatus).not.toHaveBeenCalled();
     expect(await readQueue()).toEqual([]);
   });
 
   it("does not send another person's queued tap", async () => {
-    jest.mocked(recordTaken).mockResolvedValue('retry');
+    jest.mocked(setDoseStatus).mockResolvedValue({ result: 'retry' });
     await handleResponse(tap('taken'));
-    jest.mocked(recordTaken).mockClear();
+    jest.mocked(setDoseStatus).mockClear();
     jest.mocked(currentUser).mockResolvedValue({ kind: 'user', id: 'ari' });
     jest.mocked(fetchReminderDoses).mockResolvedValue([]);
 
     await syncReminders();
 
-    expect(recordTaken).not.toHaveBeenCalled();
+    expect(setDoseStatus).not.toHaveBeenCalled();
     expect(await readQueue()).toHaveLength(1);
   });
 });
@@ -275,6 +289,128 @@ describe('Snooze', () => {
     expect(scheduled.size).toBe(0);
     expect(shown.size).toBe(0);
     expect(await readSnoozes()).toEqual({});
+  });
+});
+
+describe('marking from a screen', () => {
+  const seen = { id: 'one', revision: 0, scheduledAt: dose.scheduledAt, medicine: 'Morning tablet' };
+  const offline = () => jest.mocked(setDoseStatus).mockResolvedValue({ result: 'retry' });
+
+  it('records at the revision seen, and cancels the reminder', async () => {
+    await syncReminders();
+
+    expect(await markDose(seen, 'skipped', 'rin')).toEqual(recorded);
+
+    expect(setDoseStatus).toHaveBeenCalledWith('one', 'skipped', 0);
+    expect(scheduled.size).toBe(0);
+    expect(await readQueue()).toEqual([]);
+  });
+
+  it('queues offline, stays quiet, and sends the same status later', async () => {
+    await syncReminders();
+    offline();
+
+    expect(await markDose(seen, 'skipped', 'rin')).toEqual({ result: 'queued' });
+    await syncReminders();
+
+    expect(scheduled.size).toBe(0);
+    expect(await queuedFor('rin')).toEqual(new Map([['one', 'skipped']]));
+    expect(await queuedFor('ari')).toEqual(new Map());
+
+    const changed = jest.fn();
+    const stop = onDosesChanged(changed);
+    jest.mocked(setDoseStatus).mockClear().mockResolvedValue(recorded);
+    await syncReminders();
+    stop();
+
+    expect(setDoseStatus).toHaveBeenCalledWith('one', 'skipped', 0);
+    expect(await readQueue()).toEqual([]);
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it('keeps only the latest choice for a dose', async () => {
+    offline();
+
+    await markDose(seen, 'taken', 'rin');
+    await markDose(seen, 'skipped', 'rin');
+
+    expect((await readQueue()).map((item) => item.status)).toEqual(['skipped']);
+  });
+
+  it('queues without calling when who is signed in cannot be told', async () => {
+    jest.mocked(currentUser).mockResolvedValue({ kind: 'unknown' });
+
+    expect(await markDose(seen, 'taken', 'rin')).toEqual({ result: 'queued' });
+    expect(setDoseStatus).not.toHaveBeenCalled();
+  });
+
+  it.each(['changed', 'gone', 'too-early'] as const)(
+    'leaves the reminder and queues nothing when the server answers %s',
+    async (result) => {
+      await syncReminders();
+      jest.mocked(setDoseStatus).mockResolvedValue({ result });
+
+      expect(await markDose(seen, 'taken', 'rin')).toEqual({ result });
+
+      expect(scheduled.size).toBe(1);
+      expect(await readQueue()).toEqual([]);
+    },
+  );
+
+  it('does nothing for another account', async () => {
+    expect(await markDose(seen, 'taken', 'ari')).toEqual({ result: 'failed' });
+    expect(setDoseStatus).not.toHaveBeenCalled();
+    expect(await readQueue()).toEqual([]);
+  });
+
+  it('undoes, and the next sync brings the reminder back at the new revision', async () => {
+    await syncReminders();
+    await markDose(seen, 'taken', 'rin');
+
+    await undoDose('one', 4);
+    jest.mocked(fetchReminderDoses).mockResolvedValue([{ ...dose, revision: 5 }]);
+    await syncReminders();
+
+    expect(setDoseStatus).toHaveBeenLastCalledWith('one', 'pending', 4);
+    expect(scheduled.get(identifier)?.content.data).toMatchObject({ revision: 5 });
+  });
+
+  it('never queues an undo', async () => {
+    offline();
+
+    expect(await undoDose('one', 4)).toEqual({ result: 'failed' });
+    expect(await readQueue()).toEqual([]);
+  });
+
+  it('drops a queued mark that an undo supersedes', async () => {
+    await writeQueue([
+      { doseId: 'one', userId: 'rin', revision: 0, status: 'taken', tappedAt: start },
+    ]);
+
+    await undoDose('one', 1);
+
+    expect(await readQueue()).toEqual([]);
+  });
+
+  it('withdraws an unsent mark and restores the reminder without a connection', async () => {
+    await syncReminders();
+    offline();
+    await markDose(seen, 'taken', 'rin');
+
+    await cancelQueuedMark(seen, 'rin');
+
+    expect(await readQueue()).toEqual([]);
+    expect(scheduled.get(identifier)?.trigger).toMatchObject({ date: dose.scheduledAt });
+  });
+
+  it("sets no reminder when withdrawing a mark on someone else's dose", async () => {
+    offline();
+    await markDose(seen, 'taken', 'rin');
+
+    await cancelQueuedMark(seen, null);
+
+    expect(await readQueue()).toEqual([]);
+    expect(scheduled.size).toBe(0);
   });
 });
 
