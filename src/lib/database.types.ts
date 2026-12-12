@@ -270,6 +270,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"delete_account":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "join_group":
 { Args: { "p_code": string }; Returns: Json
                            },

@@ -40,6 +40,7 @@ $$, $$ values
   ('add_medicine(uuid,uuid,uuid,text,text,date,jsonb,date,text)'),
   ('create_group(text)'),
   ('create_invite(uuid,integer,integer)'),
+  ('delete_account()'),
   ('join_group(text)'),
   ('leave_group(uuid)'),
   ('preview_invite(text)'),

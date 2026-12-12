@@ -57,6 +57,7 @@ jest.mock('@/lib/supabase', () => {
       lte: () => query,
       order: () => query,
       limit: () => query,
+      range: () => query,
       abortSignal: () => query,
       eq: (column: string, value: unknown) => {
         tests.push((row) => row[column] === value);

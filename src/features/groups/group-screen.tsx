@@ -10,8 +10,9 @@ import { Title } from '@/components/title';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useTheme } from '@/theme/use-theme';
 
-import { fetchMembers, type Group, leaveGroup, type Member, removeMember } from './groups-api';
+import { fetchMembers, type Group, type Member, removeMember } from './groups-api';
 import { useGroups } from './groups-provider';
+import { LeaveGroup } from './leave-group';
 
 type Loaded = { groupId: string; members: Member[] | null; failed: boolean };
 
@@ -138,7 +139,7 @@ export function GroupScreen() {
         </>
       )}
       {groups && shown && !target && current?.members && (
-        <Leave
+        <LeaveGroup
           key={shown.id}
           group={shown}
           onlyMember={current.members.length === 1}
@@ -247,54 +248,5 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
       ))}
       {members.length === 1 && <Message tone="muted">{"You're the first member."}</Message>}
     </>
-  );
-}
-
-type LeaveProps = { group: Group; onlyMember: boolean; onLeft: () => void };
-
-function Leave({ group, onlyMember, onLeft }: LeaveProps) {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  async function leave() {
-    setBusy(true);
-    setFailed(false);
-    try {
-      await leaveGroup(group.id);
-    } catch (error) {
-      // 42501: already not a member, so just catch up.
-      if (codeOf(error) !== '42501') {
-        setFailed(true);
-        setBusy(false);
-        return;
-      }
-    }
-    onLeft();
-  }
-
-  if (!open) {
-    return <Button label={`Leave ${group.name}`} variant="secondary" onPress={() => setOpen(true)} />;
-  }
-
-  const lost = 'This deletes your medicines and doses in this group, and your invite codes stop working.';
-  return (
-    <ConfirmAction
-      message={
-        onlyMember
-          ? `Leave ${group.name}? ${lost} You're the only member, so the group will be deleted.`
-          : `Leave ${group.name}? ${lost}`
-      }
-      cancelLabel="Stay"
-      confirmLabel="Leave group"
-      busyLabel="Leaving…"
-      busy={busy}
-      error={failed ? "Couldn't leave the group. Try again." : undefined}
-      onCancel={() => {
-        setOpen(false);
-        setFailed(false);
-      }}
-      onConfirm={leave}
-    />
   );
 }

@@ -4,16 +4,20 @@ import { useState } from 'react';
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { Screen } from '@/components/screen';
+import { SectionHeading } from '@/components/section-heading';
 import { Title } from '@/components/title';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useGroups } from '@/features/groups/groups-provider';
+import { ReminderToggle } from '@/features/reminders/reminder-toggle';
 import { openNotificationSettings } from '@/features/reminders/system-settings';
 import { useNotificationPermission } from '@/features/reminders/use-notification-permission';
 
-/** Profile editing, the reminder preference and account deletion arrive with later tasks. */
+import { DeleteAccount } from './delete-account';
+import { LeaveActiveGroup } from './leave-active-group';
+
 export function SettingsScreen() {
   const { profile, signOut } = useAuth();
-  const { groups, activeGroup, failed: groupsFailed } = useGroups();
+  const { groups, activeGroup, failed: groupsFailed, forget } = useGroups();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const { permission } = useNotificationPermission();
@@ -32,8 +36,19 @@ export function SettingsScreen() {
   return (
     <Screen edges={['top', 'left', 'right']}>
       <Title>Settings</Title>
-      {profile && <Message>{`Signed in as ${profile.display_name}`}</Message>}
+      {profile && (
+        <>
+          <Message>{`Signed in as ${profile.display_name}`}</Message>
+          <Button
+            label="Edit profile"
+            variant="secondary"
+            onPress={() => router.push('/edit-profile')}
+          />
+        </>
+      )}
 
+      <SectionHeading>Reminders</SectionHeading>
+      {profile && <ReminderToggle userId={profile.id} />}
       {permission === 'denied' && (
         <>
           <Message tone="error">Reminders are blocked</Message>
@@ -50,6 +65,7 @@ export function SettingsScreen() {
         onPress={() => router.push('/reminders/setup')}
       />
 
+      <SectionHeading>Group</SectionHeading>
       {activeGroup ? (
         <Message>{`Group · ${activeGroup.name}`}</Message>
       ) : (
@@ -66,6 +82,15 @@ export function SettingsScreen() {
         variant="secondary"
         onPress={() => router.navigate('/group')}
       />
+      {activeGroup && (
+        <LeaveActiveGroup
+          key={activeGroup.id}
+          group={activeGroup}
+          onLeft={() => forget(activeGroup.id)}
+        />
+      )}
+
+      <SectionHeading>Account</SectionHeading>
 
       {failed && <Message tone="error">{"Couldn't sign out. Try again."}</Message>}
       <Button
@@ -74,6 +99,7 @@ export function SettingsScreen() {
         busy={busy}
         onPress={onSignOut}
       />
+      {profile && <DeleteAccount userId={profile.id} />}
     </Screen>
   );
 }

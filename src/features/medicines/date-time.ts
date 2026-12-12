@@ -48,15 +48,23 @@ export function fromTime(value: string): Date {
   return date;
 }
 
+// Making one is slow on Android, and history asks for a date for every dose.
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
 /** Today's date where the medicine's owner is, which may not be where the phone is. */
 export function todayIn(timeZone: string, now = new Date()): string {
   try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).formatToParts(now);
+    let format = dateFormats.get(timeZone);
+    if (!format) {
+      format = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      });
+      dateFormats.set(timeZone, format);
+    }
+    const parts = format.formatToParts(now);
     const part = (type: string) => parts.find((each) => each.type === type)!.value;
     return `${part('year')}-${part('month')}-${part('day')}`;
   } catch {

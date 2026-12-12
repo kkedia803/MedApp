@@ -221,7 +221,7 @@ export function cancelQueuedMark(dose: SeenDose, userId: string | null): Promise
     await store.unqueue(dose.id);
     await notifications.dismiss(identifierFor(dose.id));
     // The tap cancelled the reminder. Put it back here: offline, a sync cannot.
-    if (!userId) return;
+    if (!userId || (await store.areRemindersOff(userId))) return;
     const { id: doseId, revision, scheduledAt, medicine } = dose;
     const data = { doseId, userId, revision, scheduledAt, medicine };
     const now = Date.now();
@@ -244,8 +244,39 @@ export function clearReminders(): Promise<void> {
   return serially(clear);
 }
 
+/** Takes away every reminder, scheduled or showing. Messages about taps stay. */
+async function silenceAll(): Promise<void> {
+  for (const identifier of await notifications.scheduledIdentifiers()) {
+    await notifications.cancel(identifier);
+  }
+  for (const { identifier, kind } of await notifications.presentedNotifications()) {
+    if (kind !== 'notice') await notifications.dismiss(identifier);
+  }
+  await store.writeSnoozes({});
+}
+
+/**
+ * This person's choice for this phone. Turning off takes effect at once, even
+ * offline. Call `requestReminderSync` afterwards; after turning on, that brings
+ * the reminders back.
+ */
+export function setReminders(userId: string, on: boolean): Promise<void> {
+  return serially(async () => {
+    await store.setRemindersOff(userId, !on);
+    if (!on) await silenceAll();
+  });
+}
+
+/** Cancels every reminder and drops what is stored for a deleted account. */
+export function forgetReminders(userId: string): Promise<void> {
+  return serially(async () => {
+    await clear();
+    await store.forgetUser(userId);
+  });
+}
+
 export type SyncResult = {
-  /** The user has a dose still to come. */
+  /** The user has a dose still to come, and reminders are on. */
   upcoming: boolean;
 };
 
@@ -261,6 +292,10 @@ export function syncReminders(): Promise<SyncResult | null> {
 
     await notifications.setUpNotifications();
     await flush(user.id);
+    if (await store.areRemindersOff(user.id)) {
+      await silenceAll();
+      return { upcoming: false };
+    }
 
     let doses;
     try {

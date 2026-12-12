@@ -12,6 +12,8 @@ type Props = {
   memberId: string;
   /** Shown above the rows, whether or not they have loaded. */
   heading: ReactNode;
+  /** Shown below the rows once loaded. `changeKey` differs when the doses change. */
+  footer?: (changeKey: string) => ReactNode;
 };
 
 /** Loads and shows one member's doses for today. Key it by group and member. */
@@ -24,7 +26,7 @@ export function TodaysDoses(props: Props) {
 
 type ViewerProps = Props & { viewerId: string; timezone: string };
 
-function Doses({ groupId, memberId, heading, viewerId, timezone }: ViewerProps) {
+function Doses({ groupId, memberId, heading, footer, viewerId, timezone }: ViewerProps) {
   const { data, failed, queued, refresh, refreshQueue } = useDoses(groupId, viewerId, memberId);
   const now = useNow();
   const member = data?.members.find((each) => each.userId === memberId);
@@ -51,6 +53,7 @@ function Doses({ groupId, memberId, heading, viewerId, timezone }: ViewerProps) 
           onQueueChanged={refreshQueue}
         />
       )}
+      {data && footer?.(data.doses.map((dose) => `${dose.id} ${dose.revision} ${dose.status}`).join())}
     </>
   );
 }

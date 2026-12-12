@@ -7,6 +7,7 @@ import { SectionHeading } from '@/components/section-heading';
 import { TodaysDoses } from '@/features/doses/todays-doses';
 import { closeModal } from '@/features/groups/close-modal';
 import type { Group } from '@/features/groups/groups-api';
+import { MemberHistory } from '@/features/history/member-history';
 
 import { MedicineList } from './medicine-list';
 import { useGroupMedicines } from './use-group-medicines';
@@ -57,6 +58,14 @@ function Member({ group, memberId }: { group: Group; memberId: string }) {
             groupId={group.id}
             memberId={memberId}
             heading={<SectionHeading>{"Today's doses"}</SectionHeading>}
+            footer={(changeKey) => (
+              <MemberHistory
+                groupId={group.id}
+                memberId={memberId}
+                timezone={member.timezone}
+                changeKey={changeKey}
+              />
+            )}
           />
           <SectionHeading>Medicines</SectionHeading>
           {medicines.length === 0 && <Message>{`No medicines for ${member.name} yet.`}</Message>}

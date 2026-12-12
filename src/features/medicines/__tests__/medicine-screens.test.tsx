@@ -43,6 +43,7 @@ jest.mock('@/features/auth/auth-provider', () => {
   return { AuthProvider: ({ children }: { children: ReactNode }) => children, useAuth: () => auth };
 });
 jest.mock('@/features/doses/doses-api', () => ({ fetchDoses: jest.fn(async () => []) }));
+jest.mock('@/features/history/history-api', () => ({ fetchHistory: jest.fn(async () => []) }));
 jest.mock('@/features/groups/groups-api', () => ({
   fetchGroups: jest.fn(),
   fetchMembers: jest.fn(),
