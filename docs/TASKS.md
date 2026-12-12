@@ -54,7 +54,7 @@ security rules and auth are reviewed before merge. Claude builds by default to s
   so their phone resyncs and does not remind them to take it twice.
   Done: a missed dose triggers a push alert on a real Android phone.
   Verified 2026-12-13 on the emulator: a missed dose alerted the other member's device.
-- [ ] #12 [claude] after: #11. Nudge button: push nudge (rate-limited) and WhatsApp `wa.me` link; nudge history.
+- [x] #12 [claude] after: #11. Nudge button: push nudge (rate-limited) and WhatsApp `wa.me` link; nudge history.
   Done: nudge arrives as a push; WhatsApp opens with the message filled in; rate-limit test.
 
 ## 7. Polish and install

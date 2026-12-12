@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, task #12 (nudges)
+**Done:** push nudge (one per dose per 15 min), WhatsApp link, history. A real nudge reached the emulator. 416 pgTAP, 347 Jest.
+**Watch out:** emulator delivery is sometimes delayed. Not seen on a device: the Nudge screen with a second member, and WhatsApp opening. Without WhatsApp installed, history still says it was opened. Cloud needs db push and a send-push redeploy.
+**Next:** #15 (needs the cloud Supabase project), #17, then the phase review.
+
 ## 2026-12-13: claude, push verified
 **Done:** FCM key uploaded by the user; missed-dose alert seen end to end on the emulator (test member removed afterwards).
 **Watch out:** alert text is generic ("MedApp update"). Not yet tried on a real phone.
