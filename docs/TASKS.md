@@ -49,7 +49,9 @@ security rules and auth are reviewed before merge. Claude builds by default to s
 - [ ] #11 [claude] after: #10. pg_cron job marks missed doses; Edge Function sends push through Expo;
   store push tokens. **You:** create the Firebase project and give its FCM key to EAS.
   Also: the missed-dose job must skip doses whose medicine is stopped or whose schedule was removed.
-  And handle offline "Taken" taps arriving late: do not alert the group too eagerly; record when it was tapped.
+  And handle offline "Taken" taps arriving late: do not alert the group too eagerly.
+  And send the owner a silent push when someone else records their dose or changes their medicine,
+  so their phone resyncs and does not remind them to take it twice.
   Done: a missed dose triggers a push alert on a real Android phone.
 - [ ] #12 [claude] after: #11. Nudge button: push nudge (rate-limited) and WhatsApp `wa.me` link; nudge history.
   Done: nudge arrives as a push; WhatsApp opens with the message filled in; rate-limit test.
