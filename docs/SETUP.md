@@ -113,3 +113,98 @@ and enter that row's Web client ID and secret. Turn the **Email** provider off.
 
 `npm run android` and any other build signed with the debug key must not use production
 values, and an APK signed with the debug key must never be shared.
+
+# Setup: push notifications
+
+The server marks a dose **missed** 30 minutes after it is due, and 15 minutes later (time for
+a phone that was offline to send its Taken) alerts the rest of the group. It also sends a
+silent push to a phone when someone else records its owner's dose or changes their medicines.
+
+The path: database (pg_cron and triggers) → Edge Function `send-push` → Expo → Firebase →
+phone. The function accepts only calls that carry a shared secret, which the database and the
+function both hold. Nothing here goes into git.
+
+## Once: Firebase and Expo
+
+1. The Firebase project's `google-services.json` (package `com.kkedia.medapp`) is in the
+   project root. Git ignores it.
+2. Give Expo the Firebase key: in Firebase **Project settings → Service accounts → Generate
+   new private key**, then run `npx eas-cli credentials` → **Android** → **Google Service
+   Account** → set up the key for **Push Notifications (FCM V1)** and upload that file.
+   Delete your copy afterwards; never put it in the project.
+3. `.env` has `EXPO_PUBLIC_EAS_PROJECT_ID` (the ID also in `app.json`).
+
+## Local development
+
+4. The function's secret:
+
+   ```sh
+   cp supabase/functions/.env.example supabase/functions/.env
+   openssl rand -hex 32    # paste it after PUSH_FUNCTION_SECRET=
+   ```
+
+5. Apply the migration and restart, so that the stack loads the function and its secret.
+   `db:stop` keeps your data; **do not use `db:reset`**.
+
+   ```sh
+   npx supabase migration up
+   npm run db:stop && npm run db:start
+   ```
+
+6. Tell the database where the function is. In Studio (<http://127.0.0.1:54323>) → **SQL
+   Editor**, with the same secret as in step 4:
+
+   ```sql
+   select vault.create_secret('http://supabase_kong_medapp:8000/functions/v1/send-push',
+     'push_function_url');
+   select vault.create_secret('<the secret>', 'push_function_secret');
+   ```
+
+   The address is the one inside Docker, not `127.0.0.1`. Until both exist, nothing is sent.
+   To change one later: `select vault.update_secret(id, '<new value>') from vault.secrets
+   where name = 'push_function_secret';`
+
+7. Rebuild the app (`google-services.json` is part of the native build):
+
+   ```sh
+   npx expo prebuild --platform android
+   npm run android
+   ```
+
+## Cloud (`medapp-dev`, and later `medapp-prod` with a different secret)
+
+8. ```sh
+   npx supabase link --project-ref <project ref>
+   npx supabase db push
+   npx supabase functions deploy send-push
+   npx supabase secrets set PUSH_FUNCTION_SECRET=<a new openssl rand -hex 32>
+   ```
+
+9. In the dashboard's **SQL Editor**, the two `vault.create_secret` calls of step 6, with
+   `https://<project ref>.supabase.co/functions/v1/send-push` and that secret.
+10. Only if you turn on **Enhanced push security** at expo.dev: also
+    `npx supabase secrets set EXPO_ACCESS_TOKEN=<token>` (locally, the same name in
+    `supabase/functions/.env`).
+
+For EAS Build (task #15): the build needs `google-services.json` as a file environment
+variable, because git ignores it.
+
+## Check that it works
+
+Use two phones or emulators with Google Play, signed in as two members of one group. Leave one
+member's dose unrecorded: the other gets "Open MedApp to see an update." 45–50 minutes after it
+was due. In Studio:
+
+```sql
+select user_id, updated_at from public.push_tokens;          -- one per signed-in phone
+select kind, attempts, created_at from private.push_outbox;  -- empty once sent
+select status_code, content, error_msg from net._http_response order by created desc limit 5;
+```
+
+- No row in `push_tokens`: the app was not rebuilt, or there is no Google Play on the device.
+  The Metro terminal shows `Push registration failed:`.
+- `401` from the function: the two secrets differ, or the secret is under 32 characters.
+- `404`: the function is not loaded (step 5) or not deployed (step 8).
+- `push refused: InvalidCredentials` in the function's log (locally
+  `docker logs supabase_edge_runtime_medapp`), or pushes accepted but never arriving: redo
+  step 2.

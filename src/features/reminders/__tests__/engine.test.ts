@@ -15,6 +15,7 @@ import {
   undoDose,
 } from '../engine';
 import { onDosesChanged } from '../events';
+import { showWhileOpen } from '../notifications';
 import { identifierFor } from '../plan';
 import { areRemindersOff, queuedFor, readQueue, readSnoozes, writeQueue } from '../store';
 import type { ReminderData, ReminderDose } from '../types';
@@ -543,6 +544,26 @@ describe('syncReminders', () => {
   });
 });
 
+describe('a push arriving while the app is open', () => {
+  async function behaviour(kind: string) {
+    showWhileOpen();
+    const [handler] = jest.mocked(Notifications.setNotificationHandler).mock.lastCall!;
+    return handler!.handleNotification({ request: { content: { data: { kind } } } } as never);
+  }
+
+  it('shows nothing for a silent resync', async () => {
+    expect(await behaviour('resync')).toMatchObject({
+      shouldShowBanner: false,
+      shouldShowList: false,
+      shouldPlaySound: false,
+    });
+  });
+
+  it('shows a group alert', async () => {
+    expect(await behaviour('missed')).toMatchObject({ shouldShowBanner: true });
+  });
+});
+
 describe('reminders turned off', () => {
   it('takes them all away at once, and does not bring them back', async () => {
     await syncReminders();
@@ -554,6 +575,15 @@ describe('reminders turned off', () => {
     expect(shown.size).toBe(0);
     expect(await syncReminders()).toEqual({ upcoming: false });
     expect(scheduled.size).toBe(0);
+  });
+
+  it('leaves a group alert showing', async () => {
+    shown.set('0:fcm-message', { identifier: '0:fcm-message', content: {}, trigger: null });
+
+    await setReminders('rin', false);
+    await syncReminders();
+
+    expect([...shown.keys()]).toEqual(['0:fcm-message']);
   });
 
   it('still sends queued marks', async () => {

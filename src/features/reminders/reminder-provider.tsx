@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 
 import { useAuth } from '@/features/auth/auth-provider';
 import { useGroups } from '@/features/groups/groups-provider';
+import { usePushRegistration } from '@/features/push/push-token';
 
 import { registerReminderTasks } from './background';
 import { clearReminders, syncReminders } from './engine';
@@ -30,6 +31,9 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   // Leaving a group or moving time zone replaces doses.
   const changes = `${profile?.timezone}|${groups?.map((group) => group.id).join()}`;
   const [upcoming, setUpcoming] = useState<{ userId: string; value: boolean } | null>(null);
+
+  // Group alerts and silent resyncs reach the phone through this.
+  usePushRegistration(userId);
 
   useEffect(() => {
     if (status === 'signed-out') clearReminders().catch(ignore);

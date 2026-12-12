@@ -23,7 +23,8 @@ async function onResponse(response: unknown) {
   }
 }
 
-// A tap while the app is closed or in the background.
+// A tap while the app is closed or in the background, and every push that arrives.
+// A push is not a tap, so it only syncs: that is how a silent `resync` works.
 TaskManager.defineTask(ACTION_TASK, async ({ data }) => {
   await onResponse(data);
 });

@@ -27,12 +27,17 @@ export const formatReminderTime = (at: number) => formatTime(toTime(new Date(at)
 /** Without this, a notification that fires while the app is open is not shown. */
 export function showWhileOpen(): void {
   Notifications.setNotificationHandler({
-    handleNotification: async (notification) => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: notification.request.content.data?.kind === 'reminder',
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (notification) => {
+      const kind = notification.request.content.data?.kind;
+      // A silent push from the server: there is nothing to show.
+      const visible = kind !== 'resync';
+      return {
+        shouldShowBanner: visible,
+        shouldShowList: visible,
+        shouldPlaySound: kind === 'reminder',
+        shouldSetBadge: false,
+      };
+    },
   });
 }
 
