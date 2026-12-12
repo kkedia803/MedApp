@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "doses": {
                   Row: {
-                    "acted_at": string | null,"acted_by": string | null,"for_user_id": string,"group_id": string,"id": string,"medicine_id": string,"revision": number,"scheduled_at": string,"status": string
+                    "acted_at": string | null,"acted_by": string | null,"for_user_id": string,"group_id": string,"id": string,"local_date": string | null,"medicine_id": string,"revision": number,"schedule_id": string | null,"scheduled_at": string,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "acted_at"?: string | null,"acted_by"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"medicine_id": string,"revision"?: number,"scheduled_at": string,"status"?: string
+                    "acted_at"?: string | null,"acted_by"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"local_date"?: string | null,"medicine_id": string,"revision"?: number,"schedule_id"?: string | null,"scheduled_at": string,"status"?: string
                   }
                   Update: {
-                    "acted_at"?: string | null,"acted_by"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"medicine_id"?: string,"revision"?: number,"scheduled_at"?: string,"status"?: string
+                    "acted_at"?: string | null,"acted_by"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"local_date"?: string | null,"medicine_id"?: string,"revision"?: number,"schedule_id"?: string | null,"scheduled_at"?: string,"status"?: string
                   }
                   Relationships: [
                     {
@@ -286,8 +286,10 @@ isOneToOne: false
 "for_user_id": string,
 "group_id": string,
 "id": string,
+"local_date": string | null,
 "medicine_id": string,
 "revision": number,
+"schedule_id": string | null,
 "scheduled_at": string,
 "status": string
             }

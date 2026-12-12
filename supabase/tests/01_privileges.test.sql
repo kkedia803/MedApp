@@ -68,7 +68,7 @@ select results_eq($$
       else has_any_column_privilege('authenticated', c.oid, op.name) end
   order by c.relname::text collate "C", op.n
 $$, $$ values
-  ('doses', 'select', 'id,medicine_id,group_id,for_user_id,scheduled_at,status,acted_at,acted_by,revision'),
+  ('doses', 'select', 'id,medicine_id,group_id,for_user_id,scheduled_at,status,acted_at,acted_by,revision,schedule_id,local_date'),
   ('group_invites', 'select', 'code,group_id,created_by,expires_at,max_uses,uses'),
   ('group_invites', 'delete', '*'),
   ('group_members', 'select', 'group_id,user_id,role,joined_at'),

@@ -81,6 +81,10 @@ insert into public.schedules (id, medicine_id, time_of_day) values
   (tests.fern_schedule(), tests.fern_med(), '08:00'),
   (gen_random_uuid(), tests.oak_med(), '09:00');
 
+-- Adding schedules generated doses (08_dose_generation covers that). Other tests
+-- work with exactly these.
+delete from public.doses;
+
 insert into public.doses (id, medicine_id, group_id, for_user_id, scheduled_at, status) values
   (tests.pending_dose(), tests.fern_med(), tests.fern(), tests.bob(), now(), 'pending'),
   (tests.missed_dose(), tests.fern_med(), tests.fern(), tests.bob(), now() - interval '2 hours', 'missed'),
