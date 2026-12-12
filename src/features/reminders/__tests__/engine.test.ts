@@ -1,0 +1,336 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
+
+import { currentUser, fetchDoseState, fetchReminderDoses, recordTaken } from '../dose-api';
+import { clearReminders, handleResponse, OFFLINE_NOTICE, syncReminders } from '../engine';
+import { identifierFor } from '../plan';
+import { readQueue, readSnoozes } from '../store';
+import type { ReminderData, ReminderDose } from '../types';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('expo-localization', () => ({ getCalendars: () => [{ uses24hourClock: true }] }));
+jest.mock('../dose-api', () => ({
+  currentUser: jest.fn(),
+  fetchDoseState: jest.fn(),
+  fetchReminderDoses: jest.fn(),
+  recordTaken: jest.fn(),
+}));
+
+const MINUTE = 60_000;
+const start = new Date(2030, 0, 1, 8, 0).getTime();
+
+type Request = Parameters<typeof Notifications.scheduleNotificationAsync>[0];
+// Stands in for Android: what is waiting to fire and what is showing.
+const scheduled = new Map<string, Request>();
+const shown = new Map<string, Request>();
+
+const data: ReminderData = {
+  doseId: 'one',
+  userId: 'rin',
+  revision: 3,
+  scheduledAt: start,
+  medicine: 'Morning tablet',
+};
+const identifier = identifierFor('one');
+const dose: ReminderDose = {
+  id: 'one',
+  scheduledAt: start + 60 * MINUTE,
+  status: 'pending',
+  revision: 0,
+  medicine: 'Morning tablet',
+};
+
+let delivery = 0;
+/** A tap on a freshly delivered reminder. */
+function tap(action: 'taken' | 'snooze', changes: Partial<ReminderData> = {}) {
+  delivery += 1;
+  const content = { data: { ...data, ...changes } };
+  return { actionIdentifier: action, notification: { date: delivery, request: { content } } };
+}
+
+/** The reminder fires: it leaves the schedule and shows. */
+function fire() {
+  const request = scheduled.get(identifier);
+  if (request) shown.set(identifier, request);
+  scheduled.delete(identifier);
+}
+
+beforeEach(async () => {
+  jest.useFakeTimers({ now: start });
+  await AsyncStorage.clear();
+  scheduled.clear();
+  shown.clear();
+  jest.mocked(Notifications.scheduleNotificationAsync).mockImplementation(async (request) => {
+    const trigger = request.trigger as { date?: number };
+    (trigger.date ? scheduled : shown).set(request.identifier!, request);
+    return request.identifier!;
+  });
+  jest.mocked(Notifications.cancelScheduledNotificationAsync).mockImplementation(async (id) => {
+    scheduled.delete(id);
+  });
+  jest.mocked(Notifications.dismissNotificationAsync).mockImplementation(async (id) => {
+    shown.delete(id);
+  });
+  jest.mocked(Notifications.cancelAllScheduledNotificationsAsync).mockImplementation(async () => {
+    scheduled.clear();
+  });
+  jest.mocked(Notifications.dismissAllNotificationsAsync).mockImplementation(async () => {
+    shown.clear();
+  });
+  const request = (id: string, value: Request) => ({ identifier: id, content: value.content });
+  jest
+    .mocked(Notifications.getAllScheduledNotificationsAsync)
+    .mockImplementation(async () => [...scheduled].map(([id, v]) => request(id, v)) as never);
+  jest
+    .mocked(Notifications.getPresentedNotificationsAsync)
+    .mockImplementation(
+      async () => [...shown].map(([id, v]) => ({ request: request(id, v) })) as never,
+    );
+  jest.mocked(currentUser).mockReset().mockResolvedValue({ kind: 'user', id: 'rin' });
+  jest.mocked(fetchDoseState).mockReset().mockResolvedValue('pending');
+  jest.mocked(fetchReminderDoses).mockReset().mockResolvedValue([dose]);
+  jest.mocked(recordTaken).mockReset().mockResolvedValue('recorded');
+});
+
+afterEach(() => jest.useRealTimers());
+
+const body = () => shown.get(identifier)?.content.body;
+
+describe('Taken', () => {
+  it('records the dose at the revision shown, and clears the reminder', async () => {
+    shown.set(identifier, { identifier, content: {}, trigger: null });
+
+    await handleResponse(tap('taken'));
+
+    expect(recordTaken).toHaveBeenCalledWith('one', 3);
+    expect(await readQueue()).toEqual([]);
+    expect(shown.size).toBe(0);
+    expect(scheduled.size).toBe(0);
+  });
+
+  it('records once when the same tap is delivered twice at the same time', async () => {
+    const response = tap('taken');
+
+    await Promise.all([handleResponse(response), handleResponse(response)]);
+
+    expect(recordTaken).toHaveBeenCalledTimes(1);
+  });
+
+  it('queues the tap while offline and sends it once later', async () => {
+    jest.mocked(recordTaken).mockResolvedValue('retry');
+
+    await handleResponse(tap('taken'));
+
+    expect(await readQueue()).toEqual([
+      { doseId: 'one', userId: 'rin', revision: 3, tappedAt: start },
+    ]);
+    expect(body()).toBe(OFFLINE_NOTICE);
+
+    jest.mocked(recordTaken).mockResolvedValue('recorded');
+    await syncReminders();
+    await syncReminders();
+
+    expect(jest.mocked(recordTaken).mock.calls).toEqual([
+      ['one', 3],
+      ['one', 3],
+    ]);
+    expect(await readQueue()).toEqual([]);
+    expect(shown.size).toBe(0);
+  });
+
+  it('does not remind again about a queued dose', async () => {
+    jest.mocked(recordTaken).mockResolvedValue('retry');
+    await handleResponse(tap('taken'));
+
+    await syncReminders();
+
+    expect(scheduled.size).toBe(0);
+    expect(body()).toBe(OFFLINE_NOTICE);
+  });
+
+  it('keeps the tap when who is signed in cannot be told', async () => {
+    jest.mocked(currentUser).mockResolvedValue({ kind: 'unknown' });
+
+    await handleResponse(tap('taken'));
+
+    expect(recordTaken).not.toHaveBeenCalled();
+    expect(await readQueue()).toHaveLength(1);
+    expect(body()).toBe(OFFLINE_NOTICE);
+  });
+
+  it.each([
+    ['changed', 'changed or already recorded'],
+    ['gone', 'no longer scheduled'],
+    ['too-early', 'too early'],
+  ] as const)('says so and stops retrying when the server answers %s', async (result, words) => {
+    jest.mocked(recordTaken).mockResolvedValue(result);
+
+    await handleResponse(tap('taken'));
+    await syncReminders();
+
+    expect(recordTaken).toHaveBeenCalledTimes(1);
+    expect(await readQueue()).toEqual([]);
+    expect(body()).toContain(words);
+  });
+
+  it.each([
+    ['someone else', { kind: 'user', id: 'ari' }],
+    ['nobody', { kind: 'signed-out' }],
+  ] as const)('ignores a reminder when %s is signed in', async (_name, user) => {
+    jest.mocked(currentUser).mockResolvedValue(user);
+
+    await handleResponse(tap('taken'));
+
+    expect(recordTaken).not.toHaveBeenCalled();
+    expect(await readQueue()).toEqual([]);
+  });
+
+  it("does not send another person's queued tap", async () => {
+    jest.mocked(recordTaken).mockResolvedValue('retry');
+    await handleResponse(tap('taken'));
+    jest.mocked(recordTaken).mockClear();
+    jest.mocked(currentUser).mockResolvedValue({ kind: 'user', id: 'ari' });
+    jest.mocked(fetchReminderDoses).mockResolvedValue([]);
+
+    await syncReminders();
+
+    expect(recordTaken).not.toHaveBeenCalled();
+    expect(await readQueue()).toHaveLength(1);
+  });
+});
+
+describe('Snooze', () => {
+  it('repeats in 10 minutes, twice at most', async () => {
+    await handleResponse(tap('snooze'));
+
+    expect(scheduled.get(identifier)?.trigger).toMatchObject({ date: start + 10 * MINUTE });
+    expect(body()).toBe('Reminder moved to 08:10.');
+
+    jest.setSystemTime(start + 10 * MINUTE);
+    fire();
+    await handleResponse(tap('snooze'));
+
+    expect(scheduled.get(identifier)?.trigger).toMatchObject({ date: start + 20 * MINUTE });
+    expect(scheduled.get(identifier)?.content.categoryIdentifier).toBe('dose_reminder_final');
+
+    jest.setSystemTime(start + 20 * MINUTE);
+    fire();
+    await handleResponse(tap('snooze'));
+
+    expect(scheduled.size).toBe(0);
+    expect(body()).toContain('Snooze is no longer available');
+  });
+
+  it('counts one tap delivered twice once', async () => {
+    const response = tap('snooze');
+    await handleResponse(response);
+
+    jest.setSystemTime(start + 15 * MINUTE);
+    await handleResponse(response);
+
+    expect((await readSnoozes()).one.count).toBe(1);
+  });
+
+  it('is refused when it would reach 30 minutes after the dose was due', async () => {
+    jest.setSystemTime(start + 21 * MINUTE);
+
+    await handleResponse(tap('snooze'));
+
+    expect(scheduled.size).toBe(0);
+    expect(shown.get(identifier)?.content.categoryIdentifier).toBe('dose_reminder_final');
+  });
+
+  it('works offline', async () => {
+    jest.mocked(currentUser).mockResolvedValue({ kind: 'unknown' });
+    jest.mocked(fetchDoseState).mockResolvedValue('unknown');
+
+    await handleResponse(tap('snooze'));
+
+    expect(scheduled.size).toBe(1);
+  });
+
+  it('is withdrawn when the dose turns out to be recorded', async () => {
+    jest.mocked(fetchDoseState).mockResolvedValue('recorded');
+
+    await handleResponse(tap('snooze'));
+
+    expect(scheduled.size).toBe(0);
+    expect(await readSnoozes()).toEqual({});
+    expect(body()).toBe('This dose was already recorded.');
+  });
+
+  it('survives a sync, and is cancelled once the dose is recorded', async () => {
+    await handleResponse(tap('snooze'));
+    jest.mocked(fetchReminderDoses).mockResolvedValue([{ ...dose, scheduledAt: start }]);
+
+    await syncReminders();
+
+    expect(scheduled.get(identifier)?.trigger).toMatchObject({ date: start + 10 * MINUTE });
+
+    jest.mocked(fetchReminderDoses).mockResolvedValue([]);
+    await syncReminders();
+
+    expect(scheduled.size).toBe(0);
+    expect(shown.size).toBe(0);
+    expect(await readSnoozes()).toEqual({});
+  });
+});
+
+describe('syncReminders', () => {
+  it('schedules with private visibility and both actions', async () => {
+    expect(await syncReminders()).toEqual({ upcoming: true });
+
+    expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
+      'dose-reminders',
+      expect.objectContaining({ lockscreenVisibility: 2 }),
+    );
+    expect(Notifications.setNotificationCategoryAsync).toHaveBeenCalledWith('dose_reminder', [
+      expect.objectContaining({ buttonTitle: 'Taken', options: { opensAppToForeground: false } }),
+      expect.objectContaining({
+        buttonTitle: 'Snooze 10 min',
+        options: { opensAppToForeground: false },
+      }),
+    ]);
+    expect(scheduled.get(identifier)?.content).toMatchObject({
+      title: 'Medicine reminder',
+      body: 'Morning tablet · 09:00.',
+      categoryIdentifier: 'dose_reminder',
+    });
+  });
+
+  it('replaces the reminder when a dose gets a new id', async () => {
+    await syncReminders();
+    jest.mocked(fetchReminderDoses).mockResolvedValue([{ ...dose, id: 'two' }]);
+
+    await syncReminders();
+
+    expect([...scheduled.keys()]).toEqual([identifierFor('two')]);
+  });
+
+  it('keeps existing reminders when the database cannot be read', async () => {
+    await syncReminders();
+    jest.mocked(fetchReminderDoses).mockRejectedValue(new Error('offline'));
+
+    expect(await syncReminders()).toBeNull();
+    expect(scheduled.size).toBe(1);
+  });
+
+  it('cancels everything once signed out', async () => {
+    await syncReminders();
+    jest.mocked(currentUser).mockResolvedValue({ kind: 'signed-out' });
+
+    await syncReminders();
+
+    expect(scheduled.size).toBe(0);
+  });
+
+  it('cancels everything on clear', async () => {
+    await syncReminders();
+
+    await clearReminders();
+
+    expect(scheduled.size).toBe(0);
+  });
+});

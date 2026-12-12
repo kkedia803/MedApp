@@ -19,6 +19,11 @@ import { activeGroupKey } from '../groups-provider';
 
 // The real routes, signed in as Rin, with the database functions replaced.
 
+jest.mock('@/features/reminders/engine', () => ({
+  clearReminders: jest.fn(async () => {}),
+  handleResponse: jest.fn(async () => {}),
+  syncReminders: jest.fn(async () => null),
+}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
