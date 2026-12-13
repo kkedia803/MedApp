@@ -49,3 +49,6 @@ expo-env.d.ts
 # Supabase local
 supabase/.temp/
 supabase/.branches/
+
+# Third-party design references: never committed or uploaded
+assets/ref/

@@ -7,6 +7,15 @@ Newest entry first. Each agent adds an entry at the end of a session (use the `h
 **Watch out:** publish only from a copy with no local `.env`, so local values never reach phones; `npx eas-cli env:exec production "npx expo export --platform android"` lets you check the bundle first, then publish it with `--skip-bundler --input-dir dist`. The test line can go when Settings is redesigned.
 **Next:** phase review; build the redesign (branch `claude/ui-redesign`), which needs a new APK.
 
+## 2026-12-13: claude, UI redesign drawn (branch `claude/ui-redesign`, not committed past the wireframe)
+**Done:** the user approved a new indigo and violet look with motion. All screens are designed:
+- Look and motion reference: `docs/design/motion/premium.html`, `screens-2.html`, `premium.css` (videos beside them).
+- Stages 1 and 2 (main screens, add medicine, person): Figma `MedApp Redesign`, stills `docs/design/figma-stage*.png`.
+- Stages 3 and 4 (other screens, dark mode, states, build notes): Claude Design, https://claude.ai/artifact/BPu2mR8szvgogArp3m3rHX (private); copies in `docs/design/claude-design/`. The user has not reviewed these yet.
+**Watch out:** Figma's free plan is out of connector calls. New in the design and needing migrations: medicine shape and colour, food choice. The app code is unchanged. Keep `assets/ref/` out of git.
+**Next:** user reviews stages 3 and 4, then build the design into the app. Older items below (#15, Email provider, phase review) are still open.
+
+
 ## 2026-12-13: claude, first release APK built
 **Done:** #15 setup merged (EAS `production` environment, expo-updates); APK 1.0.0 (versionCode 2) built. Download it from the project's Builds page on expo.dev. Google sign-in is on in `medapp-prod`.
 **Unfinished:** install on a real phone and sign in (the client ID and release SHA-1 are only proven then); publish one `eas update` and see it arrive, then tick #15. Turn the Email provider off in `medapp-prod` if still on.

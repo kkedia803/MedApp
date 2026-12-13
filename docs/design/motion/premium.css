@@ -1,0 +1,59 @@
+:root{--ink:#17143A;--mid:#6E6A8F;--indigo:#4338CA;--violet:#7C5CE0;--coral:#FF7A6B;--amber:#FFC46B;--mint:#23A57A;--serif:'Instrument Serif',serif;--sans:'Plus Jakarta Sans',sans-serif;--L:8s}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1600px;height:1200px;overflow:hidden;font-family:var(--sans);color:var(--ink);background:#F6F4FC}
+.bg{position:absolute;border-radius:50%;filter:blur(90px);animation:drift var(--L) ease-in-out infinite}
+@keyframes drift{50%{transform:translate(40px,30px) scale(1.08)}}
+.abs{position:absolute}
+.serif{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
+em{font-style:italic;background:linear-gradient(100deg,var(--indigo),var(--violet) 55%,var(--coral));-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.08em}
+.phone{position:absolute;top:304px;width:406px;height:866px;border-radius:62px;background:#14122B;padding:11px;box-shadow:0 50px 90px -30px rgba(48,36,130,.45),0 0 0 2px #cfcbe8 inset}
+.screen{position:relative;width:384px;height:844px;border-radius:52px;overflow:hidden;background:#F7F6FD}
+.island{position:absolute;left:132px;top:11px;width:120px;height:34px;border-radius:20px;background:#0E0C1F;z-index:30}
+.status{position:absolute;left:34px;right:30px;top:17px;display:flex;justify-content:space-between;font-size:15px;font-weight:700;z-index:29}
+.glass{background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.9);box-shadow:0 14px 34px -16px rgba(55,40,140,.28);backdrop-filter:blur(14px)}
+.circ{width:44px;height:44px;border-radius:22px;display:flex;align-items:center;justify-content:center}
+.av{display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:800;border:2.5px solid #fff;flex:none}
+.a1{background:linear-gradient(140deg,#C9C3FF,#8F82F0);color:#1D1557}
+.a2{background:linear-gradient(140deg,#FFD1C7,#FF8F80);color:#5A1710}
+.a3{background:linear-gradient(140deg,#BFEBDD,#62C7A6);color:#0B4031}
+svg{display:block;fill:none;stroke-linecap:round;stroke-linejoin:round}
+/* entrance */
+.up{animation:up var(--L) cubic-bezier(.2,.8,.2,1) infinite;animation-delay:calc(var(--d,0s) - var(--L))}
+@keyframes up{0%{opacity:0;transform:translateY(26px)}10%,100%{opacity:1;transform:none}}
+.float{animation:float 4s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes float{50%{transform:translateY(-14px) rotate(4deg)}}
+.btn{height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:700;font-size:17px}
+.primary{color:#fff;background:linear-gradient(100deg,#3B30B8,#6D4FE0 60%,#8C62E6);box-shadow:0 14px 26px -12px rgba(76,52,200,.7)}
+.nav{position:absolute;left:14px;right:14px;bottom:18px;height:70px;border-radius:35px;display:flex;justify-content:space-around;align-items:center;padding:0 6px;z-index:8}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:700;color:#8B87A8;width:80px;height:56px;border-radius:28px;justify-content:center}
+.nav div.on{color:#fff;background:linear-gradient(120deg,#3B30B8,#7C5CE0)}
+/* Today: taken at 2.0s */
+.press{animation:press var(--L) infinite}
+@keyframes press{0%,23%,30%,100%{transform:scale(1)}26%{transform:scale(.93)}}
+.before{animation:before var(--L) infinite}.after{animation:after var(--L) infinite;opacity:0}
+@keyframes before{0%,31%{opacity:1}34%,100%{opacity:0}}
+@keyframes after{0%,31%{opacity:0;transform:scale(.7)}36%,96%{opacity:1;transform:scale(1)}100%{opacity:1}}
+.fly{animation:fly var(--L) cubic-bezier(.45,0,.2,1) infinite;opacity:0}
+@keyframes fly{0%,25%{opacity:0;transform:translate(121px,306px) rotate(0deg) scale(1.1)}27%{opacity:1}33%{transform:translate(92px,104px) rotate(170deg) scale(1.3)}39%{transform:translate(0,0) rotate(360deg) scale(1.16)}43%,97%{opacity:1;transform:translate(0,0) rotate(360deg) scale(1)}100%{opacity:0;transform:rotate(360deg)}}
+.halo{animation:halo var(--L) infinite;opacity:0;transform-origin:center}
+@keyframes halo{0%,38%{opacity:0;transform:scale(.6)}42%{opacity:.8;transform:scale(1)}56%,100%{opacity:0;transform:scale(2.1)}}
+.arc{animation:arc var(--L) cubic-bezier(.4,0,.2,1) infinite}
+@keyframes arc{0%{stroke-dashoffset:503}14%,30%{stroke-dashoffset:327}44%,96%{stroke-dashoffset:239}100%{stroke-dashoffset:503}}
+.pulse{animation:pulse 2s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,108,92,.5)}100%{box-shadow:0 0 0 16px rgba(255,108,92,0)}}
+/* Family: nudge sheet */
+.press2{animation:press2 var(--L) infinite}
+@keyframes press2{0%,45%,52%,100%{transform:scale(1)}48%{transform:scale(.92)}}
+.press3{animation:press3 var(--L) infinite}
+@keyframes press3{0%,63%,70%,100%{transform:scale(1)}66%{transform:scale(.95)}}
+.sheet{animation:sheet var(--L) cubic-bezier(.22,.9,.25,1) infinite;transform:translateY(520px)}
+@keyframes sheet{0%,49%{transform:translateY(520px)}57%,89%{transform:translateY(0)}96%,100%{transform:translateY(520px)}}
+.dim{animation:dim var(--L) infinite;opacity:0}
+@keyframes dim{0%,49%{opacity:0}57%,89%{opacity:1}96%,100%{opacity:0}}
+.ask{animation:ask var(--L) infinite}@keyframes ask{0%,68%{opacity:1}71%,96%{opacity:0}100%{opacity:1}}
+.sent{animation:sent var(--L) cubic-bezier(.2,1.4,.4,1) infinite;opacity:0}
+@keyframes sent{0%,70%{opacity:0;transform:scale(.5)}77%,90%{opacity:1;transform:scale(1)}96%,100%{opacity:0}}
+.draw{stroke-dasharray:40;animation:draw var(--L) infinite}
+@keyframes draw{0%,73%{stroke-dashoffset:40}81%,100%{stroke-dashoffset:0}}
+.fill{animation:fill var(--L) cubic-bezier(.3,0,.2,1) infinite}
+@keyframes fill{0%,6%{stroke-dashoffset:var(--c)}26%,100%{stroke-dashoffset:var(--to)}}

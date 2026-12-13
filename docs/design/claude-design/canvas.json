@@ -1,0 +1,337 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-13T16:00:00Z"
+ },
+ "title": "MedApp redesign: stages 3 and 4",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [
+  {
+   "id": "stage3",
+   "name": "Stage 3"
+  },
+  {
+   "id": "stage4",
+   "name": "Stage 4"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 412,
+   "h": 1360,
+   "title": "Edit medicine",
+   "page": "stage3"
+  },
+  "StopMedicine.dc.html": {
+   "x": 492,
+   "y": 0,
+   "w": 412,
+   "h": 915,
+   "title": "Stop medicine",
+   "page": "stage3"
+  },
+  "RecordForSomeone.dc.html": {
+   "x": 984,
+   "y": 0,
+   "w": 412,
+   "h": 915,
+   "title": "Record for someone",
+   "page": "stage3"
+  },
+  "CreateGroup.dc.html": {
+   "x": 0,
+   "y": 1680,
+   "w": 412,
+   "h": 915,
+   "title": "Create group",
+   "page": "stage3"
+  },
+  "Invite.dc.html": {
+   "x": 492,
+   "y": 1680,
+   "w": 412,
+   "h": 915,
+   "title": "Invite",
+   "page": "stage3"
+  },
+  "JoinCode.dc.html": {
+   "x": 984,
+   "y": 1680,
+   "w": 412,
+   "h": 915,
+   "title": "Join: enter code",
+   "page": "stage3"
+  },
+  "JoinFound.dc.html": {
+   "x": 1476,
+   "y": 1680,
+   "w": 412,
+   "h": 915,
+   "title": "Join: group found",
+   "page": "stage3"
+  },
+  "ManageGroup.dc.html": {
+   "x": 1968,
+   "y": 1680,
+   "w": 412,
+   "h": 1040,
+   "title": "Manage group",
+   "page": "stage3"
+  },
+  "LeaveGroup.dc.html": {
+   "x": 2460,
+   "y": 1680,
+   "w": 412,
+   "h": 915,
+   "title": "Leave group",
+   "page": "stage3"
+  },
+  "RemoveMember.dc.html": {
+   "x": 2952,
+   "y": 1680,
+   "w": 412,
+   "h": 915,
+   "title": "Remove member",
+   "page": "stage3"
+  },
+  "Settings.dc.html": {
+   "x": 0,
+   "y": 3040,
+   "w": 412,
+   "h": 1020,
+   "title": "Settings",
+   "page": "stage3"
+  },
+  "DeleteAccount.dc.html": {
+   "x": 492,
+   "y": 3040,
+   "w": 412,
+   "h": 915,
+   "title": "Delete account",
+   "page": "stage3"
+  },
+  "ProfileSetup.dc.html": {
+   "x": 984,
+   "y": 3040,
+   "w": 412,
+   "h": 915,
+   "title": "Profile setup",
+   "page": "stage3"
+  },
+  "EditProfile.dc.html": {
+   "x": 1476,
+   "y": 3040,
+   "w": 412,
+   "h": 915,
+   "title": "Edit profile",
+   "page": "stage3"
+  },
+  "Reminders1.dc.html": {
+   "x": 1968,
+   "y": 3040,
+   "w": 412,
+   "h": 915,
+   "title": "Reminders 1 of 3",
+   "page": "stage3"
+  },
+  "Reminders2.dc.html": {
+   "x": 2460,
+   "y": 3040,
+   "w": 412,
+   "h": 915,
+   "title": "Reminders 2 of 3",
+   "page": "stage3"
+  },
+  "Reminders3.dc.html": {
+   "x": 2952,
+   "y": 3040,
+   "w": 412,
+   "h": 915,
+   "title": "Reminders 3 of 3",
+   "page": "stage3"
+  },
+  "DarkToday.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 412,
+   "h": 915,
+   "title": "Today, dark",
+   "page": "stage4"
+  },
+  "DarkMedicines.dc.html": {
+   "x": 492,
+   "y": 0,
+   "w": 412,
+   "h": 915,
+   "title": "Medicines, dark",
+   "page": "stage4"
+  },
+  "DarkFamily.dc.html": {
+   "x": 984,
+   "y": 0,
+   "w": 412,
+   "h": 915,
+   "title": "Family, dark",
+   "page": "stage4"
+  },
+  "DarkPerson.dc.html": {
+   "x": 1476,
+   "y": 0,
+   "w": 412,
+   "h": 990,
+   "title": "Person, dark",
+   "page": "stage4"
+  },
+  "DarkSettings.dc.html": {
+   "x": 1968,
+   "y": 0,
+   "w": 412,
+   "h": 1020,
+   "title": "Settings, dark",
+   "page": "stage4"
+  },
+  "Loading.dc.html": {
+   "x": 0,
+   "y": 1340,
+   "w": 412,
+   "h": 915,
+   "title": "Loading",
+   "page": "stage4"
+  },
+  "NoDoses.dc.html": {
+   "x": 492,
+   "y": 1340,
+   "w": 412,
+   "h": 915,
+   "title": "No doses today",
+   "page": "stage4"
+  },
+  "NoGroup.dc.html": {
+   "x": 984,
+   "y": 1340,
+   "w": 412,
+   "h": 915,
+   "title": "No group yet",
+   "page": "stage4"
+  },
+  "LoadError.dc.html": {
+   "x": 1476,
+   "y": 1340,
+   "w": 412,
+   "h": 915,
+   "title": "Load error",
+   "page": "stage4"
+  },
+  "Offline.dc.html": {
+   "x": 1968,
+   "y": 1340,
+   "w": 412,
+   "h": 915,
+   "title": "Offline",
+   "page": "stage4"
+  },
+  "RemindersBlocked.dc.html": {
+   "x": 2460,
+   "y": 1340,
+   "w": 412,
+   "h": 1060,
+   "title": "Reminders blocked",
+   "page": "stage4"
+  },
+  "BuildNotes.dc.html": {
+   "x": 0,
+   "y": 2720,
+   "w": 880,
+   "h": 915,
+   "title": "Build notes",
+   "page": "stage4"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "StopMedicine.dc.html",
+  "RecordForSomeone.dc.html",
+  "CreateGroup.dc.html",
+  "Invite.dc.html",
+  "JoinCode.dc.html",
+  "JoinFound.dc.html",
+  "ManageGroup.dc.html",
+  "LeaveGroup.dc.html",
+  "RemoveMember.dc.html",
+  "Settings.dc.html",
+  "DeleteAccount.dc.html",
+  "ProfileSetup.dc.html",
+  "EditProfile.dc.html",
+  "Reminders1.dc.html",
+  "Reminders2.dc.html",
+  "Reminders3.dc.html",
+  "DarkToday.dc.html",
+  "DarkMedicines.dc.html",
+  "DarkFamily.dc.html",
+  "DarkPerson.dc.html",
+  "DarkSettings.dc.html",
+  "Loading.dc.html",
+  "NoDoses.dc.html",
+  "NoGroup.dc.html",
+  "LoadError.dc.html",
+  "Offline.dc.html",
+  "RemindersBlocked.dc.html",
+  "BuildNotes.dc.html"
+ ],
+ "notes": {
+  "row-1": {
+   "x": 0,
+   "y": -260,
+   "text": "Medicines: edit, stop, record for someone",
+   "kind": "title1",
+   "maxW": 1396,
+   "page": "stage3"
+  },
+  "row-2": {
+   "x": 0,
+   "y": 1420,
+   "text": "Groups",
+   "kind": "title1",
+   "maxW": 3364,
+   "page": "stage3"
+  },
+  "row-3": {
+   "x": 0,
+   "y": 2780,
+   "text": "Settings, profile and reminders",
+   "kind": "title1",
+   "maxW": 3364,
+   "page": "stage3"
+  },
+  "row-4": {
+   "x": 0,
+   "y": -260,
+   "text": "Dark mode",
+   "kind": "title1",
+   "maxW": 2380,
+   "page": "stage4"
+  },
+  "row-5": {
+   "x": 0,
+   "y": 1080,
+   "text": "Loading, empty, error and offline",
+   "kind": "title1",
+   "maxW": 2872,
+   "page": "stage4"
+  },
+  "row-6": {
+   "x": 0,
+   "y": 2460,
+   "text": "For building",
+   "kind": "title1",
+   "maxW": 900,
+   "page": "stage4"
+  }
+ },
+ "designSystems": []
+}

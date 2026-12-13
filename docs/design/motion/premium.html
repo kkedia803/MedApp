@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- MedApp visual direction with motion. Record with record.mjs. All data is made up. -->
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="premium.css">
+<body>
+<div class="bg" style="width:760px;height:620px;left:-190px;top:-190px;background:#C9C2FF"></div>
+<div class="bg" style="width:620px;height:560px;right:-160px;top:-160px;background:#FFD9C4;animation-delay:-2s"></div>
+<div class="bg" style="width:700px;height:520px;left:520px;bottom:-290px;background:#C7E9F5;animation-delay:-4s"></div>
+
+<div class="abs" style="left:74px;top:44px;display:flex;align-items:center;gap:11px;font-weight:800;font-size:23px">
+  <svg width="32" height="32" viewBox="0 0 32 32"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4338CA"/><stop offset="1" stop-color="#FF7A6B"/></linearGradient></defs><rect width="32" height="32" rx="10" fill="url(#lg)"/><path d="M16 8v16M8 16h16" stroke="#fff" stroke-width="4.4"/></svg>MedApp</div>
+<div class="abs serif" style="left:74px;top:108px;font-size:122px;line-height:1">Care, <em>together.</em></div>
+<div class="abs" style="left:1085px;top:142px;width:420px;font-size:20px;line-height:1.6;color:var(--mid);font-weight:500">Medicine reminders for the whole family, with a gentle heads-up when someone needs you.</div>
+
+<!-- 1 · Welcome -->
+<div class="phone" style="left:92px"><div class="screen" style="background:linear-gradient(170deg,#2E2596 0%,#5B43C9 40%,#A774DA 72%,#FFC3AA 100%);color:#fff">
+  <div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="bg" style="width:340px;height:340px;left:20px;top:90px;background:#9D8CFF;opacity:.75;filter:blur(60px)"></div>
+  <img class="abs float" src="art/hero.png" style="left:6px;top:82px;width:372px;height:372px;object-fit:contain;filter:drop-shadow(0 30px 34px rgba(20,8,80,.45))">
+  <div class="abs glass float" style="--d:-1s;left:22px;top:382px;border-radius:22px;padding:9px 14px 9px 9px;display:flex;gap:9px;align-items:center;color:var(--ink);background:rgba(255,255,255,.88)">
+    <span class="av a2" style="width:36px;height:36px">M</span><div style="font-size:12.5px;line-height:1.35"><b>Mum took her dose</b><br><span style="color:var(--mid)">just now</span></div></div>
+  <div class="abs serif up" style="--d:.1s;left:30px;top:480px;font-size:54px;line-height:1.02">Never miss a<br>dose, <i style="color:#FFE0B8">together.</i></div>
+  <div class="abs up" style="--d:.25s;left:30px;top:606px;font-size:16.5px;line-height:1.55;opacity:.92;width:320px">Reminders for you, and a quiet heads-up when your family needs one.</div>
+  <div class="abs up btn" style="--d:.4s;left:26px;right:26px;top:704px;height:60px;border-radius:30px;background:#fff;color:var(--ink);box-shadow:0 20px 34px -16px rgba(30,10,90,.6)"><b style="font-size:20px;color:#4285F4">G</b> Continue with Google</div>
+  <div class="abs" style="left:0;right:0;top:784px;text-align:center;font-size:12.5px;opacity:.85;color:#2B1B5E;font-weight:600">Your family group is invite-only</div>
+</div></div>
+
+<!-- 2 · Today -->
+<div class="phone" style="left:597px"><div class="screen" style="background:linear-gradient(180deg,#E4E0FF 0%,#F4EEFF 34%,#FBF6F4 62%,#F8F7FD 100%)">
+  <div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="abs up" style="left:20px;top:58px;display:flex;gap:11px;align-items:center"><span class="av a1" style="width:46px;height:46px">R</span><div><div style="font-size:13px;color:var(--mid);font-weight:600">Good afternoon,</div><div class="serif" style="font-size:27px;line-height:1">Rin</div></div></div>
+  <div class="abs glass circ up" style="right:20px;top:58px"><svg width="21" height="21" viewBox="0 0 24 24" stroke="#17143A" stroke-width="1.9"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 21h4"/></svg><i class="abs" style="right:10px;top:10px;width:9px;height:9px;border-radius:5px;background:var(--coral);border:1.5px solid #fff"></i></div>
+  <div class="abs glass up" id="week" style="--d:.08s;left:14px;right:14px;top:116px;height:70px;border-radius:26px;display:flex;justify-content:space-around;align-items:center;padding:0 4px"></div>
+  <div class="abs serif up" style="--d:.16s;left:22px;top:198px;font-size:30px">Your <em>day</em></div>
+  <div class="abs up" style="--d:.16s;right:22px;top:210px;font-size:12px;font-weight:700;letter-spacing:.09em;color:var(--mid)">5 DOSES</div>
+  <!-- the day ring: morning on the left, night on the right -->
+  <div class="abs up" style="--d:.2s;left:0;top:232px;width:384px;height:262px;z-index:6">
+    <svg width="384" height="262" viewBox="0 0 384 262" class="abs">
+      <defs><linearGradient id="day" x1="0" x2="1"><stop stop-color="#FFB45C"/><stop offset=".5" stop-color="#8C62E6"/><stop offset="1" stop-color="#3B30B8"/></linearGradient></defs>
+      <path d="M88 204A120 120 0 1 1 296 204" stroke="#fff" stroke-width="40"/>
+      <path class="arc" d="M88 204A120 120 0 1 1 296 204" stroke="url(#day)" stroke-width="7" stroke-dasharray="503"/>
+    </svg>
+    <div class="abs before serif" style="left:92px;width:200px;top:92px;text-align:center;font-size:76px;line-height:.9">2<span style="font-size:36px;color:var(--mid)">/5</span></div>
+    <div class="abs after serif" style="left:92px;width:200px;top:92px;text-align:center;font-size:76px;line-height:.9">3<span style="font-size:36px;color:var(--mid)">/5</span></div>
+    <div class="abs" style="left:92px;width:200px;top:166px;text-align:center;font-size:13px;font-weight:600;color:var(--mid)">doses taken</div>
+    <img class="abs" src="art/tablet.png" style="left:54px;top:143px;width:68px;height:68px;object-fit:contain;filter:drop-shadow(0 6px 6px rgba(40,25,110,.3))">
+    <img class="abs" src="art/softgel.png" style="left:57px;top:55px;width:74px;height:74px;object-fit:contain;filter:drop-shadow(0 6px 6px rgba(40,25,110,.3))">
+    <div class="abs before" style="left:171px;top:2px;width:42px;height:42px;border-radius:21px;border:2px dashed #9C93D6"></div>
+    <div class="abs halo" style="left:166px;top:-3px;width:52px;height:52px;border-radius:26px;border:3px solid var(--violet)"></div>
+    <img class="abs fly" src="art/capsule.png" style="left:153px;top:-16px;width:78px;height:78px;object-fit:contain;filter:drop-shadow(0 8px 8px rgba(40,25,110,.35))">
+    <div class="abs" style="left:266px;top:70px;width:42px;height:42px;border-radius:21px;border:2px dashed #B9B3E0;background:rgba(255,255,255,.6)"></div>
+    <div class="abs" style="left:275px;top:157px;width:42px;height:42px;border-radius:21px;border:2px dashed #B9B3E0;background:rgba(255,255,255,.6)"></div>
+    <div class="abs" style="left:34px;top:212px;font-size:11.5px;text-align:center;font-weight:600;color:var(--mid)"><b style="color:var(--ink);font-size:12.5px">8:00</b><br>Breakfast</div>
+    <div class="abs" style="right:40px;top:212px;font-size:11.5px;text-align:center;font-weight:600;color:var(--mid)"><b style="color:var(--ink);font-size:12.5px">8:00</b><br>Dinner</div>
+  </div>
+  <div class="abs up" style="--d:.3s;left:14px;right:14px;top:512px;height:150px;border-radius:30px;background:linear-gradient(120deg,#2F25A0,#5A41C8 60%,#9467DE);color:#fff;box-shadow:0 22px 36px -18px rgba(60,40,170,.75);overflow:hidden">
+    <div class="abs" style="right:-40px;top:-60px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.12)"></div>
+    <img class="abs float" src="art/capsule.png" style="right:14px;top:6px;width:86px;height:86px;object-fit:contain;filter:drop-shadow(0 12px 12px rgba(10,0,60,.45))">
+    <div class="abs before" style="left:20px;top:14px;font-size:11.5px;letter-spacing:.1em;font-weight:700;opacity:.82">NEXT UP · 1:00 PM</div>
+    <div class="abs after" style="left:20px;top:14px;font-size:11.5px;letter-spacing:.1em;font-weight:700;color:#BFF5DE">TAKEN · 1:02 PM</div>
+    <div class="abs serif" style="left:20px;top:32px;font-size:34px">Luma</div>
+    <div class="abs" style="left:20px;top:70px;font-size:13.5px;opacity:.85">1 capsule · after lunch</div>
+    <div class="abs btn press before" style="left:14px;width:238px;bottom:10px;height:46px;background:#fff;color:#2F25A0;font-size:16px">✓&nbsp; Taken</div>
+    <div class="abs btn after" style="left:14px;width:238px;bottom:10px;height:46px;background:rgba(191,245,222,.95);color:#0C5138;font-size:16px">✓&nbsp; Done, nicely</div>
+    <div class="abs btn" style="right:14px;width:92px;bottom:10px;height:46px;border:1.5px solid rgba(255,255,255,.55);font-size:15px">Skip</div>
+  </div>
+  <div class="abs glass up" style="--d:.38s;left:14px;right:14px;top:674px;height:66px;border-radius:24px;display:flex;align-items:center;padding:0 14px;gap:12px">
+    <img src="art/tablet.png" style="width:38px;height:38px;object-fit:contain">
+    <div style="flex:1;line-height:1.35"><b style="font-size:16px">Fernlet</b><br><span style="font-size:12.5px;color:var(--mid)">Mum · 12:00 PM · missed</span></div>
+    <div class="btn pulse" style="height:38px;padding:0 17px;font-size:13.5px;background:linear-gradient(120deg,#FF8A72,#F0566A);color:#fff">Nudge</div>
+  </div>
+  <div class="nav glass"><div class="on"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9H4z"/></svg>Today</div><div><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><g transform="rotate(-45 12 12)"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/></g></svg>Medicines</div><div><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 14c3 0 5 2 5 5"/><circle cx="17" cy="9" r="2.4"/></svg>Family</div><div><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2 2m8.8 8.8 2 2m0-12.8-2 2M7.600 16.400l-2 2"/></svg>Settings</div></div>
+</div></div>
+
+<!-- 3 · Family and nudge -->
+<div class="phone" style="left:1102px"><div class="screen" style="background:linear-gradient(175deg,#FFE3D8 0%,#F6EAFB 32%,#F7F6FD 70%)">
+  <div class="island"></div><div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="abs serif up" style="left:22px;top:62px;font-size:44px;line-height:1">Your <em>family</em></div>
+  <div class="abs up" style="left:22px;top:112px;font-size:13.5px;color:var(--mid);font-weight:600">Sunday · one person needs you</div>
+  <div class="abs glass circ up" style="right:20px;top:64px;font-size:26px;font-weight:400">+</div>
+  <div class="abs up" style="--d:.1s;left:14px;right:14px;top:146px;height:202px;border-radius:32px;background:linear-gradient(135deg,#FF9A7E,#F0607A 55%,#B65AC0);color:#fff;box-shadow:0 24px 38px -20px rgba(220,70,110,.8);overflow:hidden">
+    <div class="abs" style="right:-50px;bottom:-80px;width:220px;height:220px;border-radius:50%;background:rgba(255,255,255,.13)"></div>
+    <img class="abs float" src="art/dropper.png" style="right:0;top:-4px;width:150px;height:150px;object-fit:contain;filter:drop-shadow(0 14px 12px rgba(90,0,60,.35))">
+    <div class="abs" style="left:18px;top:18px;display:flex;gap:11px;align-items:center"><span class="av a2" style="width:52px;height:52px;font-size:20px">M</span><div><div class="serif" style="font-size:32px;line-height:1">Mum</div><div style="font-size:12.5px;opacity:.92;font-weight:600">1 of 3 taken</div></div></div>
+    <div class="abs" style="left:18px;top:96px;font-size:15px;font-weight:700">Missed Fernlet at 12:00 PM</div>
+    <div class="abs btn press2" style="left:14px;width:200px;bottom:14px;height:48px;background:#fff;color:#B1234E;font-size:15.5px">Nudge Mum</div>
+    <div class="abs btn" style="right:14px;width:128px;bottom:14px;height:48px;border:1.5px solid rgba(255,255,255,.65);font-size:14px">WhatsApp</div>
+  </div>
+  <div id="people"></div>
+  <div class="nav glass"><div><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M4 11 12 4l8 7v9H4z"/></svg>Today</div><div><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><g transform="rotate(-45 12 12)"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/></g></svg>Medicines</div><div class="on"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 14c3 0 5 2 5 5"/><circle cx="17" cy="9" r="2.4"/></svg>Family</div><div><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2 2m8.8 8.8 2 2m0-12.8-2 2M7.6 16.4l-2 2"/></svg>Settings</div></div>
+  <div class="abs dim" style="inset:0;background:rgba(24,18,62,.46);z-index:12"></div>
+  <div class="abs sheet" style="left:0;right:0;bottom:0;height:392px;border-radius:40px 40px 0 0;background:linear-gradient(180deg,#fff,#F4F1FF);z-index:13">
+    <div class="abs" style="left:170px;top:12px;width:44px;height:5px;border-radius:3px;background:#D5D1EC"></div>
+    <div class="ask">
+      <div class="abs serif" style="left:26px;top:34px;font-size:36px">Nudge <em>Mum</em></div>
+      <div class="abs" style="left:26px;top:84px;font-size:14px;color:var(--mid)">A kind reminder, with no medicine names.</div>
+      <div class="abs" style="left:20px;right:20px;top:118px;border-radius:22px;border:2px solid var(--violet);background:#F1EDFF;padding:14px 16px;font-size:14.5px;font-weight:600">Could you check MedApp when you can? 💜</div>
+      <div class="abs" style="left:20px;right:20px;top:184px;border-radius:22px;border:1.5px solid #E2DEF5;padding:14px 16px;font-size:14.5px">All okay? MedApp has a note for you.</div>
+      <div class="abs btn primary press3" style="left:20px;right:20px;top:266px;height:56px;border-radius:28px">Send nudge</div>
+      <div class="abs" style="left:0;right:0;top:340px;text-align:center;font-weight:700;font-size:14px;color:var(--indigo)">Open WhatsApp instead</div>
+    </div>
+    <div class="abs sent" style="left:0;right:0;top:70px;display:flex;flex-direction:column;align-items:center">
+      <div style="width:112px;height:112px;border-radius:56px;background:linear-gradient(140deg,#4FD1A0,#1F9D74);display:flex;align-items:center;justify-content:center;box-shadow:0 20px 34px -12px rgba(31,157,116,.7)"><svg width="62" height="62" viewBox="0 0 24 24" stroke="#fff" stroke-width="2.6"><path class="draw" d="m5 12.500 4.500 4.500L19 7.500"/></svg></div>
+      <div class="serif" style="font-size:36px;margin-top:22px">Nudge sent</div>
+      <div style="font-size:14px;color:var(--mid);margin-top:4px">Mum will see it on her phone.</div>
+    </div>
+  </div>
+</div></div>
+
+<script>
+const days=[['Mon',7,'#23A57A'],['Tue',8,'#23A57A'],['Wed',9,'#F0566A'],['Thu',10,'#23A57A'],['Fri',11,'#23A57A'],['Sat',12,'#23A57A'],['Sun',13,'#FFC46B']];
+document.getElementById('week').innerHTML=days.map(([d,n,c],i)=>`<div style="width:44px;height:58px;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;${i==6?'background:linear-gradient(160deg,#3B30B8,#7C5CE0);color:#fff;box-shadow:0 10px 16px -8px #4338CA':''}"><span style="font-size:11px;font-weight:600;opacity:.7">${d}</span><b style="font-size:16px">${n}</b><i style="width:5px;height:5px;border-radius:3px;background:${c};margin-top:2px"></i></div>`).join('');
+const people=[['R','a1','You','2 of 3 taken · next 8:00 PM',2/3,'#4338CA'],['D','a3','Dad','2 of 2 taken · all done',1,'#23A57A'],['A','a1','Anu','1 of 2 taken · next 9:00 PM',.5,'#7C5CE0']];
+const C=(2*Math.PI*30).toFixed(1);
+document.getElementById('people').innerHTML=people.map(([l,cl,n,s,f,c],i)=>`<div class="abs glass up" style="--d:${.2+i*.1}s;left:14px;right:14px;top:${364+i*96}px;height:84px;border-radius:28px;display:flex;align-items:center;gap:14px;padding:0 14px">
+<div style="position:relative;width:68px;height:68px"><svg width="68" height="68"><circle cx="34" cy="34" r="30" stroke="#E7E4F6" stroke-width="5"/><circle class="fill" cx="34" cy="34" r="30" stroke="${c}" stroke-width="5" stroke-dasharray="${C}" style="--c:${C};--to:${(C*(1-f)).toFixed(1)}" transform="rotate(-90 34 34)"/></svg><span class="av ${cl}" style="position:absolute;left:10px;top:10px;width:48px;height:48px">${l}</span></div>
+<div style="flex:1;line-height:1.4"><div class="serif" style="font-size:25px;line-height:1.05">${n}</div><div style="font-size:12.5px;color:var(--mid);font-weight:600">${s}</div></div><span style="font-size:24px;color:#B0ACCC">›</span></div>`).join('');
+const bars='<svg width="62" height="12" viewBox="0 0 62 12" fill="currentColor" style="fill:currentColor"><rect y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><path d="M19 4.5a10 10 0 0 1 14 0L26 12z"/><rect x="39" y="1" width="20" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="41" y="3" width="15" height="6" rx="1.5"/><rect x="60" y="4" width="2" height="4" rx="1"/></svg>';
+document.querySelectorAll('.status span:last-child').forEach(e=>e.innerHTML=bars);
+// The recorder freezes every animation at one moment.
+window.seek=t=>document.getAnimations().forEach(a=>{a.pause();a.currentTime=t*1000});
+</script>
+</body>
