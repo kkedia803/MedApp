@@ -92,7 +92,8 @@ it('says whether changes are arriving, and catches up when they resume', async (
   system({ extension: 'postgres_changes', status: 'ok' });
   jest.advanceTimersByTime(SETTLE_MS);
   expect(onLive).toHaveBeenLastCalledWith(true);
-  expect(onChange).toHaveBeenCalledTimes(2);
+  // The join alone reloads nothing: changes start only after it.
+  expect(onChange).toHaveBeenCalledTimes(1);
 });
 
 it('removes the channel and says no more once stopped', async () => {

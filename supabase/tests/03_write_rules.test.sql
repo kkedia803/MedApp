@@ -1,7 +1,7 @@
 -- Who may write what: outsiders, forgery, and rows that must agree with each other.
 begin;
 \ir fixtures.psql
-select plan(67);
+select plan(65);
 
 ---------------------------------------------------------------------------
 -- Outsider writes against Fern
@@ -30,17 +30,12 @@ select throws_ok($$select public.create_invite(tests.fern())$$, '42501', null, '
 select throws_ok($$select public.leave_group(tests.fern())$$, '42501', null, 'outsider cannot use leave_group on it');
 select is_empty($$update public.profiles set display_name = 'x' where id = tests.bob() returning 1$$,
   'cannot edit another profile');
-select is_empty($$update public.push_tokens set token = 'x' where user_id = tests.bob() returning 1$$,
-  'cannot edit another push token');
+select throws_ok($$update public.push_tokens set token = 'x' where user_id = tests.bob()$$,
+  '42501', null, 'cannot edit another push token');
 select is_empty($$delete from public.push_tokens where user_id = tests.bob() returning 1$$,
   'cannot delete another push token');
 select throws_ok($$insert into public.push_tokens (token, user_id) values ('x', tests.bob())$$,
   '42501', null, 'cannot add a push token for someone else');
-select throws_ok($$insert into public.push_tokens (token) values ('test-token-bob')$$,
-  '23505', null, 'cannot register a token someone else holds');
-select throws_ok($$insert into public.push_tokens (token) values ('test-token-bob')
-  on conflict (token) do update set user_id = excluded.user_id$$,
-  '42501', null, 'cannot take over a token by upsert');
 
 ---------------------------------------------------------------------------
 -- Forgery by signed-in users
@@ -123,8 +118,8 @@ select isnt_empty($$update public.schedules set time_of_day = '21:00' where time
   'member edits a schedule');
 select isnt_empty($$delete from public.schedules where time_of_day = '21:00' returning 1$$,
   'member removes a schedule');
-select lives_ok($$insert into public.push_tokens (token, user_id) values ('test-token-bob', tests.bob())
-  on conflict (token) do update set user_id = excluded.user_id returning *$$, 'owner upserts their token');
+select throws_ok($$insert into public.push_tokens (token) values ('test-token-bob-2')$$,
+  '42501', null, 'tokens are added only through register_push_token');
 select lives_ok($$insert into public.profiles (id, display_name, timezone) values (tests.bob(), 'Bobby', 'Asia/Calcutta')
   on conflict (id) do update set id = excluded.id, display_name = excluded.display_name, timezone = excluded.timezone$$,
   'owner upserts their profile');

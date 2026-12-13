@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useGroups } from '@/features/groups/groups-provider';
 import { usePushRegistration } from '@/features/push/push-token';
+import { forgetDeletedAccount } from '@/features/settings/forget-account';
 
 import { registerReminderTasks } from './background';
 import { clearReminders, syncReminders } from './engine';
@@ -36,7 +37,9 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   usePushRegistration(userId);
 
   useEffect(() => {
-    if (status === 'signed-out') clearReminders().catch(ignore);
+    if (status !== 'signed-out') return;
+    clearReminders().catch(ignore);
+    forgetDeletedAccount().catch(ignore);
   }, [status]);
 
   useEffect(() => {

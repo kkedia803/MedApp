@@ -5,6 +5,7 @@ import { fetchProfile, type Profile, type ProfileInput, saveProfile } from '@/fe
 import { removePushToken } from '@/features/push/push-token';
 import { supabase } from '@/lib/supabase';
 
+import { clearDeletionMarker, settleDeletion } from './deletion-marker';
 import { signOut } from './google-sign-in';
 import { type AuthStatus, type ProfileLookup, resolveAuthStatus, type SessionState } from './route-guard';
 
@@ -64,6 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     fetchProfile(userId).then(
       (profile) => {
+        // The account exists, so an earlier attempt to delete it did not happen.
+        if (profile) clearDeletionMarker(userId).catch(() => {});
         if (active) setLookup({ userId, profile, kind: profile ? 'found' : 'missing' });
       },
       () => {
@@ -98,7 +101,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setAttempt((count) => count + 1);
     },
     async signOut() {
-      // While there is still a session that may delete it.
+      // Both need the session, which signing out ends.
+      if (userId) {
+        await settleDeletion(userId, async () => (await fetchProfile(userId)) !== null);
+      }
       await removePushToken();
       await signOut();
     },

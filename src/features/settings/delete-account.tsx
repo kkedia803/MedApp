@@ -1,13 +1,12 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState } from 'react';
 
 import { Button } from '@/components/button';
 import { ConfirmAction } from '@/components/confirm-action';
 import { useAuth } from '@/features/auth/auth-provider';
-import { activeGroupKey } from '@/features/groups/groups-provider';
-import { forgetReminders } from '@/features/reminders/engine';
+import { clearDeletionMarker, confirmDeletion, markDeletion } from '@/features/auth/deletion-marker';
 
-import { deleteAccount } from './account-api';
+import { accountExists, deleteAccount } from './account-api';
+import { forgetAccount } from './forget-account';
 
 const WARNING =
   "Delete your account and its data? This permanently deletes your profile, your medicines and your dose history, and you leave all your groups. A group with no one else in it is deleted. Medicines and dose records you added for others stay, without your name. This can't be undone.";
@@ -21,16 +20,27 @@ export function DeleteAccount({ userId }: { userId: string }) {
   async function remove() {
     setBusy(true);
     setFailed(false);
+    // Before asking: the reply may be lost, or the app closed while waiting.
+    await markDeletion(userId).catch(() => {});
     try {
       await deleteAccount();
-    } catch {
+    } catch (error) {
       setFailed(true);
       setBusy(false);
+      // An error code is the server's answer. Without one (timeout, no network)
+      // the delete may still happen, so finding the account now proves nothing.
+      const answered = Boolean((error as { code?: string }).code);
+      accountExists(userId)
+        .then((exists) => {
+          if (!exists) return confirmDeletion(userId);
+          if (answered) return clearDeletionMarker(userId);
+        })
+        .catch(() => {});
       return;
     }
     // The account is gone: what follows only tidies this phone, and must all be tried.
-    await forgetReminders(userId).catch(() => {});
-    await AsyncStorage.removeItem(activeGroupKey(userId)).catch(() => {});
+    await confirmDeletion(userId).catch(() => {});
+    await forgetAccount(userId);
     // Forgets the session on this phone even if the server cannot be told.
     await signOut().catch(() => {});
   }
