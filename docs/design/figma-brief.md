@@ -10,11 +10,23 @@ missed. Any member may record another's dose (with a confirm step) or nudge them
 pushes never name a medicine or a person. Built with React Native + Expo, so design only what is
 practical there.
 
-## Direction
-Calm, warm and confident; not clinical, not childish. Keep the deep green identity, add one warm
-accent. Status is always icon + word + colour. Body text 18sp or more, targets 48dp or more, text
-contrast 4.5:1 or more, layouts that survive 1.3x font size. No rewards, pets or broken-streak
-warnings. Frame size 412 x 915. Use made-up people and medicines only.
+## Direction (revised after stage 1, from the owner's feedback)
+**Sleek: halfway between pure minimalism and the first Today design.** That first design was
+liked, but felt heavy. Calm and confident, not clinical, not childish.
+
+- **Blue theme** replaces green and amber. Suggested starting points, adjust for contrast:
+  primary `#2B59C3`, ink `#16213A`, muted ink `#56617A`, canvas `#F7F9FD`, surface `#FFFFFF`,
+  blue tint `#E8EEFC`. Status colours stay semantic (green taken, amber pending, red missed,
+  lavender skipped), used sparingly.
+- Fewer boxes and borders: more white space, hairline dividers or one grouped surface per
+  time of day instead of a bordered card per dose. Softer corners, little or no shadow.
+- One strong element per screen (the next-up card). Smaller, quieter status marks: icon + word,
+  without a filled pill on every row. No redundant "Pending" on the next-up card.
+- **A missed dose must stand out**: a compact alert near the top with **Nudge**, and a mark
+  under that person's avatar. The family strip scrolls sideways for larger families.
+- Medicine names and actions 18sp or more; secondary details may be 16sp. Targets 48dp or
+  more, text contrast 4.5:1 or more, survives 1.3x font size. Status is never colour alone.
+- No rewards, pets or broken-streak warnings. Frame size 412 x 915. Made-up data only.
 
 ## Figma limits (free Starter plan) - follow strictly
 - **One file**, `MedApp Redesign`, already created: https://www.figma.com/design/N3hqRqNdPPrVTnX9asUTtU
