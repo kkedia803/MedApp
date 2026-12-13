@@ -15,7 +15,7 @@ See `docs/PLAN.md` for scope, data model and decisions.
 - Backend: Supabase (Postgres, Auth, RLS, Realtime, Edge Functions, pg_cron), run locally
   with the `supabase` CLI from devDependencies (needs Docker).
 - Tests: Jest (`jest-expo`) + React Native Testing Library; pgTAP for the database.
-- Hosting: Supabase cloud projects (dev and prod); APKs through EAS Build (not set up yet).
+- Hosting: Supabase cloud projects (dev and prod); APKs and over-the-air updates through EAS (docs/SETUP.md, "Release build and updates").
 
 ## Commands
 Run these from the repo root. Only list commands that have been verified to work.
