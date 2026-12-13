@@ -2,6 +2,12 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, #17 done, #15 started
+**Done:** #17 merged (427 pgTAP, 361 Jest). All 13 migrations pushed to `medapp-prod`.
+**Decided by the user:** reuse the `MedApp` Google Cloud project for production (docs/SETUP.md, "Environments and credentials"); console steps not done yet.
+**Unfinished, #15:** on `medapp-prod`: deploy `send-push`, set `PUSH_FUNCTION_SECRET`, add the two Vault secrets. The Supabase CLI needs `--yes` for these in agent mode: **ask the user first**. Then EAS environment values, `google-services.json` as a file variable, and the APK build.
+**Next:** finish #15, then the phase review.
+
 ## 2026-12-13: claude, paused by the user
 
 **Unfinished, #17:** branch `claude/task-17` (worktree `../MedApp-claude-task-17`, WIP commit, local only, not merged). Tests passed before review (351 Jest, 427 pgTAP). Still to fix:
