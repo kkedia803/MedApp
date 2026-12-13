@@ -98,7 +98,9 @@ emulator that is already signed in to local Supabase stays signed in.
 
 ### Production (needs the release key, task #15)
 
-1. In the `MedApp` Google Cloud project, on **Audience**, choose **Publish app**.
+1. In the `MedApp` Google Cloud project, on **Audience**, leave the app in **Testing** and add
+   each family member's Google address under **Test users** (up to 100). Publishing instead
+   would ask for a home page and privacy links.
 2. Create a **Web application** client, `MedApp Prod Web`.
 3. Create an **Android** client, `MedApp Android (release)`, with package `com.kkedia.medapp`
    and the SHA-1 of the release key (`eas credentials` shows it).
@@ -110,6 +112,26 @@ emulator that is already signed in to local Supabase stays signed in.
    production values do not go into your local `.env`.
 
 An APK signed with the debug key must never be shared.
+
+## Release build and updates
+
+The `production` profile in `eas.json` builds an APK to share by link. Its settings are EAS
+environment variables of the `production` environment (`npx eas-cli env:list production`):
+the four `EXPO_PUBLIC_*` values and `GOOGLE_SERVICES_JSON` (a secret file).
+
+```sh
+npx eas-cli build --platform android --profile production
+```
+
+A fix that changes only TypeScript or assets reaches installed apps without a new APK. Phones
+download it on the next start and use it on the start after that:
+
+```sh
+npx eas-cli update --channel production --environment production --message "What changed"
+```
+
+A change to native code (a new native package, `app.json`, permissions) needs a higher
+`version` in `app.json` and a new APK. The version also decides which APKs an update reaches.
 
 # Setup: push notifications
 

@@ -59,6 +59,12 @@
         "projectId": "7d20e738-a6c5-4ad9-8ebc-c97028cf31e0"
       }
     },
-    "owner": "kkedia803"
+    "owner": "kkedia803",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7d20e738-a6c5-4ad9-8ebc-c97028cf31e0"
+    }
   }
 }
