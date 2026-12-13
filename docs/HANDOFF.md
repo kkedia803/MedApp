@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, over-the-air update proven, #15 done
+**Done:** published an EAS update (channel `production`, runtime 1.0.0) adding a line under the Settings title; the user saw it on their phone. Checked: the Email provider is off on `medapp-prod` (Google only).
+**Watch out:** publish only from a copy with no local `.env`, so local values never reach phones; `npx eas-cli env:exec production "npx expo export --platform android"` lets you check the bundle first, then publish it with `--skip-bundler --input-dir dist`. The test line can go when Settings is redesigned.
+**Next:** phase review; build the redesign (branch `claude/ui-redesign`), which needs a new APK.
+
 ## 2026-12-13: claude, first release APK built
 **Done:** #15 setup merged (EAS `production` environment, expo-updates); APK 1.0.0 (versionCode 2) built. Download it from the project's Builds page on expo.dev. Google sign-in is on in `medapp-prod`.
 **Unfinished:** install on a real phone and sign in (the client ID and release SHA-1 are only proven then); publish one `eas update` and see it arrive, then tick #15. Turn the Email provider off in `medapp-prod` if still on.

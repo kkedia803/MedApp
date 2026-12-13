@@ -68,5 +68,5 @@ security rules and auth are reviewed before merge. Claude builds by default to s
   Done: tests.
 - [ ] #18 [any] `send_nudge` allows one push per dose, so several open doses allow several; consider a
   per-person limit. Done: pgTAP case.
-- [ ] #15 [claude] EAS Android build (APK) shared by link, and EAS Update for fixes.
+- [x] #15 [claude] EAS Android build (APK) shared by link, and EAS Update for fixes.
   Done: a family member can install from the link and receive an update.

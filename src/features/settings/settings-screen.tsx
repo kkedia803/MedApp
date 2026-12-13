@@ -36,6 +36,7 @@ export function SettingsScreen() {
   return (
     <Screen edges={['top', 'left', 'right']}>
       <Title>Settings</Title>
+      <Message tone="muted">Automatic updates are working · 13 December</Message>
       {profile && (
         <>
           <Message>{`Signed in as ${profile.display_name}`}</Message>
