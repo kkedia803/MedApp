@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, `medapp-prod` backend ready
+**Done:** `send-push` deployed, `PUSH_FUNCTION_SECRET` and both Vault secrets set (with the user's OK). Checked: 401 without the secret, 200 with it.
+**Unfinished, #15:** waiting for the production Web client ID (Google console steps). Then EAS environment values, `google-services.json` as a file variable, and the APK build.
+**Next:** finish #15, then the phase review.
+
 ## 2026-12-13: claude, #17 done, #15 started
 **Done:** #17 merged (427 pgTAP, 361 Jest). All 13 migrations pushed to `medapp-prod`.
 **Decided by the user:** reuse the `MedApp` Google Cloud project for production (docs/SETUP.md, "Environments and credentials"); console steps not done yet.
