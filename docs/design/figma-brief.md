@@ -18,7 +18,7 @@ warnings. Frame size 412 x 915. Use made-up people and medicines only.
 
 ## Figma limits (free Starter plan) - follow strictly
 - **One file**, `MedApp Redesign`, already created: https://www.figma.com/design/N3hqRqNdPPrVTnX9asUTtU
-  Never create another. It has with at most 3 pages: `Foundations`, `Screens`, `States`.
+  Never create another. It has at most 3 pages: `Foundations`, `Screens`, `States`.
 - About **20 read calls a month** (get_screenshot, get_metadata, get_design_context and similar).
   Use at most **3 per stage**. Assume write calls may count too: use few, large, well-planned
   `use_figma` scripts, and have each script return what you need to verify it (node names,
