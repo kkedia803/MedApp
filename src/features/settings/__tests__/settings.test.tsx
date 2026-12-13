@@ -65,6 +65,13 @@ beforeEach(async () => {
 const press = async (text: string) => fireEvent.press(await screen.findByText(text));
 const open = () => renderRouter('./app', { initialUrl: '/settings' });
 
+describe('update check', () => {
+  it('shows the line that proves this update arrived', async () => {
+    await open();
+    expect(await screen.findByText('Automatic updates are working · 13 December')).toBeTruthy();
+  });
+});
+
 describe('edit profile', () => {
   it('opens the profile form filled in, saves and returns', async () => {
     const router = await open();
