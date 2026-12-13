@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, first release APK built
+**Done:** #15 setup merged (EAS `production` environment, expo-updates); APK 1.0.0 (versionCode 2) built. Download it from the project's Builds page on expo.dev. Google sign-in is on in `medapp-prod`.
+**Unfinished:** install on a real phone and sign in (the client ID and release SHA-1 are only proven then); publish one `eas update` and see it arrive, then tick #15. Turn the Email provider off in `medapp-prod` if still on.
+**Next:** finish #15, then the phase review.
+
 ## 2026-12-13: claude, `medapp-prod` backend ready
 **Done:** `send-push` deployed, `PUSH_FUNCTION_SECRET` and both Vault secrets set (with the user's OK). Checked: 401 without the secret, 200 with it.
 **Unfinished, #15:** waiting for the production Web client ID (Google console steps). Then EAS environment values, `google-services.json` as a file variable, and the APK build.
