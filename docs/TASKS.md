@@ -80,9 +80,9 @@ do not publish updates from `main` (they would not match any installed phone).
   Done: a test proves text contrast is at least 4.5:1 in both modes; all tests pass; Android bundle builds.
 - [x] #20 [claude] after: #19. Shared parts: button, card, screen wash, serif title, tab bar with the Family
   name, fields, avatar, progress ring, bottom sheet, reduced-motion helper. Done: component tests.
-- [ ] #21 [claude] after: #19. Database: medicine `shape`, `colour`, `food` (all optional). Done: pgTAP;
+- [x] #21 [claude] after: #19. Database: medicine `shape`, `colour`, `food` (all optional). Done: pgTAP;
   types regenerated; reviewed before merge. ‖ #20
-  Built and tested (20261213000006). Open: review before merge; push to `medapp-prod` before #29.
+  Built, tested and reviewed (20261213000006). Push it to `medapp-prod` before #29.
 - [x] #22 [claude] after: #20. Today: week strip, day ring, next-up card, missed row, "taken" animation.
   Done: screen tests, including recording and undo.
 - [x] #23 [claude] after: #20. Family tab, person screen with week view, nudge sheet. Done: screen tests;
@@ -93,6 +93,7 @@ do not publish updates from `main` (they would not match any installed phone).
 - [x] #26 [any] after: #20. Welcome screen with art and new splash colour. Done: sign-in tests. ‖ #25
 - [x] #27 [claude] after: #22-#26. Loading, empty, error and offline states; dark mode pass; reduced motion.
   Done: tests for each state.
-- [ ] #28 [claude] after: #27. Phase review (with #15-#18 open items).
+- [x] #28 [claude] after: #27. Phase review (with #15-#18 open items).
+  Reviewed by Claude Opus (Codex was out of limit); findings fixed. #18 stays open, not made worse.
 - [ ] #29 [claude] after: #28. Build APK 1.1.0, install on a phone, publish a test update.
   Done: the user sees the new design and the update on their phone.

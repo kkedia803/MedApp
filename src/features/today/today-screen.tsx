@@ -172,7 +172,7 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
                 <PillArt shape={dose.shape} colour={dose.colour} size={40} />
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`View ${member.name}'s doses and medicines`}
+                  accessibilityLabel={`${member.name} missed ${dose.medicine} at ${time}. View their doses and medicines`}
                   onPress={() =>
                     router.push({
                       pathname: '/member/[memberId]',

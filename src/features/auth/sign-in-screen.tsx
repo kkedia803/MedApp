@@ -40,13 +40,21 @@ export function SignInScreen() {
       tone="hero"
       footer={
         <>
-          {!configured && <Message style={white}>{"Google sign-in isn't set up yet"}</Message>}
+          {!configured && (
+            <Message tone="error" style={white}>
+              {"Google sign-in isn't set up yet"}
+            </Message>
+          )}
           {!configured && __DEV__ && (
             <Message style={white}>
               Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env (see docs/SETUP.md), then restart Metro.
             </Message>
           )}
-          {failed && <Message style={white}>{"Couldn't sign in. Try again."}</Message>}
+          {failed && (
+            <Message tone="error" style={white}>
+              {"Couldn't sign in. Try again."}
+            </Message>
+          )}
           <Button
             label={busy ? 'Signing in…' : 'Continue with Google'}
             variant="onHero"

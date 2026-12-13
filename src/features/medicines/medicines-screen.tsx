@@ -160,7 +160,7 @@ function DoseList({ owner, doses }: { owner: Member; doses: Dose[] }) {
         key={dose.id}
         accessibilityRole="button"
         accessibilityLabel={`Edit ${dose.medicine} for ${owner.name}, ${formatTime(clock)}`}
-        accessibilityHint={`${dose.doseText}, ${dose.status}`}
+        accessibilityHint={`${dose.doseText}${food ? `, ${food}` : ''}, ${dose.status}`}
         onPress={() => openMedicine(dose.medicineId!)}>
         <Card style={[styles.row, { gap: spacing.md }]}>
           <PillArt shape={dose.shape} colour={dose.colour} />

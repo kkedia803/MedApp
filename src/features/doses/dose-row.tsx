@@ -225,7 +225,7 @@ export function DoseRow(props: Props) {
         <View
           ref={heading}
           accessible
-          accessibilityLabel={`${time} · ${dose.medicine} · ${dose.doseText}`}
+          accessibilityLabel={`${hero ? `${statusLabel(dose.status)}, ` : ''}${time} · ${dose.medicine} · ${detail}`}
           style={styles.words}>
           {hero && (
             <Text style={[typography.overline, { color: onHero }]}>

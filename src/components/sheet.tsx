@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/use-theme';
 
@@ -11,12 +12,15 @@ type Props = { children: ReactNode; onClose: () => void };
 export function Sheet({ children, onClose }: Props) {
   const { colors, spacing, radii } = useTheme();
   const reduced = useReducedMotion();
+  // The sheet draws to the screen's edge, under Android's navigation bar.
+  const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
 
   return (
     <Modal
       visible
       transparent
       statusBarTranslucent
+      navigationBarTranslucent
       animationType={reduced ? 'none' : 'slide'}
       onRequestClose={onClose}>
       <View style={styles.fill}>
@@ -29,6 +33,7 @@ export function Sheet({ children, onClose }: Props) {
               backgroundColor: colors.surface,
               borderTopLeftRadius: radii.sheet,
               borderTopRightRadius: radii.sheet,
+              paddingBottom: bottom,
             },
           ]}>
           <View style={[styles.handle, { backgroundColor: colors.hairline }]} />

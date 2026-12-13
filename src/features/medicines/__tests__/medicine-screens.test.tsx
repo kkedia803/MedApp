@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
-import { Alert } from 'react-native';
+import { Alert, BackHandler } from 'react-native';
 
 import { fetchDoses } from '@/features/doses/doses-api';
 import { fetchGroups, fetchMembers, type Member } from '@/features/groups/groups-api';
@@ -340,6 +340,22 @@ describe('adding a medicine', () => {
     });
     expect(await screen.findByText('Example drops · 1 drop')).toBeTruthy();
     expect(router.getPathname()).toBe('/medicines');
+  });
+
+  it('stays on the last step when Back is pressed while saving', async () => {
+    jest.mocked(addMedicine).mockReturnValue(new Promise(() => {}));
+    const back = jest.spyOn(BackHandler, 'addEventListener');
+    await openAdd();
+    await fill();
+    await press('Save medicine');
+
+    const onBack = back.mock.lastCall![1];
+    await act(async () => {
+      onBack({} as never);
+    });
+
+    expect(screen.getByText('Check the details')).toBeTruthy();
+    back.mockRestore();
   });
 
   it('keeps the entries when saving fails, and retries as the same medicine', async () => {

@@ -15,3 +15,8 @@ it('never reaches zero or rewrites words it cannot count', () => {
   expect(stepDose('1 tablet', -1)).toBe('1 tablet');
   expect(stepDose('half a tablet', 1)).toBe('half a tablet');
 });
+
+it('counts decimals without stray digits', () => {
+  expect(stepDose('2.3 ml', -1)).toBe('1.3 ml');
+  expect(stepDose('1.1 ml', 1)).toBe('2.1 ml');
+});

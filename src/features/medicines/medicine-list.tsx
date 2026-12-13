@@ -110,7 +110,7 @@ function MedicineRow({ medicine, owner, members }: RowProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Edit ${medicine.name} for ${owner.name}`}
-      accessibilityHint={`${medicine.doseText}, ${schedule}`}
+      accessibilityHint={`${medicine.doseText}, ${schedule}${food ? `, ${food}` : ''}`}
       onPress={() => openMedicine(medicine.id)}>
       {card}
     </Pressable>

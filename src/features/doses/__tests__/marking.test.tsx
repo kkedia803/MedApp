@@ -240,7 +240,7 @@ describe('Today', () => {
     expect(screen.getByText('Tuesday, 1 January')).toBeTruthy();
     // The next one to take leads; other people's are on their own pages.
     expect(screen.getAllByLabelText(/ · 1 tablet$/).map((each) => each.props.accessibilityLabel)).toEqual([
-      '9:00 PM · Night · 1 tablet',
+      'Pending, 9:00 PM · Night · 1 tablet',
       '8:00 AM · Morning · 1 tablet',
       '8:30 AM · Gone · 1 tablet',
     ]);
@@ -422,7 +422,7 @@ describe('Today', () => {
     mockDb.readsFail = false;
     await pressLabel('Try loading doses again');
 
-    expect(await findHeading('8:00 AM · Morning · 1 tablet')).toBeTruthy();
+    expect(await findHeading('Pending, 8:00 AM · Morning · 1 tablet')).toBeTruthy();
     expect(screen.queryByText("Couldn't load today's doses.")).toBeNull();
   });
 
@@ -436,6 +436,13 @@ describe('Today', () => {
     expect(router.getPathname()).toBe('/medicines');
   });
 
+  it('reads out that the leading dose was missed', async () => {
+    mockDb.doses = [dose('Morning', 'rin', '2030-01-01T06:00:00Z', { status: 'missed' })];
+    await today();
+
+    expect(heading('Missed, 6:00 AM · Morning · 1 tablet')).toBeTruthy();
+  });
+
   it('shows a family member’s missed dose, with a nudge and their page', async () => {
     mockDb.doses.push(dose('Noon', 'ari', '2030-01-01T06:30:00Z', { status: 'missed' }));
     const router = await today();
@@ -443,7 +450,7 @@ describe('Today', () => {
     expect(screen.getByText('Ari · 12:00 PM · missed')).toBeTruthy();
     expect(screen.getByLabelText('Nudge Ari about Noon at 12:00 PM')).toBeTruthy();
 
-    await pressLabel("View Ari's doses and medicines");
+    await pressLabel('Ari missed Noon at 12:00 PM. View their doses and medicines');
 
     expect(await find("Today's doses")).toBeTruthy();
     expect(router.getPathname()).toBe('/member/ari');
@@ -471,7 +478,7 @@ describe("the group on Today", () => {
     await status('CHANNEL_ERROR');
 
     expect(screen.getByText('Updates paused. Last updated 9:00 AM.')).toBeTruthy();
-    expect(heading('8:00 AM · Morning · 1 tablet')).toBeTruthy();
+    expect(heading('Pending, 8:00 AM · Morning · 1 tablet')).toBeTruthy();
 
     Object.assign(row('Morning'), takenBy('ari', '2030-01-01T08:59:00Z'));
     const [before] = mockDb.channels;
@@ -496,7 +503,7 @@ describe("the group on Today", () => {
     await later(1000);
 
     expect(await find(/^Updates paused/)).toBeTruthy();
-    expect(heading('8:00 AM · Morning · 1 tablet')).toBeTruthy();
+    expect(heading('Pending, 8:00 AM · Morning · 1 tablet')).toBeTruthy();
   });
 });
 

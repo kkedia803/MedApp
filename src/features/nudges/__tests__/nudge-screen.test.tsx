@@ -3,7 +3,7 @@ import { Linking } from 'react-native';
 
 import { fetchNudgeData, type NudgeData, recordWhatsApp, sendPushNudge } from '../nudge-api';
 import { NudgeScreen } from '../nudge-screen';
-import { whatsAppLink } from '../whatsapp';
+import { WHATSAPP_TEXT, whatsAppLink } from '../whatsapp';
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
@@ -62,6 +62,13 @@ it('opens WhatsApp with the generic link, then records it', async () => {
   expect(openURL).toHaveBeenCalledWith(whatsAppLink('+10000000002'));
   expect(openURL.mock.calls[0][0]).not.toMatch(/tablet|Ari/i);
   expect(record).toHaveBeenCalledWith('dose-1', 'ari');
+});
+
+it('shows what each message will say before it is sent', async () => {
+  await render(<NudgeScreen />);
+
+  expect(await screen.findByText('Please check MedApp.')).toBeOnTheScreen();
+  expect(screen.getByText(WHATSAPP_TEXT)).toBeOnTheScreen();
 });
 
 it('records nothing when WhatsApp cannot be opened', async () => {

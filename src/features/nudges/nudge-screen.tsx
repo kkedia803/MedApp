@@ -25,7 +25,7 @@ import {
   recordWhatsApp,
   sendPushNudge,
 } from './nudge-api';
-import { whatsAppLink } from './whatsapp';
+import { WHATSAPP_TEXT, whatsAppLink } from './whatsapp';
 
 export function NudgeScreen() {
   const { doseId } = useLocalSearchParams<{ doseId: string }>();
@@ -173,9 +173,15 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
       </Card>
       {open && (
         <Card>
-          <Message tone="muted">{`${to.name} will see`}</Message>
+          <Message tone="muted">{`In the app, ${to.name} will see`}</Message>
           <Message>MedApp reminder</Message>
           <Message>Please check MedApp.</Message>
+          {to.phone && (
+            <>
+              <Message tone="muted">On WhatsApp, your draft says</Message>
+              <Message>{WHATSAPP_TEXT}</Message>
+            </>
+          )}
         </Card>
       )}
 

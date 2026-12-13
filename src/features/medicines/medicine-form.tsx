@@ -100,11 +100,12 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
   useEffect(() => {
     if (step === 0) return;
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      setStep((current) => current - 1);
+      // Not while saving: the outcome is shown on this step.
+      if (!busy) setStep((current) => current - 1);
       return true;
     });
     return () => listener.remove();
-  }, [step]);
+  }, [step, busy]);
 
   function next() {
     const found = validateMedicine(values).errors ?? {};

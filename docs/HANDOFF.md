@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, redesign reviewed (#28), fixes committed (not pushed or merged)
+**Done:** Claude Opus reviewed `claude/ui-foundation` against `main` (Codex had hit its limit). Migration 20261213000006: nothing to fix; 1.0.0 phones keep working with it. Fixed: confirmation sheets hidden under 3-button navigation (checked on the emulator); TalkBack not saying a leading dose was missed, its food timing, or which dose a family member missed; sign-in errors not announced; dose stepper float digits; Back changing step while saving; nudge preview missing the WhatsApp text. All checks pass (390 app tests).
+**Left as is:** saved shape, colour and food can be changed but not cleared (no screen offers it; an older app must not wipe them). #18 is still open.
+**Next:** merge to `main`, push the migration to `medapp-prod` (ask first), then #29.
+
 ## 2026-12-13: claude, redesign built (branch `claude/ui-foundation`, committed, not pushed or merged)
 **Done:** #19, #20, #22 to #27: every screen in the new look, with art and motion. #21: medicines have optional shape, colour and food (migration 20261213000006, applied locally only). App, database, lint, type and bundle checks passed; main screens looked at on the emulator, light and dark.
 **Behaviour changes:** Today shows your own doses, plus others' missed ones; a person's full day is on their page (Family tab). Group management is under Family, "Manage group". Medicines shows one member at a time. Adding a medicine takes three steps.
