@@ -89,6 +89,32 @@ WhatsApp messages (Business API), pill stock / refills, members without the app
 - 2026-12-12: (default) A dose can be marked from 1 hour before it is due; its owner can always correct someone else's record.
 - 2026-12-12: (default) At most one dose per schedule per day; a time changed after it has passed applies from tomorrow.
 
+## Redesign (approved 2026-12-13)
+**Goal:** move the app to the approved look and motion: indigo and violet, serif headings, gradients,
+3D pill art. Phased so the app stays usable after every task.
+
+**References:** `docs/design/motion/` (look and motion), `docs/design/claude-design/` and
+`docs/design/claude-design-stage*.png` (other screens, dark mode, states), `docs/design/figma-brief.md`
+(text sizes and targets).
+
+**Approach:** change the theme tokens first, keeping their names, so every screen picks up the new
+colours and type at once. Then rebuild shared components, then one screen group per task.
+
+**Data:** `medicines` gains `shape`, `colour` and `food`, all optional, so phones on the old APK keep
+working. Migration and pgTAP, reviewed before merge.
+
+**Decisions**
+- 2026-12-13: add `react-native-svg` (rings) and `expo-linear-gradient` (washes, buttons); both are native, so the version becomes 1.1.0 in the same change.
+  Why: with `runtimeVersion` = app version, an update published at 1.0.0 would reach installed phones and crash them.
+- 2026-12-13: animate with React Native's built-in `Animated`, not Reanimated. Why: entrances, rings and one flying capsule do not need it.
+- 2026-12-13: (default) no blur behind frosted cards; use translucent white. Why: blur is slow on older Android phones.
+- 2026-12-13: (default) Instrument Serif and Plus Jakarta Sans are bundled (free, open licence). Text stays at or above the design's minimums.
+- 2026-12-13: (default) the week strip on Today only shows how each day went; tapping another day is not part of this.
+- 2026-12-13: the Group tab is renamed Family.
+
+**Risks:** large font settings with the new serif headings; animation smoothness on family members' phones;
+screens can only be checked on a real phone, because Google sign-in no longer works on the emulator build.
+
 ## Who does what
 - Planning and architecture: Claude Code on Opus (plan mode / `plan-feature`).
 - Implementation: Claude Code on Sonnet by default, to spare Codex's usage limit.
