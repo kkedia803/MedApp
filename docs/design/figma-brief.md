@@ -17,7 +17,8 @@ contrast 4.5:1 or more, layouts that survive 1.3x font size. No rewards, pets or
 warnings. Frame size 412 x 915. Use made-up people and medicines only.
 
 ## Figma limits (free Starter plan) - follow strictly
-- **One file**, named `MedApp Redesign`, with at most 3 pages: `Foundations`, `Screens`, `States`.
+- **One file**, `MedApp Redesign`, already created: https://www.figma.com/design/N3hqRqNdPPrVTnX9asUTtU
+  Never create another. It has with at most 3 pages: `Foundations`, `Screens`, `States`.
 - About **20 read calls a month** (get_screenshot, get_metadata, get_design_context and similar).
   Use at most **3 per stage**. Assume write calls may count too: use few, large, well-planned
   `use_figma` scripts, and have each script return what you need to verify it (node names,
@@ -28,7 +29,7 @@ warnings. Frame size 412 x 915. Use made-up people and medicines only.
   hit a rate limit, stop and report.
 
 ## Stages (do only the stage you are asked for)
-1. **Direction.** Create the file. Foundations: colour, type, spacing, radius variables and styles;
+1. **Direction.** Foundations: colour, type, spacing, radius variables and styles;
    icon set; the core components (button, status badge, dose card, next-up card, family avatar
    with progress ring, bottom bar with icons). Screens: **Today** (light) with a next-up card, a
    family strip and doses grouped by time of day.
