@@ -26,6 +26,7 @@ const mockAuth = {
   },
 };
 
+jest.mock('@/features/history/history-api', () => ({ fetchHistory: jest.fn(async () => []) }));
 jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
 jest.mock('@/features/reminders/engine', () => ({
   clearReminders: jest.fn(async () => {}),
@@ -298,7 +299,7 @@ describe('invite link', () => {
     const router = await open(link);
 
     expect(await screen.findByText('Join Fern family')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Close'));
+    await fireEvent.press(screen.getByLabelText('Close'));
 
     // The link opened over the tabs, so closing it returns to them.
     expect(await screen.findByText(onToday)).toBeTruthy();
@@ -308,7 +309,7 @@ describe('invite link', () => {
   it('is not offered again after it has been closed', async () => {
     const router = await open(link);
     await signInAndSaveProfile();
-    await fireEvent.press(await screen.findByText('Close'));
+    await fireEvent.press(await screen.findByLabelText('Close'));
 
     expect(await screen.findByText(onToday)).toBeTruthy();
     expect(router.getPathname()).toBe('/today');

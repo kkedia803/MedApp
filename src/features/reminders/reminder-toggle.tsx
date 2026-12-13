@@ -48,7 +48,6 @@ export function ReminderToggle({ userId }: { userId: string }) {
   return (
     <>
       <Choice
-        role="checkbox"
         label="Reminders on this phone"
         checked={on}
         disabled={saving}

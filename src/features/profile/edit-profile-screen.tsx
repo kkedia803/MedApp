@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { Avatar } from '@/components/avatar';
 import { ModalFrame } from '@/components/modal-frame';
 import { useDiscardGuard } from '@/components/use-discard-guard';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -35,7 +36,11 @@ export function EditProfileScreen() {
   }
 
   return (
-    <ModalFrame title="Edit profile" onClose={close}>
+    <ModalFrame
+      title="Edit profile"
+      accent="profile"
+      portrait={profile && <Avatar id={profile.id} name={profile.display_name} size={96} />}
+      onClose={close}>
       <ProfileForm initialValues={initial} onSubmit={save} onDirtyChange={setDirty} />
     </ModalFrame>
   );

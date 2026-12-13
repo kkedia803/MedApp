@@ -1,10 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Message } from '@/components/message';
-import { useTheme } from '@/theme/use-theme';
 
 import { useReminders } from './reminder-provider';
 import { dismissPrompt, isPromptDismissed } from './store';
@@ -12,7 +11,6 @@ import { dismissPrompt, isPromptDismissed } from './store';
 /** Offered once on this device, the first time the user has a dose to come. */
 export function SetupPrompt() {
   const { upcoming } = useReminders();
-  const { colors, spacing, radii } = useTheme();
   const [dismissed, setDismissed] = useState(true);
 
   useEffect(() => {
@@ -36,15 +34,7 @@ export function SetupPrompt() {
   }
 
   return (
-    <View
-      style={{
-        gap: spacing.sm,
-        padding: spacing.md,
-        borderWidth: 1,
-        borderRadius: radii.card,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-      }}>
+    <Card>
       <Message>Get reminded on this phone when your medicines are due.</Message>
       <Button
         label="Set up reminders"
@@ -53,7 +43,7 @@ export function SetupPrompt() {
           router.push('/reminders/setup');
         }}
       />
-      <Button label="Later" variant="secondary" onPress={dismiss} />
-    </View>
+      <Button label="Later" variant="link" compact onPress={dismiss} />
+    </Card>
   );
 }

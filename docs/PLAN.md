@@ -113,7 +113,7 @@ working. Migration and pgTAP, reviewed before merge.
 - 2026-12-13: the Group tab is renamed Family.
 
 **Risks:** large font settings with the new serif headings; animation smoothness on family members' phones;
-screens can only be checked on a real phone, because Google sign-in no longer works on the emulator build.
+Google sign-in no longer works on the emulator, so signed-in screens are checked there with a made-up user on local Supabase (session written into the debug app).
 
 ## Who does what
 - Planning and architecture: Claude Code on Opus (plan mode / `plan-feature`).

@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
 import { SectionHeading } from '@/components/section-heading';
+import { MemberSummary } from '@/features/doses/member-summary';
 import { TodaysDoses } from '@/features/doses/todays-doses';
 import { closeModal } from '@/features/groups/close-modal';
 import type { Group } from '@/features/groups/groups-api';
@@ -42,8 +44,11 @@ function Member({ group, memberId }: { group: Group; memberId: string }) {
   const medicines = data?.medicines.filter((medicine) => medicine.forUserId === memberId) ?? [];
 
   return (
-    <ModalFrame title={member?.name ?? 'Member details'} onClose={closeModal}>
-      <Message tone="muted">{group.name}</Message>
+    <ModalFrame
+      title={member?.name ?? 'Member details'}
+      subtitle={group.name}
+      portrait={member && <Avatar id={member.userId} name={member.name} size={96} />}
+      onClose={closeModal}>
       {failed && (
         <>
           <Message tone="error">{"Couldn't load this member."}</Message>
@@ -58,6 +63,7 @@ function Member({ group, memberId }: { group: Group; memberId: string }) {
             groupId={group.id}
             memberId={memberId}
             heading={<SectionHeading>{"Today's doses"}</SectionHeading>}
+            summary={(doses) => <MemberSummary member={member} doses={doses} />}
             footer={(changeKey) => (
               <MemberHistory
                 groupId={group.id}
@@ -72,6 +78,8 @@ function Member({ group, memberId }: { group: Group; memberId: string }) {
           <MedicineList medicines={medicines} owner={member} members={data.members} />
           <Button
             label={`Add medicine for ${member.name}`}
+            variant="secondary"
+            icon="add"
             onPress={() =>
               router.push({
                 pathname: '/medicine/add',

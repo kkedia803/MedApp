@@ -1,12 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, BackHandler, type HostInstance, Text, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, type HostInstance, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { ConfirmAction } from '@/components/confirm-action';
+import { GradientCard } from '@/components/gradient-card';
 import { Message } from '@/components/message';
+import { PillArt } from '@/components/pill-art';
 import type { Member } from '@/features/groups/groups-api';
 import { formatTime, timeIn } from '@/features/medicines/date-time';
+import { FOOD_NOTES } from '@/features/medicines/look';
 import type { DoseRecord, MarkStatus } from '@/features/reminders/dose-api';
 import {
   cancelQueuedMark,
@@ -16,6 +20,7 @@ import {
 } from '@/features/reminders/engine';
 import { requestReminderSync } from '@/features/reminders/events';
 import { queuedFor } from '@/features/reminders/store';
+import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
 import { EARLY_MS, isOpen, isTooEarly, UNDO_MS, undoKind } from './dose-rules';
@@ -34,6 +39,8 @@ type Props = {
   /** Reloads the doses and the queue. */
   onChanged: () => Promise<void>;
   onQueueChanged: () => Promise<void>;
+  /** The violet "next up" card, for the viewer's own dose. */
+  hero?: boolean;
 };
 
 /** `revision` is the one on screen when the person chose. */
@@ -59,8 +66,8 @@ const REFUSALS = {
  * someone else's dose asks first. Only this row is locked while it saves.
  */
 export function DoseRow(props: Props) {
-  const { owner, members, viewerId, now, onChanged, onQueueChanged } = props;
-  const { colors, typography, spacing, radii } = useTheme();
+  const { owner, members, viewerId, now, onChanged, onQueueChanged, hero = false } = props;
+  const { colors, typography, spacing } = useTheme();
   /** What this row last saved, shown until a reload catches up. */
   const [saved, setSaved] = useState<DoseRecord | null>(null);
   const [saving, setSaving] = useState(false);
@@ -202,34 +209,52 @@ export function DoseRow(props: Props) {
   }
 
   const actions = { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm } as const;
+  const onCard = hero ? { color: onHero } : undefined;
+  const food = dose.food && FOOD_NOTES[dose.food];
+  const detail = `${dose.doseText}${food ? ` · ${food}` : ''}`;
+  const note = (text: string) => (
+    <Message tone="muted" style={onCard}>
+      {text}
+    </Message>
+  );
 
-  return (
-    <View
-      style={{
-        gap: spacing.md,
-        padding: spacing.md,
-        borderRadius: radii.card,
-        backgroundColor: colors.surface,
-      }}>
-      <Text ref={heading} style={[typography.doseName, { color: colors.text }]}>
-        {`${time} · ${dose.medicine} · ${dose.doseText}`}
-      </Text>
-      <StatusBadge status={dose.status} />
+  const body = (
+    <>
+      <View style={[styles.head, { gap: spacing.md }]}>
+        {!hero && <PillArt shape={dose.shape} colour={dose.colour} />}
+        <View
+          ref={heading}
+          accessible
+          accessibilityLabel={`${time} · ${dose.medicine} · ${dose.doseText}`}
+          style={styles.words}>
+          {hero && (
+            <Text style={[typography.overline, { color: onHero }]}>
+              {`${dose.status === 'missed' ? 'MISSED' : 'NEXT UP'} · ${time}`}
+            </Text>
+          )}
+          <Text style={[hero ? typography.heading : typography.doseName, { color: hero ? onHero : colors.text }]}>
+            {dose.medicine}
+          </Text>
+          {note(hero ? detail : `${time} · ${detail}`)}
+        </View>
+        {hero ? (
+          <PillArt shape={dose.shape} colour={dose.colour} size={72} />
+        ) : (
+          <StatusBadge status={dose.status} />
+        )}
+      </View>
 
       {!open && (
         <>
-          <Message tone="muted">
-            {`Marked by ${actor}${dose.actedAt === null ? '' : ` at ${clock(dose.actedAt)}`}`}
-          </Message>
+          {note(`Marked by ${actor}${dose.actedAt === null ? '' : ` at ${clock(dose.actedAt)}`}`)}
           {undo && (
             <>
-              {undo === 'own' && dose.actedAt !== null && (
-                <Message tone="muted">{`You can undo until ${clock(dose.actedAt + UNDO_MS)}.`}</Message>
-              )}
+              {undo === 'own' && dose.actedAt !== null && note(`You can undo until ${clock(dose.actedAt + UNDO_MS)}.`)}
               <Button
                 label={saving ? 'Saving…' : 'Undo'}
                 accessibilityLabel={`Undo ${statusLabel(dose.status)} for ${context}`}
-                variant="secondary"
+                variant="quiet"
+                compact
                 busy={saving}
                 onPress={() => undoRecord(dose.revision)}
               />
@@ -240,13 +265,15 @@ export function DoseRow(props: Props) {
 
       {queuedAs && (
         <>
-          <Message>
+          <Message style={onCard}>
             {`Not sent yet. MedApp will record it as ${queuedAs} when you're back online.`}
           </Message>
           <View style={actions}>
             <Button
               label={saving ? 'Saving…' : 'Send now'}
               accessibilityLabel={`Send now for ${context}`}
+              compact
+              grow
               busy={saving}
               onPress={sendNow}
             />
@@ -254,6 +281,7 @@ export function DoseRow(props: Props) {
               label="Undo"
               accessibilityLabel={`Undo unsent ${statusLabel(queuedAs)} for ${context}`}
               variant="secondary"
+              compact
               disabled={saving}
               onPress={withdraw}
             />
@@ -263,15 +291,15 @@ export function DoseRow(props: Props) {
 
       {open && !queuedAs && !confirming && (
         <>
-          {tooEarly && (
-            <Message tone="muted">
-              {`You can record this from ${clock(dose.scheduledAt - EARLY_MS)}.`}
-            </Message>
-          )}
+          {tooEarly && note(`You can record this from ${clock(dose.scheduledAt - EARLY_MS)}.`)}
           <View style={actions}>
             <Button
               label={saving ? 'Saving…' : 'Taken'}
               accessibilityLabel={`Mark ${context} as taken`}
+              variant={hero ? 'onHero' : 'primary'}
+              icon="check"
+              compact={!hero}
+              grow
               busy={saving}
               disabled={tooEarly}
               onPress={() => choose('taken')}
@@ -279,7 +307,8 @@ export function DoseRow(props: Props) {
             <Button
               label="Skip"
               accessibilityLabel={`Mark ${context} as skipped`}
-              variant="secondary"
+              variant={hero ? 'ghost' : 'secondary'}
+              compact={!hero}
               disabled={saving || tooEarly}
               onPress={() => choose('skipped')}
             />
@@ -287,7 +316,8 @@ export function DoseRow(props: Props) {
               <Button
                 label="Nudge"
                 accessibilityLabel={`Nudge ${owner.name} about ${dose.medicine} at ${time}`}
-                variant="secondary"
+                variant="quiet"
+                compact
                 disabled={saving}
                 onPress={() =>
                   router.push({ pathname: '/dose/[doseId]/nudge', params: { doseId: dose.id } })
@@ -300,6 +330,8 @@ export function DoseRow(props: Props) {
 
       {confirming && (
         <ConfirmAction
+          title={`Record for ${owner.name}`}
+          accent={owner.name}
           message={`Mark ${owner.name}'s ${time} ${dose.medicine} (${dose.doseText}) as ${confirming.status}?`}
           cancelLabel="Cancel"
           confirmLabel={`Mark ${confirming.status}`}
@@ -313,18 +345,31 @@ export function DoseRow(props: Props) {
 
       {problem && (
         <>
-          <Message tone="error">{problem.message}</Message>
+          <Message tone="error" style={onCard}>
+            {problem.message}
+          </Message>
           {problem.retry?.revision === dose.revision && (
             <Button
               label="Try again"
               accessibilityLabel={`Try again for ${context}`}
-              variant="secondary"
+              variant={hero ? 'ghost' : 'secondary'}
+              compact
               disabled={saving}
               onPress={problem.retry.run}
             />
           )}
         </>
       )}
-    </View>
+    </>
+  );
+
+  if (hero) return <GradientCard style={{ gap: spacing.md }}>{body}</GradientCard>;
+  return (
+    <Card style={dose.status === 'missed' && { backgroundColor: colors.missedSurface }}>{body}</Card>
   );
 }
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center' },
+  words: { flex: 1 },
+});

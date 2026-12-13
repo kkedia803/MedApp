@@ -33,7 +33,7 @@ type Props = {
 };
 
 export function TimeZonePicker({ value, onChange, error, disabled }: Props) {
-  const { colors, spacing, minTouchTarget } = useTheme();
+  const { colors, typography, spacing, radii, minTouchTarget } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const heading = useRef<HostInstance>(null);
@@ -50,16 +50,27 @@ export function TimeZonePicker({ value, onChange, error, disabled }: Props) {
   }
 
   return (
-    <View style={{ gap: spacing.sm }}>
-      <Message>Time zone</Message>
-      <Button
+    <View style={{ gap: spacing.xs }}>
+      <Pressable
         ref={trigger}
-        label={value || 'Choose time zone'}
+        accessibilityRole="button"
         accessibilityLabel={`Time zone, ${value || 'not chosen'}. Change`}
-        variant="secondary"
+        accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={() => setOpen(true)}
-      />
+        style={{
+          paddingHorizontal: spacing.lg,
+          paddingVertical: spacing.md,
+          borderWidth: 1,
+          borderRadius: radii.control,
+          backgroundColor: colors.surface,
+          borderColor: error ? colors.dangerText : colors.border,
+        }}>
+        <Message tone="muted" style={typography.caption}>
+          Time zone
+        </Message>
+        <Message style={typography.doseName}>{value || 'Choose time zone'}</Message>
+      </Pressable>
       {error && <Message tone="error">{error}</Message>}
 
       <Modal

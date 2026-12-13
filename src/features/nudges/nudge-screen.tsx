@@ -1,10 +1,12 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { AccessibilityInfo, AppState, Linking } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
+import { PillArt } from '@/components/pill-art';
 import { SectionHeading } from '@/components/section-heading';
 import { useAuth } from '@/features/auth/auth-provider';
 import { isOpen } from '@/features/doses/dose-rules';
@@ -12,6 +14,7 @@ import { watchGroupDoses } from '@/features/doses/live-doses';
 import { StatusBadge, statusLabel } from '@/features/doses/status-badge';
 import { useNow } from '@/features/doses/use-doses';
 import { closeModal } from '@/features/groups/close-modal';
+import { SentTick } from '@/features/nudges/sent-tick';
 import { formatDate, formatTime, timeIn, todayIn } from '@/features/medicines/date-time';
 import { useLoad } from '@/features/medicines/use-load';
 
@@ -61,6 +64,8 @@ function Sheet({ doseId, viewerId, timezone }: Props) {
   return (
     <ModalFrame
       title={nudgeable ? `Nudge ${data.to.name}` : 'Nudge'}
+      accent={nudgeable ? data.to.name : undefined}
+      subtitle="A kind reminder, with no medicine names"
       onClose={() => closeModal('/today')}>
       {failed && (
         <>
@@ -86,7 +91,7 @@ function Sheet({ doseId, viewerId, timezone }: Props) {
 
 type ChannelsProps = { data: NudgeData; timezone: string; reload: () => Promise<void> };
 
-type Note = { text: string; error?: boolean; retry?: boolean };
+type Note = { text: string; error?: boolean; retry?: boolean; sent?: boolean };
 
 function Channels({ data, timezone, reload }: ChannelsProps) {
   const { dose, to, history } = data;
@@ -115,7 +120,7 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
       const outcome = await sendPushNudge(dose.id);
       if (outcome.result === 'sent') {
         setServerNext(Date.now() + PUSH_LIMIT_MS);
-        say({ text: `Nudge sent at ${time(Date.now())}.` });
+        say({ text: `Nudge sent at ${time(Date.now())}.`, sent: true });
       } else if (outcome.result === 'limited') {
         setServerNext(outcome.nextAt);
       } else if (outcome.result === 'no-device') {
@@ -154,12 +159,27 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
 
   return (
     <>
-      <Message>{`${dose.medicine} · ${formatTime(timeIn(to.timezone, dose.scheduledAt))}`}</Message>
-      {to.timezone !== timezone && (
-        <Message tone="muted">{`${to.name}'s time, ${to.timezone}`}</Message>
+      <Card>
+        <View style={styles.dose}>
+          <PillArt shape={dose.shape} colour={dose.colour} />
+          <View style={styles.fill}>
+            <Message>{`${dose.medicine} · ${formatTime(timeIn(to.timezone, dose.scheduledAt))}`}</Message>
+            {to.timezone !== timezone && (
+              <Message tone="muted">{`${to.name}'s time, ${to.timezone}`}</Message>
+            )}
+          </View>
+          <StatusBadge status={dose.status} />
+        </View>
+      </Card>
+      {open && (
+        <Card>
+          <Message tone="muted">{`${to.name} will see`}</Message>
+          <Message>MedApp reminder</Message>
+          <Message>Please check MedApp.</Message>
+        </Card>
       )}
-      <StatusBadge status={dose.status} />
 
+      {note?.sent && <SentTick />}
       {note && <Message tone={note.error ? 'error' : 'text'}>{note.text}</Message>}
 
       {!open && (
@@ -197,7 +217,7 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
       <SectionHeading>Recent nudges</SectionHeading>
       {history.length === 0 && <Message>No nudges for this dose yet.</Message>}
       {history.map((nudge) => (
-        <Message key={nudge.id}>
+        <Message key={nudge.id} tone="muted">
           {[
             nudge.from ?? 'A former member',
             nudge.channel === 'push' ? 'App nudge' : 'Opened WhatsApp',
@@ -208,3 +228,8 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  dose: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  fill: { flex: 1 },
+});

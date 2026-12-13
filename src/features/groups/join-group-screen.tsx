@@ -2,9 +2,13 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { LabeledField } from '@/components/labeled-field';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
+import { Orb } from '@/components/orb';
+
+import { useTheme } from '@/theme/use-theme';
 
 import { closeModal } from './close-modal';
 import { type InvitePreview, type InviteProblem, joinGroup, previewInvite } from './groups-api';
@@ -23,6 +27,7 @@ type Found = Extract<InvitePreview, { groupName: string }>;
 /** `initialCode` comes from an invite link and is checked straight away. */
 export function JoinGroupScreen({ initialCode }: { initialCode: string }) {
   const { select, reload } = useGroups();
+  const { typography } = useTheme();
   const [code, setCode] = useState(initialCode);
   const [found, setFound] = useState<Found | null>(null);
   const [busy, setBusy] = useState<'checking' | 'joining' | null>(initialCode ? 'checking' : null);
@@ -87,7 +92,8 @@ export function JoinGroupScreen({ initialCode }: { initialCode: string }) {
   }
 
   return (
-    <ModalFrame title="Join group" onClose={closeModal}>
+    <ModalFrame title="Join group" accent="group" onClose={closeModal}>
+      <Orb icon="key" />
       <LabeledField
         label="Invite code"
         value={code}
@@ -107,12 +113,14 @@ export function JoinGroupScreen({ initialCode }: { initialCode: string }) {
 
       {found ? (
         <>
-          <Message>{found.groupName}</Message>
-          {found.status === 'member' ? (
-            <Message>{"You're already in this group."}</Message>
-          ) : (
-            <Message>{"Group members can see each other's medicines."}</Message>
-          )}
+          <Card>
+            <Message style={typography.section}>{found.groupName}</Message>
+            {found.status === 'member' ? (
+              <Message>{"You're already in this group."}</Message>
+            ) : (
+              <Message>{"Group members can see each other's medicines."}</Message>
+            )}
+          </Card>
           <Button
             label={
               busy === 'joining'

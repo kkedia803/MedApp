@@ -3,8 +3,11 @@ import { useState } from 'react';
 import { AccessibilityInfo, Share, Text } from 'react-native';
 
 import { Button } from '@/components/button';
+import { GradientCard } from '@/components/gradient-card';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
+import { Orb } from '@/components/orb';
+import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
 import { closeModal } from './close-modal';
@@ -23,7 +26,7 @@ const formatExpiry = (iso: string) =>
 
 export function InviteScreen() {
   const { activeGroup, reload } = useGroups();
-  const { colors, typography } = useTheme();
+  const { typography } = useTheme();
   const [invite, setInvite] = useState<(Invite & { groupId: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -86,25 +89,28 @@ export function InviteScreen() {
   }
 
   return (
-    <ModalFrame title={`Invite to ${group.name}`} onClose={closeModal}>
+    <ModalFrame title={`Invite to ${group.name}`} accent={group.name} onClose={closeModal}>
       {current ? (
         <>
-          <Message>Invite code</Message>
-          <Text selectable style={[typography.section, { color: colors.text }]}>
-            {current.code}
-          </Text>
-          <Message tone="muted">{`Valid until ${formatExpiry(current.expiresAt)}`}</Message>
-          <Message tone="muted">
-            {current.maxUses === 1
-              ? 'Works for one person.'
-              : `Uses left: ${current.maxUses - current.uses}`}
-          </Message>
+          <GradientCard style={{ alignItems: 'center' }}>
+            <Message style={{ color: onHero }}>Invite code</Message>
+            <Text selectable style={[typography.title, { color: onHero, textAlign: 'center' }]}>
+              {current.code}
+            </Text>
+            <Message style={{ color: onHero }}>{`Valid until ${formatExpiry(current.expiresAt)}`}</Message>
+            <Message style={{ color: onHero }}>
+              {current.maxUses === 1
+                ? 'Works for one person.'
+                : `Uses left: ${current.maxUses - current.uses}`}
+            </Message>
+          </GradientCard>
           {notice && <Message tone={notice.tone}>{notice.text}</Message>}
           <Button label="Share invite link" onPress={() => share(current)} />
           <Button label="Copy code" variant="secondary" onPress={() => copy(current)} />
         </>
       ) : (
         <>
+          <Orb icon="person_add" />
           <Message>
             {expired ? 'This invite has expired.' : 'Create an invite for someone in your family.'}
           </Message>

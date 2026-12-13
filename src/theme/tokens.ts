@@ -1,58 +1,105 @@
-// WCAG contrast uses opaque sRGB relative luminance. Paired ratios below
-// are on background / surface, in that order. Borders are for controls.
+// WCAG contrast uses opaque sRGB relative luminance; `__tests__/theme.test.ts` checks
+// every pair. Borders are for controls (3:1); hairlines only decorate cards.
 export const colors = {
   light: {
-    background: '#F6F8F6',
+    background: '#F7F6FD',
     surface: '#FFFFFF',
-    text: '#162B25',      // 13.99:1 / 14.93:1
-    mutedText: '#496158', // 6.28:1 / 6.70:1
-    primary: '#12614D',   // 6.92:1 / 7.39:1
-    onPrimary: '#FFFFFF', // 7.39:1 on primary
-    danger: '#A13228',     // 6.55:1 / 6.99:1
-    onDanger: '#FFFFFF',   // 6.99:1 on danger
-    dangerText: '#8E2B22', // 7.81:1 / 8.34:1
-    border: '#74867D',    // 3.61:1 / 3.85:1 (non-text)
-    taken: '#D8F3E3',
-    onTaken: '#15563A',   // 7.36:1 on taken
-    pending: '#FFF0C6',
-    onPending: '#684800', // 7.37:1 on pending
-    missed: '#FBE3DF',
-    onMissed: '#802E24',  // 7.35:1 on missed
-    skipped: '#E9E7F2',
-    onSkipped: '#4E436A', // 7.36:1 on skipped
+    text: '#17143A',
+    mutedText: '#625E84',
+    primary: '#4338CA',
+    onPrimary: '#FFFFFF',
+    danger: '#B42B3A',
+    onDanger: '#FFFFFF',
+    dangerText: '#A32032',
+    border: '#857FAE',
+    hairline: '#E8E6F6',
+    taken: '#DDF4EA',
+    onTaken: '#0F6248',
+    pending: '#FFEFD6',
+    onPending: '#754600',
+    missed: '#FFE4E0',
+    onMissed: '#97291D',
+    skipped: '#ECEAF6',
+    onSkipped: '#4B4670',
+    accent: '#6D4FE0',
+    soft: '#ECEAFB',
+    onSoft: '#372BA8',
+    missedSurface: '#FFEFED',
+    shadow: '#37288C',
   },
   dark: {
-    background: '#111B18',
-    surface: '#1B2924',
-    text: '#F1F6F2',      // 16.09:1 / 13.82:1
-    mutedText: '#B3C7BB', // 9.89:1 / 8.50:1
-    primary: '#89D9B7',   // 10.62:1 / 9.12:1
-    onPrimary: '#103E2E', // 7.24:1 on primary
-    danger: '#FFB4A8',     // 10.34:1 / 8.89:1
-    onDanger: '#531A13',   // 8.10:1 on danger
-    dangerText: '#FFC1B6', // 11.35:1 / 9.76:1
-    border: '#80958A',    // 5.52:1 / 4.74:1 (non-text)
-    taken: '#214636',
-    onTaken: '#AAF0C2',   // 8.00:1 on taken
-    pending: '#493C1E',
-    onPending: '#FFE096', // 8.39:1 on pending
-    missed: '#502E2B',
-    onMissed: '#FFC1B6',  // 7.67:1 on missed
-    skipped: '#383447',
-    onSkipped: '#E2D9FF', // 8.91:1 on skipped
+    background: '#100E1F',
+    surface: '#1D1A36',
+    text: '#F2F0FF',
+    mutedText: '#B9B5DA',
+    primary: '#B4A8FF',
+    onPrimary: '#1D1557',
+    danger: '#FFB4BE',
+    onDanger: '#3D0817',
+    dangerText: '#FFB4BE',
+    border: '#7A73A8',
+    hairline: '#37325C',
+    taken: '#163C31',
+    onTaken: '#9BEBCB',
+    pending: '#46371B',
+    onPending: '#FFD99B',
+    missed: '#4C2231',
+    onMissed: '#FFC2C9',
+    skipped: '#2A2650',
+    onSkipped: '#DCD8F8',
+    accent: '#B4A8FF',
+    soft: '#2F2A55',
+    onSoft: '#E5E0FF',
+    missedSurface: '#3D1B2A',
+    shadow: '#000000',
   },
+} as const;
+
+// Top to bottom for `screen`, left to right for the others. White text sits on `action`.
+export const gradients = {
+  light: {
+    screen: ['#E7E3FF', '#F4F1FF', '#F7F6FD'],
+    action: ['#3B30B8', '#6247D6', '#7C58DC'],
+    ring: ['#4338CA', '#7C5CE0', '#FF7A6B'],
+    hero: ['#2F25A0', '#4B38BE', '#6D4FE0'],
+    coral: ['#FF9A80', '#F6798C', '#D86BB5'],
+  },
+  dark: {
+    screen: ['#221C4A', '#17132F', '#100E1F'],
+    action: ['#3B30B8', '#6247D6', '#7C58DC'],
+    ring: ['#B4A8FF', '#9C86F5', '#FF9C8E'],
+    hero: ['#2F25A0', '#4B38BE', '#6D4FE0'],
+    coral: ['#FF9A80', '#F6798C', '#D86BB5'],
+  },
+} as const;
+
+/** Text on the `hero` and `coral` gradients, the same in both modes. */
+export const onHero = '#FFFFFF';
+export const onCoral = '#2A0A1E';
+
+// Each file is embedded by the `expo-font` plugin in app.json, which names the
+// family after it. A custom face carries its own weight, so never add `fontWeight`.
+export const fonts = {
+  serif: 'InstrumentSerif_400Regular',
+  serifItalic: 'InstrumentSerif_400Regular_Italic',
+  regular: 'PlusJakartaSans_400Regular',
+  semiBold: 'PlusJakartaSans_600SemiBold',
+  bold: 'PlusJakartaSans_700Bold',
 } as const;
 
 // Android text sizes and line heights are in scalable units.
 export const typography = {
-  label: { fontSize: 18, lineHeight: 24, fontWeight: '500' },
-  body: { fontSize: 18, lineHeight: 26, fontWeight: '400' },
-  doseName: { fontSize: 20, lineHeight: 28, fontWeight: '600' },
-  section: { fontSize: 24, lineHeight: 32, fontWeight: '600' },
-  title: { fontSize: 32, lineHeight: 40, fontWeight: '700' },
+  label: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 24 },
+  body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
+  doseName: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 26 },
+  section: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 34 },
+  title: { fontFamily: fonts.serif, fontSize: 40, lineHeight: 48 },
+  heading: { fontFamily: fonts.serif, fontSize: 32, lineHeight: 40 },
+  caption: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
+  overline: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, letterSpacing: 0.8 },
 } as const;
 
 // Layout dimensions are in dp.
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radii = { control: 8, card: 12, sheet: 24, pill: 999 } as const;
+export const radii = { control: 16, card: 24, sheet: 32, pill: 999 } as const;
 export const minTouchTarget = 48;

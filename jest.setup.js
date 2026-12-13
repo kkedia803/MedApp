@@ -36,3 +36,5 @@ jest.mock('@/features/push/push-token', () => ({
   removePushToken: jest.fn(async () => {}),
   usePushRegistration: jest.fn(),
 }));
+// Tests look at end states, not animations.
+jest.mock('@/components/use-reduced-motion', () => ({ useReducedMotion: () => true }));

@@ -3,8 +3,11 @@ import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Message } from '@/components/message';
 import { SectionHeading } from '@/components/section-heading';
+import { WeekBars } from '@/features/history/week-bars';
+import { weekOf } from '@/features/today/week';
 import { StatusBadge } from '@/features/doses/status-badge';
 import { useNow } from '@/features/doses/use-doses';
 import { formatDay, formatTime, timeIn, todayIn } from '@/features/medicines/date-time';
@@ -38,7 +41,7 @@ export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props)
   const { data, failed, reload } = useLoad(load);
   const [open, setOpen] = useState(false);
   const now = useNow();
-  const { spacing } = useTheme();
+  const { spacing, typography } = useTheme();
 
   useFocusEffect(
     useCallback(() => {
@@ -58,6 +61,12 @@ export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props)
 
   return (
     <>
+      {data && data.length > 0 && (
+        <>
+          <SectionHeading accent="week">This week</SectionHeading>
+          <WeekBars days={weekOf(data, timezone, now)} />
+        </>
+      )}
       <SectionHeading>History</SectionHeading>
       {failed && (
         <>
@@ -68,33 +77,36 @@ export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props)
       {!data && !failed && <Message>Loading history…</Message>}
       {data && (
         <>
-          <Message>{`Current streak: ${count(current)}`}</Message>
-          <Message>{`Best streak: ${count(best)}`}</Message>
-          <Message tone="muted">
-            A day counts when no dose was missed and at least one was taken.
-          </Message>
+          <Card>
+            <Message style={typography.doseName}>{`Current streak: ${count(current)}`}</Message>
+            <Message>{`Best streak: ${count(best)}`}</Message>
+            <Message tone="muted" style={typography.caption}>
+              A day counts when no dose was missed and at least one was taken.
+            </Message>
+          </Card>
           {past.length === 0 ? (
             <Message>No earlier doses yet.</Message>
           ) : (
             <Button
               label={open ? 'Hide past days' : 'Show past days'}
-              variant="secondary"
+              variant="quiet"
+              compact
               onPress={() => setOpen((shown) => !shown)}
             />
           )}
           {open &&
             past.map((day) => (
-              <View key={day.date} style={{ gap: spacing.sm }}>
-                <SectionHeading>{formatDay(day.date)}</SectionHeading>
+              <Card key={day.date}>
+                <Message style={typography.doseName}>{formatDay(day.date)}</Message>
                 {day.doses.map((dose) => (
-                  <View key={dose.id} style={{ gap: spacing.xs }}>
-                    <Message>
+                  <View key={dose.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                    <Message style={{ flex: 1 }}>
                       {`${formatTime(timeIn(timezone, dose.scheduledAt))} · ${dose.medicine} · ${dose.doseText}`}
                     </Message>
                     <StatusBadge status={statusAt(dose, now)} />
                   </View>
                 ))}
-              </View>
+              </Card>
             ))}
           {open && past.length > 0 && (
             <Message tone="muted">{`Showing the last ${DAYS_SHOWN} days.`}</Message>

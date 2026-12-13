@@ -2,6 +2,13 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-13: claude, redesign built (branch `claude/ui-foundation`, committed, not pushed or merged)
+**Done:** #19, #20, #22 to #27: every screen in the new look, with art and motion. #21: medicines have optional shape, colour and food (migration 20261213000006, applied locally only). App, database, lint, type and bundle checks passed; main screens looked at on the emulator, light and dark.
+**Behaviour changes:** Today shows your own doses, plus others' missed ones; a person's full day is on their page (Family tab). Group management is under Family, "Manage group". Medicines shows one member at a time. Adding a medicine takes three steps.
+**Not built from the design:** the halo after a dose lands in the ring; nudge as a bottom sheet with message choices (it is still a page); the "Mum took her dose" chip on Welcome. Android's date and time pickers keep their default colour. Large text and "Remove animations" were not tried on a device.
+**Watch out:** push the migration to `medapp-prod` before installing 1.1.0, or medicines will not load (the 1.0.0 phones keep working either way). Do not publish updates from this code.
+**Next:** #28 (includes reviewing the migration, needed before merge), then #29.
+
 ## 2026-12-13: claude, over-the-air update proven, #15 done
 **Done:** published an EAS update (channel `production`, runtime 1.0.0) adding a line under the Settings title; the user saw it on their phone. Checked: the Email provider is off on `medapp-prod` (Google only).
 **Watch out:** publish only from a copy with no local `.env`, so local values never reach phones; `npx eas-cli env:exec production "npx expo export --platform android"` lets you check the bundle first, then publish it with `--skip-bundler --input-dir dist`. The test line can go when Settings is redesigned.

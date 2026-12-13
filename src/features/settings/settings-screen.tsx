@@ -1,16 +1,20 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Message } from '@/components/message';
 import { Screen } from '@/components/screen';
-import { SectionHeading } from '@/components/section-heading';
+import { Overline } from '@/components/section-heading';
 import { Title } from '@/components/title';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useGroups } from '@/features/groups/groups-provider';
 import { ReminderToggle } from '@/features/reminders/reminder-toggle';
 import { openNotificationSettings } from '@/features/reminders/system-settings';
 import { useNotificationPermission } from '@/features/reminders/use-notification-permission';
+import { useTheme } from '@/theme/use-theme';
 
 import { DeleteAccount } from './delete-account';
 import { LeaveActiveGroup } from './leave-active-group';
@@ -21,6 +25,7 @@ export function SettingsScreen() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const { permission } = useNotificationPermission();
+  const { colors, typography, spacing, radii } = useTheme();
 
   async function onSignOut() {
     setBusy(true);
@@ -35,72 +40,78 @@ export function SettingsScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <Title>Settings</Title>
-      <Message tone="muted">Automatic updates are working · 13 December</Message>
+      <Title accent="ings">Settings</Title>
       {profile && (
-        <>
-          <Message>{`Signed in as ${profile.display_name}`}</Message>
-          <Button
-            label="Edit profile"
-            variant="secondary"
-            onPress={() => router.push('/edit-profile')}
-          />
-        </>
+        <Card>
+          <View style={[styles.who, { gap: spacing.md }]}>
+            <Avatar id={profile.id} name={profile.display_name} size={56} />
+            <Message style={[typography.doseName, styles.fill]}>{`Signed in as ${profile.display_name}`}</Message>
+          </View>
+          <Button label="Edit profile" variant="quiet" onPress={() => router.push('/edit-profile')} />
+        </Card>
       )}
 
-      <SectionHeading>Reminders</SectionHeading>
-      {profile && <ReminderToggle userId={profile.id} />}
-      {permission === 'denied' && (
-        <>
-          <Message tone="error">Reminders are blocked</Message>
-          <Button
-            label="Open settings"
-            variant="secondary"
-            onPress={() => openNotificationSettings().catch(() => {})}
-          />
-        </>
-      )}
-      <Button
-        label="Set up reminders"
-        variant="secondary"
-        onPress={() => router.push('/reminders/setup')}
-      />
+      <Overline>Reminders</Overline>
+      <Card>
+        {profile && <ReminderToggle userId={profile.id} />}
+        {permission === 'denied' && (
+          <View
+            style={{ gap: spacing.sm, padding: spacing.md, borderRadius: radii.control, backgroundColor: colors.missedSurface }}>
+            <Message tone="error">Reminders are blocked</Message>
+            <Button
+              label="Open settings"
+              variant="danger"
+              compact
+              onPress={() => openNotificationSettings().catch(() => {})}
+            />
+          </View>
+        )}
+        <Button label="Set up reminders" variant="quiet" onPress={() => router.push('/reminders/setup')} />
+      </Card>
 
-      <SectionHeading>Group</SectionHeading>
-      {activeGroup ? (
-        <Message>{`Group · ${activeGroup.name}`}</Message>
-      ) : (
-        <Message tone="muted">
-          {groups && !groupsFailed
-            ? "You haven't joined a group yet."
-            : groupsFailed
-              ? "Couldn't load your group."
-              : 'Loading your groups…'}
-        </Message>
-      )}
-      <Button
-        label={activeGroup ? 'Manage group' : 'Go to Group'}
-        variant="secondary"
-        onPress={() => router.navigate('/group')}
-      />
-      {activeGroup && (
-        <LeaveActiveGroup
-          key={activeGroup.id}
-          group={activeGroup}
-          onLeft={() => forget(activeGroup.id)}
+      <Overline>Group</Overline>
+      <Card>
+        {activeGroup ? (
+          <Message>{`Group · ${activeGroup.name}`}</Message>
+        ) : (
+          <Message tone="muted">
+            {groups && !groupsFailed
+              ? "You haven't joined a group yet."
+              : groupsFailed
+                ? "Couldn't load your group."
+                : 'Loading your groups…'}
+          </Message>
+        )}
+        <Button
+          label={activeGroup ? 'Manage group' : 'Go to Family'}
+          variant="quiet"
+          onPress={() => (activeGroup ? router.push('/group/manage') : router.navigate('/group'))}
         />
-      )}
+        {activeGroup && (
+          <LeaveActiveGroup
+            key={activeGroup.id}
+            group={activeGroup}
+            onLeft={() => forget(activeGroup.id)}
+          />
+        )}
+      </Card>
 
-      <SectionHeading>Account</SectionHeading>
-
-      {failed && <Message tone="error">{"Couldn't sign out. Try again."}</Message>}
-      <Button
-        label={busy ? 'Signing out…' : 'Sign out'}
-        variant="secondary"
-        busy={busy}
-        onPress={onSignOut}
-      />
-      {profile && <DeleteAccount userId={profile.id} />}
+      <Overline>Account</Overline>
+      <Card>
+        {failed && <Message tone="error">{"Couldn't sign out. Try again."}</Message>}
+        <Button
+          label={busy ? 'Signing out…' : 'Sign out'}
+          variant="secondary"
+          busy={busy}
+          onPress={onSignOut}
+        />
+        {profile && <DeleteAccount userId={profile.id} />}
+      </Card>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  who: { flexDirection: 'row', alignItems: 'center' },
+  fill: { flex: 1 },
+});

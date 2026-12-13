@@ -5,6 +5,7 @@ import { Message } from '@/components/message';
 import { useAuth } from '@/features/auth/auth-provider';
 
 import { MemberDoses } from './member-doses';
+import type { Dose } from './doses-api';
 import { useDoses, useNow } from './use-doses';
 
 type Props = {
@@ -12,6 +13,8 @@ type Props = {
   memberId: string;
   /** Shown above the rows, whether or not they have loaded. */
   heading: ReactNode;
+  /** Shown above the heading once loaded, from all the doses read. */
+  summary?: (doses: Dose[]) => ReactNode;
   /** Shown below the rows once loaded. `changeKey` differs when the doses change. */
   footer?: (changeKey: string) => ReactNode;
 };
@@ -26,13 +29,14 @@ export function TodaysDoses(props: Props) {
 
 type ViewerProps = Props & { viewerId: string; timezone: string };
 
-function Doses({ groupId, memberId, heading, footer, viewerId, timezone }: ViewerProps) {
+function Doses({ groupId, memberId, heading, summary, footer, viewerId, timezone }: ViewerProps) {
   const { data, failed, queued, refresh, refreshQueue } = useDoses(groupId, viewerId, memberId);
   const now = useNow();
   const member = data?.members.find((each) => each.userId === memberId);
 
   return (
     <>
+      {data && summary?.(data.doses)}
       {heading}
       {failed && (
         <>

@@ -16,6 +16,7 @@ export async function fetchHistory(
   groupId: string,
   userId: string,
   now: number,
+  lookBackMs = LOOK_BACK_MS,
 ): Promise<HistoryDose[]> {
   const doses: HistoryDose[] = [];
   for (let from = 0; ; from += PAGE) {
@@ -25,7 +26,7 @@ export async function fetchHistory(
         .select('id, scheduled_at, status, medicines(name, dose_text)')
         .eq('group_id', groupId)
         .eq('for_user_id', userId)
-        .gte('scheduled_at', new Date(now - LOOK_BACK_MS).toISOString())
+        .gte('scheduled_at', new Date(now - lookBackMs).toISOString())
         .lte('scheduled_at', new Date(now + LOOK_AHEAD_MS).toISOString())
         .order('scheduled_at', { ascending: false })
         // Two medicines can share a time: pages must not overlap.

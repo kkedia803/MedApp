@@ -1,5 +1,1 @@
-import { GroupScreen } from '@/features/groups/group-screen';
-
-export default function Group() {
-  return <GroupScreen />;
-}
+export { FamilyScreen as default } from '@/features/groups/family-screen';

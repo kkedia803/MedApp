@@ -1,11 +1,11 @@
-import { View } from 'react-native';
-
-import { useTheme } from '@/theme/use-theme';
-
 import { Button } from './button';
 import { Message } from './message';
+import { Sheet } from './sheet';
+import { Title } from './title';
 
 type Props = {
+  title?: string;
+  accent?: string;
   /** Names what will happen and what is lost. */
   message: string;
   cancelLabel: string;
@@ -19,34 +19,29 @@ type Props = {
   onConfirm: () => void;
 };
 
-/** An inline "are you sure". */
+/** An "are you sure" sheet. */
 export function ConfirmAction(props: Props) {
-  const { colors, spacing, radii } = useTheme();
-
   return (
-    <View
-      style={{
-        gap: spacing.sm,
-        padding: spacing.md,
-        borderWidth: 1,
-        borderRadius: radii.card,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-      }}>
+    <Sheet onClose={() => !props.busy && props.onCancel()}>
+      {props.title && (
+        <Title size="heading" accent={props.accent}>
+          {props.title}
+        </Title>
+      )}
       <Message>{props.message}</Message>
       {props.error && <Message tone="error">{props.error}</Message>}
-      <Button
-        label={props.cancelLabel}
-        variant="secondary"
-        disabled={props.busy}
-        onPress={props.onCancel}
-      />
       <Button
         label={props.busy ? props.busyLabel : props.confirmLabel}
         variant={props.confirmVariant ?? 'danger'}
         busy={props.busy}
         onPress={props.onConfirm}
       />
-    </View>
+      <Button
+        label={props.cancelLabel}
+        variant="secondary"
+        disabled={props.busy}
+        onPress={props.onCancel}
+      />
+    </Sheet>
   );
 }

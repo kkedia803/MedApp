@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback } from 'react';
 
 import { Button } from '@/components/button';
+import { EmptyState } from '@/components/empty-state';
 import { Message } from '@/components/message';
 import { Screen } from '@/components/screen';
 import { Title } from '@/components/title';
@@ -11,13 +12,18 @@ import { useGroups } from './groups-provider';
 
 type Props = {
   title: string;
+  accent?: string;
+  /** Replaces the title and group name. */
+  header?: ReactNode;
   /** What to say when the user has no group. */
   empty: string;
+  /** What to offer then, instead of the way to the Family tab. */
+  noGroup?: ReactNode;
   children: (group: Group) => ReactNode;
 };
 
 /** A tab that shows the active group: its name, or why there is none to show. */
-export function GroupTab({ title, empty, children }: Props) {
+export function GroupTab({ title, accent, header, empty, noGroup, children }: Props) {
   const { groups, activeGroup, failed, reload } = useGroups();
 
   useFocusEffect(
@@ -28,24 +34,27 @@ export function GroupTab({ title, empty, children }: Props) {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <Title>{title}</Title>
+      {header ?? <Title accent={accent}>{title}</Title>}
       {activeGroup ? (
         <>
-          <Message tone="muted">{activeGroup.name}</Message>
+          {!header && <Message tone="muted">{activeGroup.name}</Message>}
           {children(activeGroup)}
         </>
       ) : failed ? (
-        <>
-          <Message tone="error">{"Couldn't load your group."}</Message>
+        <EmptyState
+          art="warning"
+          title="That didn't load"
+          accent="load"
+          tone="error"
+          message="Couldn't load your group.">
           <Button label="Try again" onPress={reload} />
-        </>
+        </EmptyState>
       ) : !groups ? (
-        <Message>Loading your groups…</Message>
+        <Message tone="muted">Loading your groups…</Message>
       ) : (
-        <>
-          <Message>{empty}</Message>
-          <Button label="Go to Group" onPress={() => router.navigate('/group')} />
-        </>
+        <EmptyState art="box" title="Better together" accent="together" message={empty}>
+          {noGroup ?? <Button label="Go to Family" onPress={() => router.navigate('/group')} />}
+        </EmptyState>
       )}
     </Screen>
   );

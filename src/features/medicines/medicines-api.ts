@@ -1,9 +1,11 @@
 import { supabase } from '@/lib/supabase';
 
+import { type Look, lookOf } from './look';
+
 /** `time` is "HH:MM" in the owner's time zone. `days`: 1 = Monday; empty = every day. */
 export type Schedule = { id: string; time: string; days: number[] };
 
-export type Medicine = {
+export type Medicine = Look & {
   id: string;
   groupId: string;
   forUserId: string;
@@ -19,7 +21,7 @@ export type Medicine = {
   schedules: Schedule[];
 };
 
-export type MedicineInput = {
+export type MedicineInput = Look & {
   name: string;
   doseText: string;
   notes: string;
@@ -30,7 +32,7 @@ export type MedicineInput = {
 };
 
 const COLUMNS =
-  'id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active, schedules(id, time_of_day, days_of_week)';
+  'id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active, shape, colour, food, schedules(id, time_of_day, days_of_week)';
 
 type Row = {
   id: string;
@@ -43,6 +45,9 @@ type Row = {
   start_date: string;
   end_date: string | null;
   active: boolean;
+  shape?: string | null;
+  colour?: string | null;
+  food?: string | null;
   schedules: { id: string; time_of_day: string; days_of_week: number[] }[];
 };
 
@@ -58,6 +63,7 @@ function toMedicine(row: Row): Medicine {
     startDate: row.start_date,
     endDate: row.end_date,
     active: row.active,
+    ...lookOf(row),
     schedules: row.schedules
       .map((schedule) => ({
         id: schedule.id,
@@ -115,6 +121,9 @@ function toArgs(input: MedicineInput) {
     // Left out, these are stored as null.
     p_end_date: input.endDate ?? undefined,
     p_notes: input.notes || undefined,
+    ...(input.shape && { p_shape: input.shape }),
+    ...(input.colour && { p_colour: input.colour }),
+    ...(input.food && { p_food: input.food }),
   };
 }
 

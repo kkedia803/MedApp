@@ -1,7 +1,10 @@
+import { type Look, lookOf } from '@/features/medicines/look';
 import { type DoseRecord, withTimeout } from '@/features/reminders/dose-api';
 import { supabase } from '@/lib/supabase';
 
-export type Dose = DoseRecord & {
+export type Dose = DoseRecord &
+  Look & {
+  medicineId?: string;
   id: string;
   userId: string;
   /** Epoch ms. */
@@ -19,7 +22,7 @@ export async function fetchDoses(groupId: string, now: number, userId?: string):
     const query = supabase
       .from('doses')
       .select(
-        'id, for_user_id, scheduled_at, status, revision, acted_by, acted_at, medicines(name, dose_text)',
+        'id, for_user_id, medicine_id, scheduled_at, status, revision, acted_by, acted_at, medicines(name, dose_text, shape, colour, food)',
       )
       .eq('group_id', groupId)
       .gte('scheduled_at', new Date(now - WINDOW_MS).toISOString())
@@ -39,5 +42,7 @@ export async function fetchDoses(groupId: string, now: number, userId?: string):
     actedAt: row.acted_at ? Date.parse(row.acted_at) : null,
     medicine: row.medicines.name,
     doseText: row.medicines.dose_text,
+    ...(row.medicine_id && { medicineId: row.medicine_id }),
+    ...lookOf(row.medicines),
   }));
 }

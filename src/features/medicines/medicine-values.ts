@@ -1,3 +1,4 @@
+import type { Look } from './look';
 import type { Medicine, MedicineInput } from './medicines-api';
 
 /** One row of the schedule picker. `key` tells rows apart while editing. */
@@ -9,7 +10,7 @@ export type TimeValues = {
   days: number[];
 };
 
-export type MedicineValues = {
+export type MedicineValues = Look & {
   forUserId: string;
   name: string;
   doseText: string;
@@ -59,6 +60,9 @@ export function storedValues(medicine: Medicine): MedicineValues {
     name: medicine.name,
     doseText: medicine.doseText,
     notes: medicine.notes ?? '',
+    ...(medicine.shape && { shape: medicine.shape }),
+    ...(medicine.colour && { colour: medicine.colour }),
+    ...(medicine.food && { food: medicine.food }),
     startDate: medicine.startDate,
     endDate: medicine.endDate,
     times: times.length > 0 ? times : [emptyTime()],
@@ -109,6 +113,9 @@ export function validateMedicine(
       startDate: values.startDate,
       endDate: values.endDate,
       schedules,
+      ...(values.shape && { shape: values.shape }),
+      ...(values.colour && { colour: values.colour }),
+      ...(values.food && { food: values.food }),
     },
   };
 }
