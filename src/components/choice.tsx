@@ -1,60 +1,57 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/use-theme';
 
+import { Message } from './message';
+
 type Props = {
-  /** `radio` for one of several, `checkbox` for any number. */
-  role: 'radio' | 'checkbox';
   label: string;
   checked: boolean;
   onPress: () => void;
   disabled?: boolean;
-  accessibilityLabel?: string;
 };
 
-const MARKS = { radio: ['○', '◉'], checkbox: ['☐', '☑'] } as const;
-
-/** A full-width row that can be ticked. */
-export function Choice({
-  role,
-  label,
-  checked,
-  onPress,
-  disabled = false,
-  accessibilityLabel = label,
-}: Props) {
-  const { colors, typography, spacing, radii, minTouchTarget } = useTheme();
+/** An on/off setting: its name, then a switch. */
+export function Choice({ label, checked, onPress, disabled }: Props) {
+  const { colors, gradients, spacing, minTouchTarget } = useTheme();
 
   return (
     <Pressable
-      accessibilityRole={role}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[
-        styles.row,
-        {
-          minHeight: minTouchTarget,
-          paddingHorizontal: spacing.md,
-          paddingVertical: spacing.sm,
-          gap: spacing.sm,
-          borderRadius: radii.control,
-          backgroundColor: colors.surface,
-          borderColor: checked ? colors.primary : colors.border,
-        },
-      ]}>
-      <Text
-        importantForAccessibility="no"
-        style={[typography.label, { color: checked ? colors.primary : colors.mutedText }]}>
-        {MARKS[role][checked ? 1 : 0]}
-      </Text>
-      <Text style={[typography.label, styles.label, { color: colors.text }]}>{label}</Text>
+      style={[styles.row, { gap: spacing.md, minHeight: minTouchTarget }]}>
+      <Message style={styles.label}>{label}</Message>
+      <View
+        style={[
+          styles.track,
+          {
+            backgroundColor: colors.soft,
+            borderColor: checked ? 'transparent' : colors.border,
+            alignItems: checked ? 'flex-end' : 'flex-start',
+          },
+        ]}>
+        {checked && <LinearGradient colors={gradients.action} style={StyleSheet.absoluteFill} />}
+        <View style={[styles.thumb, { backgroundColor: checked ? '#FFFFFF' : colors.border }]} />
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center' },
   label: { flex: 1 },
+  track: {
+    width: 56,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  thumb: { width: 24, height: 24, borderRadius: 12 },
 });

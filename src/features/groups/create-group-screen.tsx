@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { LabeledField } from '@/components/labeled-field';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
+import { Orb } from '@/components/orb';
 
 import { closeModal } from './close-modal';
 import { createGroup } from './groups-api';
@@ -52,7 +53,12 @@ export function CreateGroupScreen() {
   }
 
   return (
-    <ModalFrame title="Create group" onClose={closeModal}>
+    <ModalFrame
+      title="Create group"
+      accent="group"
+      subtitle="Everyone in it can see each other's medicines."
+      onClose={closeModal}>
+      <Orb icon="group_add" />
       <LabeledField
         label="Group name"
         value={name}

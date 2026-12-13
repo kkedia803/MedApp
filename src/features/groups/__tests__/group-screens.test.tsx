@@ -19,6 +19,7 @@ import { activeGroupKey } from '../groups-provider';
 
 // The real routes, signed in as Rin, with the database functions replaced.
 
+jest.mock('@/features/history/history-api', () => ({ fetchHistory: jest.fn(async () => []) }));
 jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
 jest.mock('@/features/reminders/engine', () => ({
   clearReminders: jest.fn(async () => {}),
@@ -85,14 +86,14 @@ describe('tabs', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual([
       'Today',
       'Medicines',
-      'Group',
+      'Family',
       'Settings',
     ]);
     expect(screen.getByRole('tab', { name: 'Today' })).toBeSelected();
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Medicines' }));
 
-    expect(await screen.findByText('No medicines in this group yet.')).toBeTruthy();
+    expect(await screen.findByText('You have no medicines yet.')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Medicines' })).toBeSelected();
     expect(router.getPathname()).toBe('/medicines');
   });
@@ -105,11 +106,11 @@ describe('tabs', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
   });
 
-  it('points someone without a group to the Group tab', async () => {
+  it('points someone without a group to the Family tab', async () => {
     jest.mocked(fetchGroups).mockResolvedValue([]);
     const router = await open('/today');
 
-    await fireEvent.press(await screen.findByText('Go to Group'));
+    await fireEvent.press(await screen.findByText('Go to Family'));
 
     expect(await screen.findByText("You haven't joined a group yet.")).toBeTruthy();
     expect(router.getPathname()).toBe('/group');
@@ -137,9 +138,9 @@ describe('tabs', () => {
   });
 });
 
-describe('member list', () => {
+describe('managing the group', () => {
   it('lists you first and names the admin', async () => {
-    await open('/group');
+    await open('/group/manage');
     await screen.findByText('Ari');
 
     expect(screen.getAllByText(/^(Rin · You|Ari)$/).map((row) => row.props.children)).toEqual([
@@ -151,14 +152,14 @@ describe('member list', () => {
 
   it('says when you are the only member', async () => {
     jest.mocked(fetchMembers).mockResolvedValue([rin]);
-    await open('/group');
+    await open('/group/manage');
 
     expect(await screen.findByText("You're the first member.")).toBeTruthy();
   });
 
   it('offers a retry when members cannot be read', async () => {
     jest.mocked(fetchMembers).mockImplementationOnce(offline);
-    await open('/group');
+    await open('/group/manage');
 
     await fireEvent.press(await screen.findByText('Reload members'));
 
@@ -167,7 +168,7 @@ describe('member list', () => {
 
   it('switches group and remembers the choice', async () => {
     jest.mocked(fetchGroups).mockResolvedValue([fern, oak]);
-    await open('/group');
+    await open('/group/manage');
     await screen.findByText('Ari');
     jest.mocked(fetchMembers).mockResolvedValue([rin, { ...ari, userId: 'kai', name: 'Kai' }]);
 
@@ -181,7 +182,7 @@ describe('member list', () => {
 
   it('keeps the old group when switching fails', async () => {
     jest.mocked(fetchGroups).mockResolvedValue([fern, oak]);
-    await open('/group');
+    await open('/group/manage');
     await screen.findByText('Ari');
     jest.mocked(fetchMembers).mockImplementation(offline);
 
@@ -196,7 +197,7 @@ describe('member list', () => {
   it('opens on the group chosen last time', async () => {
     await AsyncStorage.setItem(activeGroupKey('rin'), 'oak');
     jest.mocked(fetchGroups).mockResolvedValue([fern, oak]);
-    await open('/group');
+    await open('/group/manage');
 
     expect(await screen.findByText('Oak family ▾')).toBeTruthy();
   });
@@ -208,7 +209,7 @@ describe('removing a member', () => {
       { ...rin, isAdmin: false },
       { ...ari, isAdmin: true },
     ]);
-    await open('/group');
+    await open('/group/manage');
     await screen.findByText('Ari');
 
     expect(screen.queryByText('Remove')).toBeNull();
@@ -216,7 +217,7 @@ describe('removing a member', () => {
 
   it('warns what is deleted, then removes and reloads', async () => {
     jest.mocked(removeMember).mockResolvedValue();
-    await open('/group');
+    await open('/group/manage');
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Remove Ari' }));
     expect(screen.getByText(/This deletes their medicines and doses in this group/)).toBeTruthy();
@@ -234,7 +235,7 @@ describe('removing a member', () => {
 
   it('keeps the confirmation open when it fails', async () => {
     jest.mocked(removeMember).mockImplementation(offline);
-    await open('/group');
+    await open('/group/manage');
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Remove Ari' }));
     await press('Remove Ari');
@@ -244,7 +245,7 @@ describe('removing a member', () => {
 
   it('just reloads when they have already left', async () => {
     jest.mocked(removeMember).mockImplementation(() => refused('PT404'));
-    await open('/group');
+    await open('/group/manage');
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Remove Ari' }));
     jest.mocked(fetchMembers).mockResolvedValue([rin]);
@@ -256,7 +257,7 @@ describe('removing a member', () => {
 
 describe('leaving', () => {
   it('warns that your medicines there are deleted, and can be cancelled', async () => {
-    await open('/group');
+    await open('/group/manage');
 
     await fireEvent.press(await screen.findByText('Leave Fern family'));
 
@@ -267,7 +268,7 @@ describe('leaving', () => {
 
   it('says the group goes too when you are its only member', async () => {
     jest.mocked(fetchMembers).mockResolvedValue([rin]);
-    await open('/group');
+    await open('/group/manage');
 
     await fireEvent.press(await screen.findByText('Leave Fern family'));
 
@@ -276,7 +277,7 @@ describe('leaving', () => {
 
   it('leaves and shows the empty state', async () => {
     jest.mocked(leaveGroup).mockResolvedValue();
-    await open('/group');
+    await open('/group/manage');
     await fireEvent.press(await screen.findByText('Leave Fern family'));
     jest.mocked(fetchGroups).mockResolvedValue([]);
 
@@ -288,7 +289,7 @@ describe('leaving', () => {
 
   it('keeps you in the group when it fails', async () => {
     jest.mocked(leaveGroup).mockImplementation(offline);
-    await open('/group');
+    await open('/group/manage');
     await fireEvent.press(await screen.findByText('Leave Fern family'));
 
     await press('Leave group');
@@ -300,7 +301,7 @@ describe('leaving', () => {
 
 describe('creating a group', () => {
   async function openCreate() {
-    const router = await open('/group');
+    const router = await open('/group/manage');
     await fireEvent.press(await screen.findByText('Create group'));
     await screen.findByLabelText('Group name');
     return router;
@@ -341,13 +342,13 @@ describe('creating a group', () => {
     const router = await openCreate();
     await fireEvent.changeText(screen.getByLabelText('Group name'), 'Oak');
 
-    await press('Close');
+    await fireEvent.press(screen.getByLabelText('Close'));
 
     expect(alert).toHaveBeenCalledWith('Discard your changes?', undefined, expect.any(Array));
     expect(router.getPathname()).toBe('/group/create');
     const discard = alert.mock.calls[0][2]!.find((button) => button.text === 'Discard')!;
     await act(async () => discard.onPress!());
-    expect(router.getPathname()).toBe('/group');
+    expect(router.getPathname()).toBe('/group/manage');
   });
 });
 
@@ -428,7 +429,7 @@ describe('joining with a code', () => {
 
     await fireEvent.press(await screen.findByText('Open group'));
 
-    expect(await screen.findByText('Oak family ▾')).toBeTruthy();
+    expect(await screen.findByText('Oak family')).toBeTruthy();
     expect(router.getPathname()).toBe('/group');
   });
 
@@ -463,7 +464,7 @@ describe('inviting', () => {
   });
 
   async function openInvite() {
-    await open('/group');
+    await open('/group/manage');
     await fireEvent.press(await screen.findByText('Invite'));
     await screen.findByText('Create an invite for someone in your family.');
   }
@@ -524,5 +525,28 @@ describe('inviting', () => {
     await press('Try again');
 
     expect(await screen.findByText('abc123')).toBeTruthy();
+  });
+});
+
+describe('family tab', () => {
+  it('shows everyone, you first, and opens Manage group', async () => {
+    const router = await open('/group');
+    await screen.findByLabelText('Ari, No doses today');
+
+    expect(screen.getByLabelText('Rin · You, No doses today')).toBeTruthy();
+    await press('Manage group');
+
+    expect(await screen.findByText('Members')).toBeTruthy();
+    expect(router.getPathname()).toBe('/group/manage');
+  });
+
+  it('offers to create or join when there is no group', async () => {
+    jest.mocked(fetchGroups).mockResolvedValue([]);
+    const router = await open('/group');
+
+    await fireEvent.press(await screen.findByText('Join with a code'));
+
+    expect(await screen.findByLabelText('Invite code')).toBeTruthy();
+    expect(router.getPathname()).toBe('/group/join');
   });
 });

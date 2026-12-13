@@ -44,7 +44,7 @@ export default function TabsLayout() {
         name="medicines"
         options={{ title: 'Medicines', tabBarIcon: icon('medication') }}
       />
-      <Tabs.Screen name="group" options={{ title: 'Group', tabBarIcon: icon('group') }} />
+      <Tabs.Screen name="group" options={{ title: 'Family', tabBarIcon: icon('group') }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon('settings') }} />
     </Tabs>
   );

@@ -46,11 +46,13 @@ export function DeleteAccount({ userId }: { userId: string }) {
   }
 
   if (!open) {
-    return <Button label="Delete account" variant="secondary" onPress={() => setOpen(true)} />;
+    return <Button label="Delete account" variant="destructive" onPress={() => setOpen(true)} />;
   }
 
   return (
     <ConfirmAction
+      title="Delete your account?"
+      accent="account?"
       message={WARNING}
       cancelLabel="Keep account"
       confirmLabel="Delete my account"

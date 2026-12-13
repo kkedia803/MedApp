@@ -5,36 +5,52 @@ import { useTheme } from '@/theme/use-theme';
 
 type Props = TextInputProps & { label: string; help?: string; error?: string };
 
+/** A card with its label inside and the typed value large below it. */
 export function LabeledField({ label, help, error, style, ...input }: Props) {
-  const { colors, typography, spacing, radii, minTouchTarget } = useTheme();
+  const { colors, typography, spacing, radii } = useTheme();
 
   return (
-    <View style={{ gap: spacing.sm }}>
-      <Message>{label}</Message>
-      <TextInput
-        accessibilityLabel={label}
-        accessibilityHint={error ?? help}
-        placeholderTextColor={colors.mutedText}
-        cursorColor={colors.primary}
+    <View style={{ gap: spacing.xs }}>
+      <View
         style={[
-          typography.body,
-          styles.input,
+          styles.box,
           {
-            minHeight: minTouchTarget,
-            paddingHorizontal: spacing.md,
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.sm,
             borderRadius: radii.control,
-            color: colors.text,
             backgroundColor: colors.surface,
             borderColor: error ? colors.dangerText : colors.border,
           },
-          style,
-        ]}
-        {...input}
-      />
-      {help && <Message tone="muted">{help}</Message>}
+        ]}>
+        <Message tone="muted" style={typography.caption}>
+          {label}
+        </Message>
+        <TextInput
+          accessibilityLabel={label}
+          accessibilityHint={error ?? help}
+          placeholderTextColor={colors.mutedText}
+          cursorColor={colors.primary}
+          style={[
+            // A hint is not a value, so it is not as heavy.
+            input.value ? typography.doseName : typography.body,
+            styles.input,
+            { color: colors.text },
+            style,
+          ]}
+          {...input}
+        />
+      </View>
+      {help && (
+        <Message tone="muted" style={[typography.caption, { paddingHorizontal: spacing.xs }]}>
+          {help}
+        </Message>
+      )}
       {error && <Message tone="error">{error}</Message>}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ input: { borderWidth: 1 } });
+const styles = StyleSheet.create({
+  box: { borderWidth: 1 },
+  input: { minHeight: 48, padding: 0 },
+});

@@ -16,7 +16,8 @@ export function ProfileSetupScreen() {
 
   return (
     <Screen>
-      <Title>Your profile</Title>
+      <Title accent="profile">Your profile</Title>
+      <Message tone="muted">So your family knows who is who.</Message>
       <ProfileForm
         initialValues={{ displayName: '', timezone, phone: '' }}
         onSubmit={saveProfile}
@@ -25,7 +26,8 @@ export function ProfileSetupScreen() {
       {signOutFailed && <Message tone="error">{"Couldn't sign out. Try again."}</Message>}
       <Button
         label="Sign out"
-        variant="secondary"
+        variant="link"
+        compact
         onPress={() => signOut().catch(() => setSignOutFailed(true))}
       />
     </Screen>

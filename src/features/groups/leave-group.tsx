@@ -29,12 +29,14 @@ export function LeaveGroup({ group, onlyMember, onLeft }: LeaveProps) {
   }
 
   if (!open) {
-    return <Button label={`Leave ${group.name}`} variant="secondary" onPress={() => setOpen(true)} />;
+    return <Button label={`Leave ${group.name}`} variant="destructive" onPress={() => setOpen(true)} />;
   }
 
   const lost = 'This deletes your medicines and doses in this group, and your invite codes stop working.';
   return (
     <ConfirmAction
+      title={`Leave ${group.name}?`}
+      accent={`${group.name}?`}
       message={
         onlyMember
           ? `Leave ${group.name}? ${lost} You're the only member, so the group will be deleted.`

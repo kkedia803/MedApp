@@ -111,14 +111,14 @@ isOneToOne: false
                   ]
                 },"medicines": {
                   Row: {
-                    "active": boolean,"added_by": string | null,"dose_text": string,"end_date": string | null,"for_user_id": string,"group_id": string,"id": string,"name": string,"notes": string | null,"start_date": string
+                    "active": boolean,"added_by": string | null,"colour": string | null,"dose_text": string,"end_date": string | null,"food": string | null,"for_user_id": string,"group_id": string,"id": string,"name": string,"notes": string | null,"shape": string | null,"start_date": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"added_by"?: string | null,"dose_text": string,"end_date"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"name": string,"notes"?: string | null,"start_date": string
+                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text": string,"end_date"?: string | null,"food"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"name": string,"notes"?: string | null,"shape"?: string | null,"start_date": string
                   }
                   Update: {
-                    "active"?: boolean,"added_by"?: string | null,"dose_text"?: string,"end_date"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"start_date"?: string
+                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text"?: string,"end_date"?: string | null,"food"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"shape"?: string | null,"start_date"?: string
                   }
                   Relationships: [
                     {
@@ -240,7 +240,7 @@ isOneToOne: false
           }
           Functions: {
             "add_medicine":
-{ Args: { "p_dose_text": string,"p_end_date"?: string,"p_for_user_id": string,"p_group_id": string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_start_date": string }; Returns: undefined
+{ Args: { "p_colour"?: string,"p_dose_text": string,"p_end_date"?: string,"p_food"?: string,"p_for_user_id": string,"p_group_id": string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_shape"?: string,"p_start_date": string }; Returns: undefined
                            },
 "claim_pushes":
 { Args: { "p_limit"?: number }; Returns: {
@@ -322,7 +322,7 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "update_medicine":
-{ Args: { "p_dose_text": string,"p_end_date"?: string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_start_date": string }; Returns: undefined
+{ Args: { "p_colour"?: string,"p_dose_text": string,"p_end_date"?: string,"p_food"?: string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_shape"?: string,"p_start_date": string }; Returns: undefined
                            }
           }
           Enums: {

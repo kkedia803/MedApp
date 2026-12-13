@@ -41,6 +41,7 @@ type MockChannel = {
   status: (status: string) => void;
 };
 
+jest.mock('@/features/history/history-api', () => ({ fetchHistory: jest.fn(async () => []) }));
 jest.mock('@/lib/supabase', () => {
   function from() {
     const tests: ((row: Record<string, unknown>) => boolean)[] = [];
@@ -202,9 +203,14 @@ const pressLabel = (name: string) => fireEvent.press(screen.getByLabelText(name)
 const find = (text: string | RegExp) => screen.findByText(text);
 const later = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 
+/** A dose's heading, which is read out as one line. */
+const heading = (text: string) => screen.getByLabelText(text);
+const findHeading = (text: string) => screen.findByLabelText(text);
+const loaded = /^(Your day|No doses scheduled today\.|Couldn't load today's doses\.)$/;
+
 async function today() {
   const router = await open('/today');
-  await find('You · Rin');
+  await find(loaded);
   return router;
 }
 
@@ -232,17 +238,16 @@ describe('Today', () => {
     await today();
 
     expect(screen.getByText('Tuesday, 1 January')).toBeTruthy();
-    // Ari's are on Ari's clock.
-    expect(screen.getAllByText(/ · 1 tablet$/).map((each) => each.props.children)).toEqual([
+    // The next one to take leads; other people's are on their own pages.
+    expect(screen.getAllByLabelText(/ · 1 tablet$/).map((each) => each.props.accessibilityLabel)).toEqual([
+      'Pending, 9:00 PM · Night · 1 tablet',
       '8:00 AM · Morning · 1 tablet',
       '8:30 AM · Gone · 1 tablet',
-      '9:00 PM · Night · 1 tablet',
-      '7:00 AM · Early · 1 tablet',
-      '3:00 PM · Evening · 1 tablet',
     ]);
+    expect(screen.getByText('NEXT UP · 9:00 PM')).toBeTruthy();
+    expect(screen.getByLabelText('2 of 3 doses taken today')).toBeTruthy();
     expect(screen.getByText('Marked by Ari at 8:05 AM')).toBeTruthy();
     expect(screen.getByText('Marked by a former member at 8:35 AM')).toBeTruthy();
-    expect(screen.getAllByLabelText('Pending')).toHaveLength(3);
     expect(screen.getAllByLabelText('Taken')).toHaveLength(2);
   });
 
@@ -314,7 +319,7 @@ describe('Today', () => {
     await pressLabel('Mark Morning at 8:00 AM as taken');
 
     expect(await find("It's too early to record this dose.")).toBeTruthy();
-    expect(screen.getByLabelText('Pending')).toBeTruthy();
+    expect(screen.getByLabelText('Mark Morning at 8:00 AM as taken')).toBeTruthy();
     expect(await readQueue()).toEqual([]);
   });
 
@@ -417,7 +422,7 @@ describe('Today', () => {
     mockDb.readsFail = false;
     await pressLabel('Try loading doses again');
 
-    expect(await find('8:00 AM · Morning · 1 tablet')).toBeTruthy();
+    expect(await findHeading('Pending, 8:00 AM · Morning · 1 tablet')).toBeTruthy();
     expect(screen.queryByText("Couldn't load today's doses.")).toBeNull();
   });
 
@@ -431,13 +436,21 @@ describe('Today', () => {
     expect(router.getPathname()).toBe('/medicines');
   });
 
-  it('keeps members with nothing today, and opens their detail', async () => {
+  it('reads out that the leading dose was missed', async () => {
+    mockDb.doses = [dose('Morning', 'rin', '2030-01-01T06:00:00Z', { status: 'missed' })];
+    await today();
+
+    expect(heading('Missed, 6:00 AM · Morning · 1 tablet')).toBeTruthy();
+  });
+
+  it('shows a family member’s missed dose, with a nudge and their page', async () => {
+    mockDb.doses.push(dose('Noon', 'ari', '2030-01-01T06:30:00Z', { status: 'missed' }));
     const router = await today();
 
-    expect(screen.getByText('Ari')).toBeTruthy();
-    expect(screen.getByText('No doses today.')).toBeTruthy();
+    expect(screen.getByText('Ari · 12:00 PM · missed')).toBeTruthy();
+    expect(screen.getByLabelText('Nudge Ari about Noon at 12:00 PM')).toBeTruthy();
 
-    await pressLabel("View Ari's doses and medicines");
+    await pressLabel('Ari missed Noon at 12:00 PM. View their doses and medicines');
 
     expect(await find("Today's doses")).toBeTruthy();
     expect(router.getPathname()).toBe('/member/ari');
@@ -448,17 +461,9 @@ describe("the group on Today", () => {
   const status = (value: string) =>
     act(async () => mockDb.channels.forEach((channel) => channel.status(value)));
 
-  it('asks before marking another member’s dose', async () => {
-    await today();
-
-    await pressLabel("Mark Ari's Evening at 3:00 PM as taken");
-
-    expect(screen.getByText("Mark Ari's 3:00 PM Evening (1 tablet) as taken?")).toBeTruthy();
-    expect(mockDb.calls).toEqual([]);
-  });
-
   it('shows changes made by others as they arrive', async () => {
-    await today();
+    await open('/member/ari?groupId=fern');
+    await findHeading('3:00 PM · Evening · 1 tablet');
     Object.assign(row('Evening'), takenBy('ari', '2030-01-01T08:59:00Z'));
 
     await act(async () => mockDb.channels.forEach((channel) => channel.change()));
@@ -473,7 +478,7 @@ describe("the group on Today", () => {
     await status('CHANNEL_ERROR');
 
     expect(screen.getByText('Updates paused. Last updated 9:00 AM.')).toBeTruthy();
-    expect(screen.getByText('8:00 AM · Morning · 1 tablet')).toBeTruthy();
+    expect(heading('Pending, 8:00 AM · Morning · 1 tablet')).toBeTruthy();
 
     Object.assign(row('Morning'), takenBy('ari', '2030-01-01T08:59:00Z'));
     const [before] = mockDb.channels;
@@ -498,7 +503,7 @@ describe("the group on Today", () => {
     await later(1000);
 
     expect(await find(/^Updates paused/)).toBeTruthy();
-    expect(screen.getByText('8:00 AM · Morning · 1 tablet')).toBeTruthy();
+    expect(heading('Pending, 8:00 AM · Morning · 1 tablet')).toBeTruthy();
   });
 });
 
@@ -549,7 +554,7 @@ describe('tapping a reminder', () => {
 
     const router = await open('/settings');
 
-    expect(await find('You · Rin')).toBeTruthy();
+    expect(await find('Your day')).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
   });
 
@@ -572,7 +577,7 @@ describe("someone else's dose", () => {
 
   async function detail() {
     const router = await open('/member/ari?groupId=fern');
-    await find('3:00 PM · Evening · 1 tablet');
+    await findHeading('3:00 PM · Evening · 1 tablet');
     return router;
   }
 

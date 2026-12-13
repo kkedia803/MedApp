@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
+import { Rise } from '@/components/motion';
+import { Orb } from '@/components/orb';
 import { SectionHeading } from '@/components/section-heading';
 import { closeModal } from '@/features/groups/close-modal';
+import { useTheme } from '@/theme/use-theme';
 
 import { requestReminderSync } from './events';
 import {
@@ -16,6 +19,7 @@ import {
 import { useExactAlarms, useNotificationPermission } from './use-notification-permission';
 
 const STEPS = ['Notifications', 'Exact alarms', 'Battery optimisation'] as const;
+const ICONS = ['notifications_active', 'alarm', 'battery_charging_full'] as const;
 
 const close = () => closeModal('/settings');
 
@@ -25,6 +29,7 @@ export function SetupScreen() {
   const [failed, setFailed] = useState(false);
   const { permission, request } = useNotificationPermission();
   const exactAlarms = useExactAlarms();
+  const { colors, spacing } = useTheme();
 
   useEffect(() => {
     if (step > 0) {
@@ -47,11 +52,22 @@ export function SetupScreen() {
     close();
   };
   const skip = (onPress: () => void) => (
-    <Button label="Skip for now" variant="secondary" onPress={onPress} />
+    <Button label="Skip for now" variant="link" compact onPress={onPress} />
   );
 
   return (
-    <ModalFrame title="Set up reminders" onClose={finish}>
+    <ModalFrame title="Set up reminders" accent="reminders" onClose={finish}>
+      <View style={[styles.progress, { gap: spacing.sm }]}>
+        {STEPS.map((name, index) => (
+          <View
+            key={name}
+            style={[styles.segment, { backgroundColor: index <= step ? colors.primary : colors.soft }]}
+          />
+        ))}
+      </View>
+      <Rise key={step}>
+        <Orb icon={ICONS[step]} />
+      </Rise>
       <SectionHeading>{`${step + 1} of 3 · ${STEPS[step]}`}</SectionHeading>
 
       {step === 0 && (
@@ -106,3 +122,8 @@ export function SetupScreen() {
     </ModalFrame>
   );
 }
+
+const styles = StyleSheet.create({
+  progress: { flexDirection: 'row' },
+  segment: { flex: 1, height: 6, borderRadius: 3 },
+});

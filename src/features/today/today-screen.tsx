@@ -1,43 +1,67 @@
 import { router } from 'expo-router';
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
+import { EmptyState } from '@/components/empty-state';
+import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/message';
-import { SectionHeading } from '@/components/section-heading';
+import { Rise, Shimmer } from '@/components/motion';
+import { PillArt } from '@/components/pill-art';
+import { Overline } from '@/components/section-heading';
+import { Title } from '@/components/title';
 import { useAuth } from '@/features/auth/auth-provider';
+import { DoseRow } from '@/features/doses/dose-row';
 import { dosesToday } from '@/features/doses/dose-rules';
-import { MemberDoses } from '@/features/doses/member-doses';
+import type { Dose } from '@/features/doses/doses-api';
 import { useDoses, useNow } from '@/features/doses/use-doses';
 import { GroupTab } from '@/features/groups/group-tab';
 import type { Group, Member } from '@/features/groups/groups-api';
 import { formatDay, formatTime, timeIn, todayIn } from '@/features/medicines/date-time';
 import { SetupPrompt } from '@/features/reminders/setup-prompt';
+import { useTheme } from '@/theme/use-theme';
 
-/** Everyone's doses for today in the active group. */
-export function TodayScreen() {
-  return (
-    <GroupTab title="Today" empty="Create or join a group to see today's doses.">
-      {(group) => <Today key={group.id} group={group} />}
-    </GroupTab>
-  );
-}
+import { DayRing } from './day-ring';
+import { useWeek } from './use-week';
+import { WeekStrip } from './week-strip';
+import { partOfDay } from './part-of-day';
 
 type Viewer = { id: string; name: string; timezone: string };
 
-function Today({ group }: { group: Group }) {
+/** The viewer's day, and anyone in the family who has missed something. */
+export function TodayScreen() {
   const { profile } = useAuth();
+  const { spacing } = useTheme();
+  const now = useNow();
   // Gone for a moment while signing out.
   if (!profile) return null;
   const viewer = { id: profile.id, name: profile.display_name, timezone: profile.timezone };
-  return <GroupDoses group={group} viewer={viewer} />;
-}
+  const hour = Number(timeIn(viewer.timezone, now).slice(0, 2));
 
-/** You first, then the others by name. */
-const inOrder = (members: Member[], viewerId: string) =>
-  [...members].sort(
-    (a, b) =>
-      Number(b.userId === viewerId) - Number(a.userId === viewerId) || a.name.localeCompare(b.name),
+  return (
+    <GroupTab
+      title="Today"
+      empty="Create or join a group to see today's doses."
+      header={
+        <View style={[styles.header, { gap: spacing.md }]}>
+          <Avatar id={viewer.id} name={viewer.name} size={52} />
+          <View style={styles.fill}>
+            <Message tone="muted">{`Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'},`}</Message>
+            <Title size="section">{viewer.name}</Title>
+          </View>
+          <IconButton
+            icon="notifications"
+            label="Reminder settings"
+            onPress={() => router.push('/reminders/setup')}
+          />
+        </View>
+      }>
+      {(group) => <GroupDoses key={group.id} group={group} viewer={viewer} />}
+    </GroupTab>
   );
+}
 
 function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
   const { data, failed, paused, queued, refresh, refreshQueue, reconnect } = useDoses(
@@ -45,76 +69,164 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
     viewer.id,
   );
   const now = useNow();
-  const nothingToday = data?.members.every(
-    (member) => dosesToday(data.doses, member.userId, member.timezone, now).length === 0,
+  const { colors, spacing, typography } = useTheme();
+  const changeKey = data?.doses.map((dose) => `${dose.id} ${dose.status}`).join() ?? '';
+  const week = useWeek(group.id, viewer.id, viewer.timezone, changeKey, now);
+
+  const me = data?.members.find((member) => member.userId === viewer.id);
+  const today = (member: Member) => dosesToday(data!.doses, member.userId, member.timezone, now);
+  const mine = data && me ? today(me) : [];
+  const others = data?.members.filter((member) => member.userId !== viewer.id) ?? [];
+  const missed = others.flatMap((member) =>
+    today(member)
+      .filter((dose) => dose.status === 'missed')
+      .map((dose) => ({ member, dose })),
   );
+  const nothingToday = data?.members.every((member) => today(member).length === 0);
+
+  const next =
+    mine.find((dose) => dose.status === 'pending') ?? mine.find((dose) => dose.status === 'missed');
+
+  // One flat list, so that a row keeps its state as it moves out of "next up".
+  const rows: ReactNode[] = [];
+  const row = (dose: Dose, hero: boolean) => (
+    <DoseRow
+      key={dose.id}
+      hero={hero}
+      dose={dose}
+      owner={me!}
+      members={data!.members}
+      viewerId={viewer.id}
+      queuedAs={queued.get(dose.id)}
+      now={now}
+      onChanged={refresh}
+      onQueueChanged={refreshQueue}
+    />
+  );
+  if (next) rows.push(row(next, true));
+  let part = '';
+  for (const dose of mine) {
+    if (dose === next) continue;
+    const name = partOfDay(timeIn(viewer.timezone, dose.scheduledAt));
+    if (name !== part) {
+      part = name;
+      rows.push(<Overline key={`part ${name}`}>{name}</Overline>);
+    }
+    rows.push(row(dose, false));
+  }
 
   return (
     <>
-      <Message>{formatDay(todayIn(viewer.timezone, new Date(now)))}</Message>
+      <View style={styles.date}>
+        <Message>{formatDay(todayIn(viewer.timezone, new Date(now)))}</Message>
+        <Message tone="muted">{group.name}</Message>
+      </View>
       <SetupPrompt />
       {paused && data && (
-        <>
+        <Card style={{ borderColor: colors.onPending }}>
           <Message tone="error">
             {`Updates paused. Last updated ${formatTime(timeIn(viewer.timezone, data.loadedAt))}.`}
           </Message>
-          <Button label="Reconnect" variant="secondary" onPress={reconnect} />
-        </>
+          <Button label="Reconnect" variant="quiet" compact onPress={reconnect} />
+        </Card>
       )}
-      {!data && (
-        <>
-          <SectionHeading>{`You · ${viewer.name}`}</SectionHeading>
-          {failed ? (
-            <>
-              <Message tone="error">{"Couldn't load today's doses."}</Message>
-              <Button
-                label="Try again"
-                accessibilityLabel="Try loading doses again"
-                onPress={refresh}
-              />
-            </>
-          ) : (
-            <Message>{"Loading today's doses…"}</Message>
-          )}
-        </>
-      )}
+      {week && <WeekStrip days={week} />}
+
+      {!data &&
+        (failed ? (
+          <EmptyState
+            art="warning"
+            title="That didn't load"
+            accent="load"
+            tone="error"
+            message="Couldn't load today's doses.">
+            <Button label="Try again" accessibilityLabel="Try loading doses again" onPress={refresh} />
+          </EmptyState>
+        ) : (
+          <Loading />
+        ))}
+
       {data && nothingToday && (
-        <>
-          <Message>No doses scheduled today.</Message>
+        <EmptyState art="box" title="A quiet day" accent="day" message="No doses scheduled today.">
           <Button label="View medicines" onPress={() => router.navigate('/medicines')} />
-        </>
+        </EmptyState>
       )}
-      {data &&
-        !nothingToday &&
-        inOrder(data.members, viewer.id).map((member) => {
-          const own = member.userId === viewer.id;
-          return (
-            <Fragment key={member.userId}>
-              <SectionHeading>{own ? `You · ${member.name}` : member.name}</SectionHeading>
-              <Button
-                label="View doses"
-                accessibilityLabel={`View ${own ? 'your' : `${member.name}'s`} doses and medicines`}
-                variant="secondary"
-                onPress={() =>
-                  router.push({
-                    pathname: '/member/[memberId]',
-                    params: { memberId: member.userId, groupId: group.id },
-                  })
-                }
-              />
-              <MemberDoses
-                member={member}
-                members={data.members}
-                viewer={viewer}
-                doses={data.doses}
-                queued={queued}
-                now={now}
-                onChanged={refresh}
-                onQueueChanged={refreshQueue}
-              />
-            </Fragment>
-          );
-        })}
+
+      {data && !nothingToday && (
+        <Rise order={1} style={{ gap: spacing.md }}>
+          <Title size="section" accent="day">
+            Your day
+          </Title>
+          {mine.length > 0 ? <DayRing doses={mine} /> : <Message>No doses for you today.</Message>}
+          {rows}
+        </Rise>
+      )}
+
+      {data && missed.length > 0 && (
+        <Rise order={2} style={{ gap: spacing.sm }}>
+          <Overline>Family</Overline>
+          {missed.map(({ member, dose }) => {
+            const time = formatTime(timeIn(member.timezone, dose.scheduledAt));
+            return (
+              <Card key={dose.id} style={[styles.missed, { backgroundColor: colors.missedSurface }]}>
+                <PillArt shape={dose.shape} colour={dose.colour} size={40} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${member.name} missed ${dose.medicine} at ${time}. View their doses and medicines`}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/member/[memberId]',
+                      params: { memberId: member.userId, groupId: group.id },
+                    })
+                  }
+                  style={styles.fill}>
+                  <Text style={[typography.doseName, { color: colors.text }]}>{dose.medicine}</Text>
+                  <Message tone="error" style={typography.caption}>
+                    {`${member.name} · ${time} · missed`}
+                  </Message>
+                </Pressable>
+                <Button
+                  label="Nudge"
+                  accessibilityLabel={`Nudge ${member.name} about ${dose.medicine} at ${time}`}
+                  variant="danger"
+                  compact
+                  onPress={() =>
+                    router.push({ pathname: '/dose/[doseId]/nudge', params: { doseId: dose.id } })
+                  }
+                />
+              </Card>
+            );
+          })}
+        </Rise>
+      )}
     </>
   );
 }
+
+function Loading() {
+  const { colors, spacing } = useTheme();
+  const block = (height: number, round = 24) => (
+    <View style={{ height, borderRadius: round, backgroundColor: colors.soft }} />
+  );
+
+  return (
+    <Fragment>
+      <Shimmer style={{ gap: spacing.md }}>
+        {block(180, 90)}
+        {block(120)}
+        {block(72)}
+      </Shimmer>
+      <Message tone="muted" style={styles.centre}>
+        {"Loading today's doses…"}
+      </Message>
+    </Fragment>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center' },
+  fill: { flex: 1 },
+  date: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  missed: { flexDirection: 'row', alignItems: 'center' },
+  centre: { textAlign: 'center' },
+});

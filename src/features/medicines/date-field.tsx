@@ -1,5 +1,6 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
@@ -21,16 +22,15 @@ type Props = {
 
 /** A date chosen from the Android calendar. */
 export function DateField({ label, value, onChange, onClear, earliest, error, disabled }: Props) {
-  const { spacing } = useTheme();
+  const { colors, typography, spacing, radii } = useTheme();
   const shown = value ? formatDate(value) : 'None';
 
   return (
-    <View style={{ gap: spacing.sm }}>
-      <Message>{label}</Message>
-      <Button
-        label={shown}
+    <View style={{ gap: spacing.xs }}>
+      <Pressable
+        accessibilityRole="button"
         accessibilityLabel={`${label}, ${shown}. Change`}
-        variant="secondary"
+        accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={() => {
           // The calendar refuses to open on a date before its earliest one.
@@ -42,11 +42,34 @@ export function DateField({ label, value, onChange, onClear, earliest, error, di
             onValueChange: (_event, date) => onChange(toDate(date)),
           });
         }}
-      />
+        style={[
+          styles.field,
+          {
+            paddingHorizontal: spacing.lg,
+            paddingVertical: spacing.md,
+            borderRadius: radii.control,
+            backgroundColor: colors.surface,
+            borderColor: error ? colors.dangerText : colors.border,
+          },
+        ]}>
+        <View style={styles.fill}>
+          <Message tone="muted" style={typography.caption}>
+            {label}
+          </Message>
+          <Message style={typography.doseName}>{shown}</Message>
+        </View>
+        <SymbolView
+          name={{ android: 'calendar_today' }}
+          size={22}
+          tintColor={colors.primary}
+          importantForAccessibility="no-hide-descendants"
+        />
+      </Pressable>
       {value && onClear && (
         <Button
           label={`Clear ${label.toLowerCase()} date`}
-          variant="secondary"
+          variant="link"
+          compact
           disabled={disabled}
           onPress={onClear}
         />
@@ -55,3 +78,8 @@ export function DateField({ label, value, onChange, onClear, earliest, error, di
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  field: { flexDirection: 'row', alignItems: 'center', borderWidth: 1 },
+  fill: { flex: 1 },
+});

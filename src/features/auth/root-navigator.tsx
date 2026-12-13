@@ -1,11 +1,14 @@
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
 import { Button } from '@/components/button';
+import { EmptyState } from '@/components/empty-state';
 import { Message } from '@/components/message';
 import { Screen } from '@/components/screen';
 import { useOpenTodayOnTap } from '@/features/reminders/use-open-today-on-tap';
+import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
 import { useAuth } from './auth-provider';
@@ -32,6 +35,7 @@ export function RootNavigator() {
         <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="group/create" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="group/manage" options={{ presentation: 'modal' }} />
         <Stack.Screen name="group/invite" options={{ presentation: 'modal' }} />
         <Stack.Screen name="member/[memberId]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="dose/[doseId]/nudge" options={{ presentation: 'modal' }} />
@@ -47,12 +51,11 @@ export function RootNavigator() {
 }
 
 function Opening() {
-  const { colors } = useTheme();
-
   return (
-    <Screen centered>
-      <ActivityIndicator size="large" color={colors.primary} />
-      <Message>Opening MedApp…</Message>
+    <Screen centered tone="hero">
+      <StatusBar style="light" />
+      <ActivityIndicator size="large" color={onHero} />
+      <Message style={{ color: onHero, textAlign: 'center' }}>Opening MedApp…</Message>
     </Screen>
   );
 }
@@ -63,13 +66,19 @@ function CouldNotOpen() {
 
   return (
     <Screen centered>
-      <Message tone="error">{"Couldn't open MedApp"}</Message>
-      <Button label="Try again" onPress={retry} />
-      <Button
-        label="Sign out"
-        variant="secondary"
-        onPress={() => signOut().catch(() => setSignOutFailed(true))}
-      />
+      <EmptyState
+        art="warning"
+        title="That didn't load"
+        accent="load"
+        tone="error"
+        message="Couldn't open MedApp">
+        <Button label="Try again" onPress={retry} />
+        <Button
+          label="Sign out"
+          variant="secondary"
+          onPress={() => signOut().catch(() => setSignOutFailed(true))}
+        />
+      </EmptyState>
       {signOutFailed && <Message tone="error">{"Couldn't sign out. Try again."}</Message>}
     </Screen>
   );

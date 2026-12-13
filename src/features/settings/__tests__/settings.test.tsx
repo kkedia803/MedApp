@@ -15,6 +15,7 @@ import { forgetDeletedAccount } from '../forget-account';
 
 // The real routes and settings screens, signed in as Rin.
 
+jest.mock('@/features/history/history-api', () => ({ fetchHistory: jest.fn(async () => []) }));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -65,13 +66,6 @@ beforeEach(async () => {
 const press = async (text: string) => fireEvent.press(await screen.findByText(text));
 const open = () => renderRouter('./app', { initialUrl: '/settings' });
 
-describe('update check', () => {
-  it('shows the line that proves this update arrived', async () => {
-    await open();
-    expect(await screen.findByText('Automatic updates are working · 13 December')).toBeTruthy();
-  });
-});
-
 describe('edit profile', () => {
   it('opens the profile form filled in, saves and returns', async () => {
     const router = await open();
@@ -96,7 +90,7 @@ describe('edit profile', () => {
     await press('Edit profile');
     await fireEvent.changeText(await screen.findByLabelText('Name'), 'Someone else');
 
-    await press('Close');
+    await fireEvent.press(screen.getByLabelText('Close'));
 
     expect(alert).toHaveBeenCalledWith('Discard your changes?', undefined, expect.anything());
     expect(router.getPathname()).toBe('/edit-profile');

@@ -1,22 +1,26 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { ConfirmAction } from '@/components/confirm-action';
 import { Message } from '@/components/message';
-import { Screen } from '@/components/screen';
-import { Title } from '@/components/title';
+import { ModalFrame } from '@/components/modal-frame';
+import { Overline } from '@/components/section-heading';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useTheme } from '@/theme/use-theme';
 
+import { closeModal } from './close-modal';
 import { fetchMembers, type Group, type Member, removeMember } from './groups-api';
 import { useGroups } from './groups-provider';
 import { LeaveGroup } from './leave-group';
 
 type Loaded = { groupId: string; members: Member[] | null; failed: boolean };
 
-export function GroupScreen() {
+/** Switching groups, inviting, and who is in the group. */
+export function ManageGroupScreen() {
   const { groups, activeGroup, failed, reload, select, forget } = useGroups();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   /** The group being switched to; it becomes active once its members load. */
@@ -69,8 +73,7 @@ export function GroupScreen() {
   const current = loaded && loaded.groupId === shown?.id ? loaded : null;
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      <Title>Group</Title>
+    <ModalFrame title="Manage group" onClose={() => closeModal('/group')}>
       {failed && (
         <>
           <Message tone="error">{"Couldn't load your group."}</Message>
@@ -87,7 +90,7 @@ export function GroupScreen() {
             <Button
               label={`${shown.name} ▾`}
               accessibilityLabel={`Group, ${shown.name}. Change`}
-              variant="secondary"
+              variant="quiet"
               disabled={target !== null}
               onPress={() => setChoosing((open) => !open)}
             />
@@ -108,10 +111,10 @@ export function GroupScreen() {
             <Message tone="error">{`Couldn't switch to ${switchFailed}. Try again.`}</Message>
           )}
           {!target && (
-            <Button label="Invite" onPress={() => router.push('/group/invite')} />
+            <Button label="Invite" icon="person_add" onPress={() => router.push('/group/invite')} />
           )}
 
-          <Message>Members</Message>
+          <Overline>Members</Overline>
           {current?.failed && (
             <>
               <Message tone="error">{"Couldn't load your group's members."}</Message>
@@ -146,7 +149,7 @@ export function GroupScreen() {
           onLeft={() => forget(shown.id)}
         />
       )}
-    </Screen>
+    </ModalFrame>
   );
 }
 
@@ -161,7 +164,7 @@ type MembersProps = {
 
 function Members({ group, members, reloadMembers, onStale }: MembersProps) {
   const { profile } = useAuth();
-  const { colors, spacing, radii } = useTheme();
+  const { spacing } = useTheme();
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -202,38 +205,40 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
   return (
     <>
       {sorted.map((member) => (
-        <View
-          key={member.userId}
-          style={{
-            gap: spacing.sm,
-            padding: spacing.md,
-            borderRadius: radii.card,
-            backgroundColor: colors.surface,
-          }}>
-          <Message>{isMe(member) ? `${member.name} · You` : member.name}</Message>
-          {member.isAdmin && <Message tone="muted">Admin</Message>}
-          <Button
-            label="View member"
-            accessibilityLabel={`View ${member.name}`}
-            variant="secondary"
-            onPress={() =>
-              router.push({
-                pathname: '/member/[memberId]',
-                params: { memberId: member.userId, groupId: group.id },
-              })
-            }
-          />
+        <Card key={member.userId}>
+          <View style={[styles.member, { gap: spacing.md }]}>
+            <Avatar id={member.userId} name={member.name} />
+            <View style={styles.fill}>
+              <Message>{isMe(member) ? `${member.name} · You` : member.name}</Message>
+              {member.isAdmin && <Message tone="muted">Admin</Message>}
+            </View>
+            <Button
+              label="View"
+              accessibilityLabel={`View ${member.name}`}
+              variant="quiet"
+              compact
+              onPress={() =>
+                router.push({
+                  pathname: '/member/[memberId]',
+                  params: { memberId: member.userId, groupId: group.id },
+                })
+              }
+            />
+          </View>
           {amAdmin && !isMe(member) && removing !== member.userId && (
             <Button
               label="Remove"
               accessibilityLabel={`Remove ${member.name}`}
-              variant="secondary"
+              variant="destructive"
+              compact
               disabled={busy}
               onPress={() => ask(member.userId)}
             />
           )}
           {removing === member.userId && (
             <ConfirmAction
+              title={`Remove ${member.name}?`}
+              accent={member.name}
               message={`Remove ${member.name} from ${group.name}? This deletes their medicines and doses in this group. Unused invite codes for the group stop working.`}
               cancelLabel={`Keep ${member.name}`}
               confirmLabel={`Remove ${member.name}`}
@@ -244,9 +249,14 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
               onConfirm={() => remove(member)}
             />
           )}
-        </View>
+        </Card>
       ))}
       {members.length === 1 && <Message tone="muted">{"You're the first member."}</Message>}
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  member: { flexDirection: 'row', alignItems: 'center' },
+  fill: { flex: 1 },
+});

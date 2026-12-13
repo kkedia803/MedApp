@@ -18,7 +18,10 @@ it('says so when Google sign-in is not set up, and does not try it', async () =>
   jest.mocked(isGoogleSignInConfigured).mockReturnValue(false);
   await render(<SignInScreen />);
 
-  expect(screen.getByText("Google sign-in isn't set up yet")).toBeTruthy();
+  // Announced by TalkBack.
+  expect(screen.getByText("Google sign-in isn't set up yet").props.accessibilityLiveRegion).toBe(
+    'polite',
+  );
   await fireEvent.press(screen.getByRole('button', { name: 'Continue with Google' }));
   expect(signInWithGoogle).not.toHaveBeenCalled();
 });

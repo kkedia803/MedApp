@@ -25,7 +25,7 @@ language sql as $$
     tests.day(2), p_schedules, tests.day(4), '  ');
 $$;
 
-select plan(29);
+select plan(33);
 
 ---------------------------------------------------------------------------
 -- Adding for another member
@@ -134,6 +134,23 @@ select throws_ok($$select public.update_medicine(tests.med(), 'x', 'x', tests.da
   '[{"time_of_day":"08:00"}]')$$, 'PT409', null, 'a stopped medicine cannot be edited');
 select throws_ok($$select tests.add('[{"time_of_day":"08:00"}]')$$,
   'PT409', null, 'nor brought back by repeating the add');
+
+---------------------------------------------------------------------------
+-- Shape, colour and food
+---------------------------------------------------------------------------
+select tests.login(tests.alice());
+select lives_ok($$select public.add_medicine('c2000000-0000-4000-8000-0000000000f1', tests.fern(),
+  tests.bob(), 'Looks', '1', tests.day(1), '[{"time_of_day":"08:00"}]',
+  p_shape => 'capsule', p_colour => 'coral', p_food => 'after')$$, 'a medicine can have a look');
+select lives_ok($$select public.update_medicine('c2000000-0000-4000-8000-0000000000f1', 'Looks', '2',
+  tests.day(1), '[{"time_of_day":"08:00"}]')$$, 'saving without them, as an older app does');
+select results_eq(
+  $$select shape, colour, food, dose_text from public.medicines
+    where id = 'c2000000-0000-4000-8000-0000000000f1'$$,
+  $$values ('capsule', 'coral', 'after', '2')$$, 'keeps them');
+select throws_ok($$select public.update_medicine('c2000000-0000-4000-8000-0000000000f1', 'Looks', '2',
+  tests.day(1), '[{"time_of_day":"08:00"}]', p_colour => 'pink')$$, '23514', null,
+  'an unknown colour is refused');
 
 select * from finish();
 rollback;
