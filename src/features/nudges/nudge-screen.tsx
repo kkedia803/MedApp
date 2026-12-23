@@ -170,6 +170,9 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
       )}
       {open && (
         <>
+          <Message tone="muted">{`Push notification for ${to.name}`}</Message>
+          <Message>Dose nudge</Message>
+          <Message>Someone in your group nudged you to check a dose.</Message>
           <Button
             label={sending ? 'Sending nudge…' : note?.retry ? 'Try again' : 'Send app nudge'}
             busy={sending}

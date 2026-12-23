@@ -35,8 +35,8 @@ export function toMessage(push: Push) {
   if (push.kind === 'nudge') {
     return {
       to: push.token,
-      title: 'MedApp reminder',
-      body: 'Please check MedApp.',
+      title: 'Dose nudge',
+      body: 'Someone in your group nudged you to check a dose.',
       data: { kind: 'nudge', doseId: push.dose_id, groupId: push.group_id },
       channelId: 'group-alerts',
       priority: 'high' as const,
@@ -46,8 +46,8 @@ export function toMessage(push: Push) {
   }
   return {
     to: push.token,
-    title: 'MedApp update',
-    body: 'Open MedApp to see an update.',
+    title: 'Missed dose',
+    body: 'A dose in your group was marked missed.',
     data: { kind: 'missed', doseId: push.dose_id, groupId: push.group_id },
     channelId: 'group-alerts',
     priority: 'high' as const,
