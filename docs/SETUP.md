@@ -226,8 +226,8 @@ variable, because git ignores it.
 ## Check that it works
 
 Use two phones or emulators with Google Play, signed in as two members of one group. Leave one
-member's dose unrecorded: the other gets "Open MedApp to see an update." 45–50 minutes after it
-was due. In Studio:
+member's dose unrecorded. About 45–50 minutes after it was due, the other member gets a
+**Missed dose** alert saying “A dose in your group was marked missed.” In Studio:
 
 ```sql
 select user_id, updated_at from public.push_tokens;          -- one per signed-in phone

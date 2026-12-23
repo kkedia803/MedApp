@@ -341,13 +341,13 @@ Use the recipient's saved international number and URL-encoded message in the Wh
 
 ## Copy for reminders and nudges
 
-For both remote push types, send only generic title/body text and the opaque IDs needed to open the row. Omit medicine names, dose amounts, times and people's names from the entire payload, including custom data and links. After the person opens MedApp, check the session and group access, then load the details. If access or the row is gone, show “This item is no longer available” with **Back to Group**.
+For both remote push types, describe the event in the title and body and include only the opaque IDs needed to open the row. Omit medicine names, dose amounts, times and people's names from the entire payload, including custom data and links. After the person opens MedApp, check the session and group access, then load the details. If access or the row is gone, show “This item is no longer available” with **Back to Group**.
 
 | Surface | Title | Body and actions |
 | --- | --- | --- |
 | Local reminder to owner | Medicine reminder | “{medicine} · {time}.” **Taken** records this dose. **Snooze 10 min** schedules a repeat for the same dose and confirms “Reminder moved to {newTime}.” |
-| Missed alert to group | MedApp update | “Open MedApp to see an update.” Tap to open the relevant dose. |
-| Push nudge to owner | MedApp reminder | “Please check MedApp.” Tap to open the owner's row. |
+| Missed alert to group | Missed dose | “A dose in your group was marked missed.” Tap to open the relevant dose. |
+| Push nudge to owner | Dose nudge | “Someone in your group nudged you to check a dose.” Tap to open the owner's row. |
 | WhatsApp draft | Editable message | “Could you check MedApp when you have a moment?” Prefill only this generic text. |
 
 Use private lock-screen visibility by default for the on-device reminder channel (`AndroidNotificationVisibility.PRIVATE`). The local reminder may show the medicine name when unlocked. Keep the public lock-screen preview generic and respect Android's user-controlled privacy settings. [Expo notification channel visibility](https://docs.expo.dev/versions/latest/sdk/notifications/#androidnotificationvisibility)

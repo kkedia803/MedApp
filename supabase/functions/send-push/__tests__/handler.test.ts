@@ -46,17 +46,20 @@ it('sends what is queued, batch by batch, and reports it done', async () => {
   expect(deps.finish).toHaveBeenNthCalledWith(2, [3], []);
 });
 
-it('puts only generic text and ids in a message', () => {
+it('describes a missed dose without including private details', () => {
   expect(toMessage(missed(1))).toEqual({
     to: 'ExponentPushToken[device-1]',
-    title: 'MedApp update',
-    body: 'Open MedApp to see an update.',
+    title: 'Missed dose',
+    body: 'A dose in your group was marked missed.',
     data: { kind: 'missed', doseId: 'dose-1', groupId: 'group-1' },
     channelId: 'group-alerts',
     priority: 'high',
     tag: 'missed-group-1',
     ttl: 21600,
   });
+});
+
+it('keeps resync pushes silent', () => {
   expect(toMessage({ ...missed(2), kind: 'resync', dose_id: null, group_id: null })).toEqual({
     to: 'ExponentPushToken[device-2]',
     data: { kind: 'resync' },
@@ -89,11 +92,11 @@ it('marks nothing done when the request to Expo fails', async () => {
   expect(deps.finish).not.toHaveBeenCalled();
 });
 
-it('says nothing about the medicine or the sender in a nudge', () => {
+it('describes a nudge without exposing names or dose details', () => {
   expect(toMessage({ ...missed(1), kind: 'nudge' })).toEqual({
     to: 'ExponentPushToken[device-1]',
-    title: 'MedApp reminder',
-    body: 'Please check MedApp.',
+    title: 'Dose nudge',
+    body: 'Someone in your group nudged you to check a dose.',
     data: { kind: 'nudge', doseId: 'dose-1', groupId: 'group-1' },
     channelId: 'group-alerts',
     priority: 'high',

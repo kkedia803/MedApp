@@ -64,6 +64,13 @@ it('opens WhatsApp with the generic link, then records it', async () => {
   expect(record).toHaveBeenCalledWith('dose-1', 'ari');
 });
 
+it('previews the push notification before it is sent', async () => {
+  await render(<NudgeScreen />);
+
+  expect(await screen.findByText('Dose nudge')).toBeOnTheScreen();
+  expect(screen.getByText('Someone in your group nudged you to check a dose.')).toBeOnTheScreen();
+});
+
 it('records nothing when WhatsApp cannot be opened', async () => {
   openURL.mockRejectedValue(new Error('no activity'));
   await render(<NudgeScreen />);
