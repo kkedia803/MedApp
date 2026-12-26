@@ -7,6 +7,8 @@ export type Push = {
   kind: 'missed' | 'resync' | 'nudge';
   dose_id: string | null;
   group_id: string | null;
+  /** The receiving phone's language; English when it has not said. */
+  language?: string;
 };
 
 export type Ticket = { status: 'ok' | 'error'; details?: { error?: string } };
@@ -27,7 +29,20 @@ const MAX_BATCHES = 20;
 const MIN_SECRET = 32;
 const EXPO_TOKEN = /^Expo(nent)?PushToken\[[^\]]+\]$/;
 
+// The app's own words are in src/i18n, which a function cannot import.
+const TEXT = {
+  en: {
+    nudge: { title: 'Dose nudge', body: 'Someone in your group nudged you to check a dose.' },
+    missed: { title: 'Missed dose', body: 'A dose in your group was marked missed.' },
+  },
+  hi: {
+    nudge: { title: 'खुराक की याद', body: 'आपके ग्रुप में किसी ने आपको एक खुराक देखने को कहा है।' },
+    missed: { title: 'छूटी हुई खुराक', body: 'आपके ग्रुप की एक खुराक छूट गई है।' },
+  },
+};
+
 export function toMessage(push: Push) {
+  const text = TEXT[push.language === 'hi' ? 'hi' : 'en'];
   if (push.kind === 'resync') {
     // No title or body: nothing is shown, the app just syncs.
     return { to: push.token, data: { kind: 'resync' }, priority: 'high' as const };
@@ -35,8 +50,7 @@ export function toMessage(push: Push) {
   if (push.kind === 'nudge') {
     return {
       to: push.token,
-      title: 'Dose nudge',
-      body: 'Someone in your group nudged you to check a dose.',
+      ...text.nudge,
       data: { kind: 'nudge', doseId: push.dose_id, groupId: push.group_id },
       channelId: 'group-alerts',
       priority: 'high' as const,
@@ -46,8 +60,7 @@ export function toMessage(push: Push) {
   }
   return {
     to: push.token,
-    title: 'Missed dose',
-    body: 'A dose in your group was marked missed.',
+    ...text.missed,
     data: { kind: 'missed', doseId: push.dose_id, groupId: push.group_id },
     channelId: 'group-alerts',
     priority: 'high' as const,
