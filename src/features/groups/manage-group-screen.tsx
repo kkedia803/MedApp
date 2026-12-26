@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
+import { useSideBySide } from '@/components/use-large-text';
 import { useStrings } from '@/i18n';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -170,6 +171,7 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const side = useSideBySide();
   const t = useStrings();
 
   const isMe = (member: Member) => member.userId === profile?.id;
@@ -209,9 +211,9 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
     <>
       {sorted.map((member) => (
         <Card key={member.userId}>
-          <View style={[styles.member, { gap: spacing.md }]}>
+          <View style={[styles.member, { gap: spacing.md }, side.row]}>
             <Avatar id={member.userId} name={member.name} />
-            <View style={styles.fill}>
+            <View style={[styles.fill, side.words]}>
               <Message>{isMe(member) ? t.common.nameAndYou(member.name) : member.name}</Message>
               {member.isAdmin && <Message tone="muted">{t.group.admin}</Message>}
             </View>

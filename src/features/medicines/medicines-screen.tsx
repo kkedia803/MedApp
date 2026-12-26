@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useSideBySide } from '@/components/use-large-text';
 import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -171,6 +172,7 @@ type DoseListProps = {
 };
 
 function DoseList({ owner, doses, medicines, photos }: DoseListProps) {
+  const side = useSideBySide();
   const t = useStrings();
   const { colors, typography, spacing } = useTheme();
   const today = todayIn(owner.timezone);
@@ -194,13 +196,13 @@ function DoseList({ owner, doses, medicines, photos }: DoseListProps) {
           ...(medicine ? stockNotes(medicine, today).map((note) => note.text) : []),
         ].join(', ')}
         onPress={() => openMedicine(dose.medicineId!)}>
-        <Card style={[styles.row, { gap: spacing.md }]}>
+        <Card style={[styles.row, { gap: spacing.md }, side.row]}>
           <MedicineArt
             shape={dose.shape}
             colour={dose.colour}
             photoUri={medicine && photos[medicine.id]}
           />
-          <View style={styles.fill}>
+          <View style={[styles.fill, side.words]}>
             <Text style={[typography.doseName, { color: colors.text }]}>
               {`${dose.medicine} · ${dose.doseText}`}
             </Text>

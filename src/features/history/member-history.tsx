@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { useSideBySide } from '@/components/use-large-text';
 import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -33,6 +34,7 @@ type Props = {
 
 /** One member's streaks and past days. Key it by group and member. */
 export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props) {
+  const side = useSideBySide('100%');
   const t = useStrings();
   const load = useCallback(
     () => fetchHistory(groupId, memberId, Date.now()),
@@ -99,8 +101,8 @@ export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props)
               <Card key={day.date}>
                 <Message style={typography.doseName}>{formatDay(day.date)}</Message>
                 {day.doses.map((dose) => (
-                  <View key={dose.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-                    <Message style={{ flex: 1 }}>
+                  <View key={dose.id} style={[{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }, side.row]}>
+                    <Message style={[{ flex: 1 }, side.words]}>
                       {`${formatTime(timeIn(timezone, dose.scheduledAt))} · ${dose.medicine} · ${dose.doseText}`}
                     </Message>
                     {dose.asNeeded ? (

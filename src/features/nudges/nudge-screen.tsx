@@ -2,6 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AccessibilityInfo, AppState, Linking, StyleSheet, View } from 'react-native';
 
+import { useSideBySide } from '@/components/use-large-text';
 import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -94,6 +95,7 @@ type ChannelsProps = { data: NudgeData; timezone: string; reload: () => Promise<
 type Note = { text: string; error?: boolean; retry?: boolean; sent?: boolean };
 
 function Channels({ data, timezone, reload }: ChannelsProps) {
+  const side = useSideBySide();
   const { dose, to, history } = data;
   const t = useStrings();
   const now = useNow(5_000);
@@ -161,9 +163,9 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
   return (
     <>
       <Card>
-        <View style={styles.dose}>
+        <View style={[styles.dose, side.row]}>
           <PillArt shape={dose.shape} colour={dose.colour} />
-          <View style={styles.fill}>
+          <View style={[styles.fill, side.words]}>
             <Message>{`${dose.medicine} · ${formatTime(timeIn(to.timezone, dose.scheduledAt))}`}</Message>
             {to.timezone !== timezone && (
               <Message tone="muted">{t.nudge.theirTime(to.name, to.timezone)}</Message>

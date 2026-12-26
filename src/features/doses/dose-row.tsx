@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, type HostInstance, StyleSheet, Text, View } from 'react-native';
 
+import { useSideBySide } from '@/components/use-large-text';
 import { strings, useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -55,6 +56,7 @@ type Problem = { message: string; retry?: { run: () => void; revision: number } 
  */
 export function DoseRow(props: Props) {
   const { owner, members, viewerId, now, onChanged, onQueueChanged, hero = false } = props;
+  const side = useSideBySide(hero ? '80%' : '70%');
   const t = useStrings();
   const { colors, typography, spacing } = useTheme();
   /** What this row last saved, shown until a reload catches up. */
@@ -211,13 +213,13 @@ export function DoseRow(props: Props) {
 
   const body = (
     <>
-      <View style={[styles.head, { gap: spacing.md }]}>
+      <View style={[styles.head, { gap: spacing.md }, side.row]}>
         {!hero && <PillArt shape={dose.shape} colour={dose.colour} />}
         <View
           ref={heading}
           accessible
           accessibilityLabel={`${hero ? `${statusLabel(dose.status)}, ` : ''}${time} · ${dose.medicine} · ${detail}`}
-          style={styles.words}>
+          style={[styles.words, side.words]}>
           {hero && (
             <Text style={[typography.overline, { color: onHero }]}>
               {dose.status === 'missed' ? t.dose.missedAt(time) : t.dose.nextUp(time)}

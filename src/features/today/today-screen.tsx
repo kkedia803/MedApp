@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useSideBySide } from '@/components/use-large-text';
 import { useStrings } from '@/i18n';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -68,6 +69,7 @@ export function TodayScreen() {
 }
 
 function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
+  const side = useSideBySide();
   const t = useStrings();
   const { data, failed, paused, queued, refresh, refreshQueue, reconnect } = useDoses(
     group.id,
@@ -191,7 +193,7 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
           {missed.map(({ member, dose }) => {
             const time = formatTime(timeIn(member.timezone, dose.scheduledAt));
             return (
-              <Card key={dose.id} style={[styles.missed, { backgroundColor: colors.missedSurface }]}>
+              <Card key={dose.id} style={[styles.missed, { backgroundColor: colors.missedSurface }, side.row]}>
                 <PillArt shape={dose.shape} colour={dose.colour} size={40} />
                 <Pressable
                   accessibilityRole="button"
@@ -202,7 +204,7 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
                       params: { memberId: member.userId, groupId: group.id },
                     })
                   }
-                  style={styles.fill}>
+                  style={[styles.fill, side.words]}>
                   <Text style={[typography.doseName, { color: colors.text }]}>{dose.medicine}</Text>
                   <Message tone="error" style={typography.caption}>
                     {t.today.missedLine(member.name, time)}
