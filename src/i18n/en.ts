@@ -600,6 +600,16 @@ export const en = {
     batteryHow: 'In the list, find MedApp and turn off battery optimisation for it.',
     didNotWork: "That didn't work. Try again.",
   },
+  widget: {
+    open: 'Open MedApp',
+    nothing: 'No doses coming up',
+    next: 'Next dose',
+    due: 'Due now',
+    count: (medicines: number) => `${medicines} medicine${s(medicines)}`,
+    settingsHeading: 'Home screen widget',
+    showNames: 'Show medicine names on widget',
+    showNamesHelp: 'Anyone who sees your home screen can read them.',
+  },
   notifications: {
     title: 'Medicine reminder',
     taken: 'Taken',

@@ -2,7 +2,7 @@
   "expo": {
     "name": "MedApp",
     "slug": "medapp",
-    "version": "1.2.0",
+    "version": "1.4.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "medapp",
@@ -62,6 +62,25 @@
           "cameraPermission": "MedApp uses the camera so you can take a photo of a medicine pack.",
           "photosPermission": false,
           "microphonePermission": false
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "NextDose",
+              "label": "MedApp: next dose",
+              "description": "Your next dose. Medicine names are hidden unless you turn them on.",
+              "minWidth": "180dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 3,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "widgetCategory": "not_keyguard",
+              "updatePeriodMillis": 1800000
+            }
+          ]
         }
       ]
     ],

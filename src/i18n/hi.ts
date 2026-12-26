@@ -580,6 +580,16 @@ export const hi: Strings = {
     batteryHow: 'सूची में MedApp ढूँढें और उसके लिए बैटरी ऑप्टिमाइज़ेशन बंद करें।',
     didNotWork: 'यह नहीं हो सका। फिर कोशिश करें।',
   },
+  widget: {
+    open: 'MedApp खोलें',
+    nothing: 'आगे कोई खुराक नहीं',
+    next: 'अगली खुराक',
+    due: 'अभी लेनी है',
+    count: (medicines) => `${medicines} ${medicines === 1 ? 'दवा' : 'दवाइयाँ'}`,
+    settingsHeading: 'होम स्क्रीन विजेट',
+    showNames: 'विजेट पर दवाओं के नाम दिखाएँ',
+    showNamesHelp: 'आपकी होम स्क्रीन देखने वाला कोई भी इन्हें पढ़ सकता है।',
+  },
   notifications: {
     title: 'दवा का रिमाइंडर',
     taken: 'ले ली',

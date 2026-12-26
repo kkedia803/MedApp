@@ -24,6 +24,12 @@ jest.mock('expo-notifications', () => ({
   setNotificationChannelAsync: jest.fn(async () => null),
   setNotificationHandler: jest.fn(),
 }));
+jest.mock('react-native-android-widget', () => ({
+  FlexWidget: 'FlexWidget',
+  TextWidget: 'TextWidget',
+  registerWidgetTaskHandler: jest.fn(),
+  requestWidgetUpdate: jest.fn(async () => {}),
+}));
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
 jest.mock('expo-background-task', () => ({
   BackgroundTaskResult: { Success: 1, Failed: 2 },

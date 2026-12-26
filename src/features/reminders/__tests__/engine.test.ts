@@ -14,6 +14,7 @@ import {
   syncReminders,
   undoDose,
 } from '../engine';
+import { readSnapshot } from '@/features/widget/store';
 import { en } from '@/i18n/en';
 import { onDosesChanged } from '../events';
 import { showWhileOpen } from '../notifications';
@@ -699,5 +700,43 @@ describe('stock and expiry alerts', () => {
 
     expect(stock(scheduled)).toEqual([]);
     expect(await AsyncStorage.getItem('medapp.reminders.stockAlerts')).toBeNull();
+  });
+});
+
+describe('the home screen widget', () => {
+  const stored = async () => (await readSnapshot())?.doses.map(({ id }) => id);
+
+  it('is given the coming doses, without names', async () => {
+    await syncReminders();
+
+    expect(await stored()).toEqual(['one']);
+    expect(JSON.stringify(await readSnapshot())).not.toContain(dose.medicine);
+  });
+
+  it('is kept up to date with reminders off', async () => {
+    await setReminders('rin', false);
+    await syncReminders();
+
+    expect(await stored()).toEqual(['one']);
+  });
+
+  it('loses a dose as soon as it is marked, and gets it back when withdrawn', async () => {
+    await syncReminders();
+    jest.mocked(setDoseStatus).mockResolvedValue({ result: 'retry' });
+    const seen = { id: 'one', revision: 0, scheduledAt: dose.scheduledAt, medicine: dose.medicine };
+
+    await markDose(seen, 'taken', 'rin');
+    expect(await stored()).toEqual([]);
+
+    await cancelQueuedMark(seen, 'rin');
+    expect(await stored()).toEqual(['one']);
+  });
+
+  it('is emptied on sign out', async () => {
+    await syncReminders();
+
+    await clearReminders();
+
+    expect(await readSnapshot()).toBeNull();
   });
 });

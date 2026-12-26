@@ -4,7 +4,6 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useStrings } from '@/i18n';
 import { Avatar } from '@/components/avatar';
 import { ListGroup, ListItem, ListRow } from '@/components/list-group';
 import { Message } from '@/components/message';
@@ -16,6 +15,8 @@ import { useGroups } from '@/features/groups/groups-provider';
 import { ReminderToggle } from '@/features/reminders/reminder-toggle';
 import { openNotificationSettings } from '@/features/reminders/system-settings';
 import { useNotificationPermission } from '@/features/reminders/use-notification-permission';
+import { WidgetSetting } from '@/features/widget/widget-setting';
+import { useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
 
 import { DeleteAccount } from './delete-account';
@@ -138,6 +139,8 @@ export function SettingsScreen() {
           />
         )}
       </ListGroup>
+
+      {profile && <WidgetSetting userId={profile.id} />}
 
       {profile && <LanguageSetting userId={profile.id} />}
 
