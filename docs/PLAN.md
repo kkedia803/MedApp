@@ -314,3 +314,12 @@ These override the text above where they differ.
 10. **Accepted for 1.2.0:** it counts as-needed doses in its totals, streak and week bars, and lists a
     taken one as that day's dose.
 11. English constants fixed at import become functions, so they follow a language change.
+
+### As built (differs from the text above)
+- Large text: rows let the badge or button wrap to its own line (`useSideBySide`) rather than stacking
+  every part.
+- The widget's name and description in Android's widget picker, and the camera permission text, are
+  English only: they come from `app.json`.
+- Changing the language inside the app rewrites waiting stock alerts too. Changing the phone's own
+  language rewrites dose reminders at the next sync, but not stock alerts already scheduled.
+

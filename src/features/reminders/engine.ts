@@ -89,6 +89,7 @@ async function taken({ data }: ActionTap): Promise<void> {
     ]);
   }
   await silence(doseId);
+  await changeWidget(userId, doseId).catch(() => {});
 
   const user = await currentUser();
   if (user.kind === 'user') await flush(user.id, new Map([[doseId, data]]));

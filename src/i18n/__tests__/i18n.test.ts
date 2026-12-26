@@ -61,6 +61,18 @@ it('says everything in both languages', () => {
   expect(shape(hi)).toEqual(shape(en));
 });
 
+it('leaves no text empty', () => {
+  const empty = (value: unknown, path = ''): string[] => {
+    if (typeof value === 'string') return value.trim() ? [] : [path];
+    if (value && typeof value === 'object') {
+      return Object.entries(value).flatMap(([key, each]) => empty(each, `${path}.${key}`));
+    }
+    return [];
+  };
+
+  expect([...empty(en), ...empty(hi)]).toEqual([]);
+});
+
 it.each([
   ['English', en],
   ['Hindi', hi],

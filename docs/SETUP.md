@@ -133,6 +133,27 @@ npx eas-cli update --channel production --environment production --message "What
 A change to native code (a new native package, `app.json`, permissions) needs a higher
 `version` in `app.json` and a new APK. The version also decides which APKs an update reaches.
 
+## Releasing 1.4.0
+
+In this order, because 1.4.0 needs the new columns and functions, while 1.2.0 keeps working with
+them. Migrations `20261226000001_repeat_kinds.sql` and `20261226000002_push_language.sql`; no new
+secrets.
+
+```sh
+npx supabase db push
+```
+
+```sh
+npx supabase functions deploy send-push
+```
+
+```sh
+npx eas-cli build --platform android --profile production
+```
+
+Install the APK over the old app on each phone. Do not publish this code as an update to 1.2.0:
+the widget is native code.
+
 # Setup: push notifications
 
 The server marks a dose **missed** 30 minutes after it is due, and 15 minutes later (time for

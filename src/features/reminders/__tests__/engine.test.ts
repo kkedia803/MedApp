@@ -732,6 +732,14 @@ describe('the home screen widget', () => {
     expect(await stored()).toEqual(['one']);
   });
 
+  it('loses a dose tapped as taken on its reminder', async () => {
+    await syncReminders();
+
+    await handleResponse(tap('taken'));
+
+    expect(await stored()).toEqual([]);
+  });
+
   it('is emptied on sign out', async () => {
     await syncReminders();
 
