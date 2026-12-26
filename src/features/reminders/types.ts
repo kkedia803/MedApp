@@ -21,9 +21,10 @@ export type ReminderData = {
 
 /**
  * `reminder` can be acted on. `snoozed` confirms a snooze until the repeat
- * replaces it. `notice` reports what happened to a tap and stays until swiped.
+ * replaces it. `notice` reports what happened to a tap and stays until swiped. `stock` is a
+ * low-stock or expiry alert, which belongs to no dose.
  */
-export type NotificationKind = 'reminder' | 'snoozed' | 'notice';
+export type NotificationKind = 'reminder' | 'snoozed' | 'notice' | 'stock';
 
 export type Snooze = {
   /** Snoozes used for this dose. */

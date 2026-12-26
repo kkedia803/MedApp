@@ -4,6 +4,7 @@ import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notificat
 import { formatTime, toTime } from '@/features/medicines/date-time';
 
 import { identifierFor, type Planned, type Presented } from './plan';
+import type { AlertKind } from './stock-alerts';
 import type { NotificationKind, ReminderData } from './types';
 
 // The only file that schedules or shows notifications.
@@ -13,6 +14,7 @@ export const SNOOZE_ACTION = 'snooze';
 
 const CHANNEL = 'dose-reminders';
 const QUIET_CHANNEL = 'reminder-updates';
+const STOCK_CHANNEL = 'stock-alerts';
 // Category ids must not contain ":" or "-".
 const CATEGORY = 'dose_reminder';
 const CATEGORY_NO_SNOOZE = 'dose_reminder_final';
@@ -52,6 +54,11 @@ export async function setUpNotifications(): Promise<void> {
   await Notifications.setNotificationChannelAsync(QUIET_CHANNEL, {
     name: 'Reminder updates',
     importance: AndroidImportance.LOW,
+    lockscreenVisibility,
+  });
+  await Notifications.setNotificationChannelAsync(STOCK_CHANNEL, {
+    name: 'Stock and expiry',
+    importance: AndroidImportance.DEFAULT,
     lockscreenVisibility,
   });
   await Notifications.setNotificationCategoryAsync(CATEGORY, [takenAction, snoozeAction]);
@@ -134,6 +141,31 @@ export async function showWithoutSnooze(data: ReminderData): Promise<void> {
       CATEGORY_NO_SNOOZE,
     ),
     trigger: { channelId: QUIET_CHANNEL },
+  });
+}
+
+const STOCK_TEXT = {
+  low: { title: 'Medicine running low', body: 'Open MedApp to check which one.' },
+  expiry: { title: 'Medicine expiry', body: 'A medicine is close to its expiry date.' },
+};
+
+/** A low-stock or expiry alert, at `fireAt` or at once. It names no medicine and no person. */
+export async function scheduleStockAlert(
+  kind: AlertKind,
+  identifier: string,
+  fireAt?: number,
+): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    identifier,
+    content: { ...STOCK_TEXT[kind], data: { kind: 'stock' } },
+    trigger:
+      fireAt === undefined
+        ? { channelId: STOCK_CHANNEL }
+        : {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: fireAt,
+            channelId: STOCK_CHANNEL,
+          },
   });
 }
 

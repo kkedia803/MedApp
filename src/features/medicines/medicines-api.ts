@@ -1,3 +1,4 @@
+import { withTimeout } from '@/features/reminders/dose-api';
 import { supabase } from '@/lib/supabase';
 
 import { type Look, lookOf } from './look';
@@ -112,6 +113,20 @@ export async function fetchMedicines(groupId: string): Promise<Medicine[]> {
     .select(COLUMNS)
     .eq('group_id', groupId)
     .order('name');
+  if (error) throw error;
+  return data.map(toMedicine);
+}
+
+/** The medicines whose stock and expiry this person is told about: theirs and ones they added. */
+export async function fetchAlertMedicines(userId: string): Promise<Medicine[]> {
+  const { data, error } = await withTimeout((signal) =>
+    supabase
+      .from('medicines')
+      .select(COLUMNS)
+      .eq('active', true)
+      .or(`for_user_id.eq.${userId},added_by.eq.${userId}`)
+      .abortSignal(signal),
+  );
   if (error) throw error;
   return data.map(toMedicine);
 }

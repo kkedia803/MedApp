@@ -13,6 +13,7 @@ import { doseIdOf, identifierFor, IMMINENT_MS, planReminders } from './plan';
 import { type ActionTap, readTap } from './response';
 import { MISSED_AFTER_MS, snoozeUntil } from './rules';
 import * as store from './store';
+import { forgetUnfiredStockAlerts, syncStockAlerts } from './stock-sync';
 import type { ReminderData } from './types';
 
 // Everything that changes reminders runs one at a time, so that a sync cannot
@@ -265,7 +266,10 @@ async function silenceAll(): Promise<void> {
 export function setReminders(userId: string, on: boolean): Promise<void> {
   return serially(async () => {
     await store.setRemindersOff(userId, !on);
-    if (!on) await silenceAll();
+    if (!on) {
+      await silenceAll();
+      await forgetUnfiredStockAlerts(userId);
+    }
   });
 }
 
@@ -296,6 +300,7 @@ export function syncReminders(): Promise<SyncResult | null> {
     await flush(user.id);
     if (await store.areRemindersOff(user.id)) {
       await silenceAll();
+      await forgetUnfiredStockAlerts(user.id);
       return { upcoming: false };
     }
 
@@ -332,6 +337,8 @@ export function syncReminders(): Promise<SyncResult | null> {
     await store.writeSnoozes(
       Object.fromEntries(Object.entries(snoozes).filter(([doseId]) => ids.has(doseId))),
     );
+    // Stock and expiry are extra: failing must not fail the reminders, and changes nothing.
+    await syncStockAlerts(user.id).catch(() => {});
     return { upcoming: doses.some((dose) => dose.status === 'pending' && dose.scheduledAt > now) };
   });
 }

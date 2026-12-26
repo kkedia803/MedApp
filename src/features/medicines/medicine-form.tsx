@@ -202,6 +202,8 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
           quantity: quantityChanged,
           expiryDate: expiryChanged,
         });
+        // Low-stock and expiry alerts follow these.
+        requestReminderSync();
       } catch {
         notes.push("Couldn't save the quantity or expiry date. Set them again by editing the medicine.");
       }

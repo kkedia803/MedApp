@@ -1,7 +1,7 @@
 // The notification and background libraries need a device. Tests that care
 // about a call replace these again in their own file.
 jest.mock('expo-notifications', () => ({
-  AndroidImportance: { LOW: 4, HIGH: 6 },
+  AndroidImportance: { LOW: 4, DEFAULT: 5, HIGH: 6 },
   AndroidNotificationVisibility: { PRIVATE: 2 },
   DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
   SchedulableTriggerInputTypes: { DATE: 'date' },

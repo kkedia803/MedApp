@@ -1,4 +1,4 @@
-import { readAlert } from '../alert';
+import { isStockAlert, readAlert } from '../alert';
 
 const response = (content: object) => ({
   actionIdentifier: 'default',
@@ -23,4 +23,11 @@ it.each([
   response({ data: { kind: 'reminder', doseId: 'dose-1' } }),
 ])('ignores anything else: %j', (other) => {
   expect(readAlert(other)).toBeNull();
+});
+
+it('knows a tapped low-stock or expiry alert', () => {
+  const response = { notification: { request: { content: { data: { kind: 'stock' } } } } };
+
+  expect(isStockAlert(response)).toBe(true);
+  expect(readAlert(response)).toBeNull();
 });

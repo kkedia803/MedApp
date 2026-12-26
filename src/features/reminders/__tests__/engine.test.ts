@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 
+import { fetchAlertMedicines } from '@/features/medicines/medicines-api';
+
 import { currentUser, fetchDoseState, fetchReminderDoses, setDoseStatus } from '../dose-api';
 import {
   cancelQueuedMark,
@@ -23,6 +25,9 @@ import type { ReminderData, ReminderDose } from '../types';
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+jest.mock('@/features/medicines/medicines-api', () => ({
+  fetchAlertMedicines: jest.fn(async () => []),
+}));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ uses24hourClock: true }] }));
 jest.mock('../dose-api', () => ({
   currentUser: jest.fn(),
@@ -642,5 +647,58 @@ describe('reminders turned off', () => {
     expect(scheduled.size).toBe(0);
     expect(await areRemindersOff('gone')).toBe(false);
     expect((await readQueue()).map((each) => each.userId)).toEqual(['ari']);
+  });
+});
+
+describe('stock and expiry alerts', () => {
+  const running = {
+    id: 'm', groupId: 'fern', forUserId: 'rin', addedBy: 'rin', name: 'Morning tablet',
+    doseText: '1 tablet', notes: null, startDate: '2029-01-01', endDate: null, active: true,
+    expiryDate: '2030-03-01', quantity: 2, photoKey: null,
+    schedules: [{ id: 's', time: '08:00', days: [] }],
+  };
+  const stock = (from: Map<string, Request>) =>
+    [...from].filter(([id]) => id.startsWith('stock-')).map(([, request]) => request.content);
+
+  beforeEach(() => jest.mocked(fetchAlertMedicines).mockReset().mockResolvedValue([running]));
+
+  it('come with a sync, naming no medicine, once', async () => {
+    await syncReminders();
+
+    expect(stock(shown)).toEqual([
+      { title: 'Medicine running low', body: 'Open MedApp to check which one.', data: { kind: 'stock' } },
+    ]);
+    expect(JSON.stringify([...stock(shown), ...stock(scheduled)])).not.toContain('Morning tablet');
+    expect(stock(scheduled)).toHaveLength(3);
+    shown.clear();
+    await syncReminders();
+    expect(stock(shown)).toEqual([]);
+  });
+
+  it('stop when reminders are turned off, and are planned again after', async () => {
+    await syncReminders();
+
+    await setReminders('rin', false);
+    expect(stock(scheduled)).toEqual([]);
+    await setReminders('rin', true);
+    await syncReminders();
+    expect(stock(scheduled)).toHaveLength(3);
+  });
+
+  it('keep what is there when medicines cannot be loaded', async () => {
+    await syncReminders();
+    jest.mocked(fetchAlertMedicines).mockRejectedValue(new Error('offline'));
+
+    expect(await syncReminders()).toEqual({ upcoming: true });
+    expect(stock(scheduled)).toHaveLength(3);
+  });
+
+  it('go on sign out', async () => {
+    await syncReminders();
+
+    await clearReminders();
+
+    expect(stock(scheduled)).toEqual([]);
+    expect(await AsyncStorage.getItem('medapp.reminders.stockAlerts')).toBeNull();
   });
 });
