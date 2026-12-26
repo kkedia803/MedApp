@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -9,7 +9,6 @@ import { EmptyState } from '@/components/empty-state';
 import { GradientCard } from '@/components/gradient-card';
 import { Message } from '@/components/message';
 import { Rise } from '@/components/motion';
-import { PillArt } from '@/components/pill-art';
 import { ProgressRing } from '@/components/progress-ring';
 import { Overline } from '@/components/section-heading';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -23,10 +22,15 @@ import { partOfDay } from '@/features/today/part-of-day';
 import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
-import { formatTime, timeIn } from './date-time';
+import { formatTime, timeIn, todayIn } from './date-time';
 import { FOOD_NOTES } from './look';
+import { MedicineArt } from './medicine-art';
 import { MedicineList, openMedicine } from './medicine-list';
+import type { Medicine } from './medicines-api';
+import { stockNotes } from './stock';
+import { StockNotes } from './stock-notes';
 import { useGroupMedicines } from './use-group-medicines';
+import { useMedicinePhotos } from './use-medicine-photos';
 
 export function MedicinesScreen() {
   return (
@@ -42,6 +46,16 @@ function GroupMedicines({ group }: { group: Group }) {
   const doses = useDoses(group.id, profile?.id ?? '').data?.doses;
   const now = useNow();
   const [filter, setFilter] = useState(profile?.id);
+  const photos = useMedicinePhotos(data?.medicines ?? []);
+
+  // A dose recorded on another phone (or here) changes the quantity: look again.
+  const doseState = (doses ?? []).map((dose) => `${dose.id}:${dose.status}`).join(',');
+  const seenDoses = useRef(doseState);
+  useEffect(() => {
+    if (seenDoses.current === doseState) return;
+    seenDoses.current = doseState;
+    reload();
+  }, [doseState, reload]);
 
   const problem = failed && (
     <>
@@ -86,7 +100,7 @@ function GroupMedicines({ group }: { group: Group }) {
       )}
 
       {today.length > 0 && <Summary owner={owner} doses={today} />}
-      {today.length > 0 && <DoseList owner={owner} doses={today} />}
+      {today.length > 0 && <DoseList owner={owner} doses={today} medicines={owned} photos={photos} />}
 
       {owned.length === 0 && !failed && (
         <EmptyState
@@ -144,8 +158,17 @@ function Summary({ owner, doses }: { owner: Member; doses: Dose[] }) {
   );
 }
 
-function DoseList({ owner, doses }: { owner: Member; doses: Dose[] }) {
+type DoseListProps = {
+  owner: Member;
+  doses: Dose[];
+  medicines: Medicine[];
+  /** Photo links by medicine id. */
+  photos: Record<string, string>;
+};
+
+function DoseList({ owner, doses, medicines, photos }: DoseListProps) {
   const { colors, typography, spacing } = useTheme();
+  const today = todayIn(owner.timezone);
   const rows: ReactNode[] = [];
   let part = '';
   for (const dose of doses) {
@@ -155,15 +178,23 @@ function DoseList({ owner, doses }: { owner: Member; doses: Dose[] }) {
       rows.push(<Overline key={`part ${part}`}>{part}</Overline>);
     }
     const food = dose.food && FOOD_NOTES[dose.food];
+    const medicine = medicines.find((candidate) => candidate.id === dose.medicineId);
     rows.push(
       <Pressable
         key={dose.id}
         accessibilityRole="button"
         accessibilityLabel={`Edit ${dose.medicine} for ${owner.name}, ${formatTime(clock)}`}
-        accessibilityHint={`${dose.doseText}${food ? `, ${food}` : ''}, ${dose.status}`}
+        accessibilityHint={[
+          `${dose.doseText}${food ? `, ${food}` : ''}, ${dose.status}`,
+          ...(medicine ? stockNotes(medicine, today).map((note) => note.text) : []),
+        ].join(', ')}
         onPress={() => openMedicine(dose.medicineId!)}>
         <Card style={[styles.row, { gap: spacing.md }]}>
-          <PillArt shape={dose.shape} colour={dose.colour} />
+          <MedicineArt
+            shape={dose.shape}
+            colour={dose.colour}
+            photoUri={medicine && photos[medicine.id]}
+          />
           <View style={styles.fill}>
             <Text style={[typography.doseName, { color: colors.text }]}>
               {`${dose.medicine} · ${dose.doseText}`}
@@ -171,6 +202,7 @@ function DoseList({ owner, doses }: { owner: Member; doses: Dose[] }) {
             <Message tone="muted" style={typography.caption}>
               {`${formatTime(clock)}${food ? ` · ${food}` : ''}`}
             </Message>
+            {medicine && <StockNotes medicine={medicine} today={today} />}
           </View>
           <StatusBadge status={dose.status} />
         </Card>

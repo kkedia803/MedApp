@@ -1,13 +1,19 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Button } from '@/components/button';
 import { ConfirmAction } from '@/components/confirm-action';
 
 import { type Group, leaveGroup } from './groups-api';
 
-type LeaveProps = { group: Group; onlyMember: boolean; onLeft: () => void };
+type LeaveProps = {
+  group: Group;
+  onlyMember: boolean;
+  onLeft: () => void;
+  /** The control that starts leaving, when it should not be a button. */
+  trigger?: (open: () => void) => ReactNode;
+};
 
-export function LeaveGroup({ group, onlyMember, onLeft }: LeaveProps) {
+export function LeaveGroup({ group, onlyMember, onLeft, trigger }: LeaveProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -29,6 +35,7 @@ export function LeaveGroup({ group, onlyMember, onLeft }: LeaveProps) {
   }
 
   if (!open) {
+    if (trigger) return trigger(() => setOpen(true));
     return <Button label={`Leave ${group.name}`} variant="destructive" onPress={() => setOpen(true)} />;
   }
 

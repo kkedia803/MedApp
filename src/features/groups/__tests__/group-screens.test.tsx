@@ -101,8 +101,8 @@ describe('tabs', () => {
   it('keeps Sign out in Settings', async () => {
     await open('/settings');
 
-    expect(await screen.findByText('Signed in as Rin')).toBeTruthy();
-    expect(await screen.findByText('Group · Fern family')).toBeTruthy();
+    expect(await screen.findByLabelText('Rin. Edit profile')).toBeTruthy();
+    expect(await screen.findByLabelText('Fern family, Manage')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
   });
 

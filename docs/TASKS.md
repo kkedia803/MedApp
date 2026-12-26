@@ -82,7 +82,7 @@ do not publish updates from `main` (they would not match any installed phone).
   name, fields, avatar, progress ring, bottom sheet, reduced-motion helper. Done: component tests.
 - [x] #21 [claude] after: #19. Database: medicine `shape`, `colour`, `food` (all optional). Done: pgTAP;
   types regenerated; reviewed before merge. ‖ #20
-  Built, tested and reviewed (20261213000006). Push it to `medapp-prod` before #29.
+  Built, tested and reviewed (20261213000006); pushed to `medapp-prod`.
 - [x] #22 [claude] after: #20. Today: week strip, day ring, next-up card, missed row, "taken" animation.
   Done: screen tests, including recording and undo.
 - [x] #23 [claude] after: #20. Family tab, person screen with week view, nudge sheet. Done: screen tests;
@@ -97,3 +97,22 @@ do not publish updates from `main` (they would not match any installed phone).
   Reviewed by Claude Opus (Codex was out of limit); findings fixed. #18 stays open, not made worse.
 - [ ] #29 [claude] after: #28. Build APK 1.1.0, install on a phone, publish a test update.
   Done: the user sees the new design and the update on their phone.
+
+## 9. Photo, expiry, stock and settings (docs/PLAN.md, "Medicine photo, expiry and stock")
+Branch `claude/medicine-photo-stock`. Version 1.2.0 (new native modules). Do not publish updates
+from this branch to 1.1.0 phones. Nothing here touches `medapp-prod` until you say so.
+
+- [x] #30 [claude] Database: `expiry_date`, `quantity`, `photo_key`; `doses.quantity_used`; deduction and
+  restore in `set_dose_status`; `set_medicine_stock`, `set_medicine_photo`; photo purge queue.
+  Done: pgTAP for deduction (1, 2, decimals, floor at 0, undo, skip, repeat), privileges, purge queue.
+- [x] #31 [claude] after: #30. Edge Function `medicine-photo` on a private Supabase bucket (upload, view links, delete, purge).
+  Done: Jest tests of the logic; end-to-end check against local Supabase Storage.
+- [x] #32 [claude] after: #30. App: expiry date and quantity in the medicine form, shown on the
+  the Medicines tab (not the Today tab) (stock is changed in the edit form; no separate sheet). Done: form and screen tests.
+- [x] #33 [claude] after: #30, #31. App: take or choose a photo, shrink, upload, show, replace, remove.
+  Done: tests; works on the emulator against the local S3 server.
+- [x] #34 [any] Settings redone as a compact list. Done: screen tests; checked in light and dark.
+- [x] #35 [claude] after: #30-#34. Phase review, all checks, emulator check, docs.
+- [x] #36 [claude, after your OK] Deploy `medicine-photo`, set its secret, push the migration to `medapp-prod`,
+  build APK 1.2.0 (steps in docs/SETUP.md).
+

@@ -30,6 +30,32 @@ jest.mock('expo-background-task', () => ({
   registerTaskAsync: jest.fn(async () => {}),
 }));
 jest.mock('expo-intent-launcher', () => ({ startActivityAsync: jest.fn(async () => ({})) }));
+// The camera, the gallery and the image editor need a device; tests that care replace these.
+jest.mock('expo-image-picker', () => ({
+  launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+  requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
+}));
+jest.mock('expo-image-manipulator', () => {
+  const image = {
+    resize: jest.fn(() => image),
+    renderAsync: jest.fn(async () => ({
+      saveAsync: jest.fn(async () => ({ uri: 'file:///prepared.jpg', width: 1, height: 1 })),
+    })),
+  };
+  return {
+    ImageManipulator: { manipulate: jest.fn(() => image) },
+    SaveFormat: { JPEG: 'jpeg' },
+  };
+});
+// The photo calls need a server; a test that cares about one replaces it again.
+jest.mock('@/features/medicines/photo-api', () => ({
+  MAX_SIDE: 1024,
+  preparePhoto: jest.fn(async () => 'file:///prepared.jpg'),
+  uploadPhoto: jest.fn(async () => {}),
+  removePhoto: jest.fn(async () => {}),
+  fetchPhotoLinks: jest.fn(async () => ({})),
+}));
 // Signed-in screens would otherwise register this device, an extra server call.
 jest.mock('@/features/push/push-token', () => ({
   registerPushToken: jest.fn(async () => {}),

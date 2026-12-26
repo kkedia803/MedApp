@@ -52,6 +52,8 @@ it('allows one day only, and days that are not kept when every day is chosen', (
     notes: '',
     startDate: '2026-12-12',
     endDate: '2026-12-12',
+    quantity: null,
+    expiryDate: null,
     schedules: [
       { id: null, time: '08:00', days: [] },
       { id: null, time: '20:00', days: [1, 7] },
@@ -71,6 +73,9 @@ it('keeps the schedule ids and weekday sets of a stored medicine', () => {
     startDate: '2026-01-01',
     endDate: null,
     active: true,
+    expiryDate: null,
+    quantity: null,
+    photoKey: null,
     schedules: [
       { id: 's1', time: '08:00', days: [1, 2, 3, 4, 5, 6, 7] },
       { id: 's2', time: '20:00', days: [] },
@@ -106,4 +111,39 @@ it('writes dates, times and schedules as people read them', () => {
     ),
   ).toBe('Daily at 8:00 AM and 8:00 PM · Mon, Thu at 1:00 PM');
   expect(describeSchedules([], false)).toBe('No times set');
+});
+
+describe('quantity', () => {
+  const quantityOf = (typed: string) => validateMedicine({ ...filled(), quantity: typed });
+
+  it.each([
+    ['', null],
+    ['  ', null],
+    ['30', 30],
+    ['2.5', 2.5],
+    ['2,5', 2.5],
+    [' 12 ', 12],
+    ['0', 0],
+    ['99999', 99999],
+  ])('reads "%s" as %s', (typed, expected) => {
+    expect(quantityOf(typed).input?.quantity).toBe(expected);
+  });
+
+  it.each(['abc', '-1', '1.234', '100000', '1e3', '1,2,3', '2 tablets'])('refuses "%s"', (typed) => {
+    expect(quantityOf(typed).errors).toEqual({ quantity: 'Enter a number such as 30 or 2.5.' });
+  });
+
+  it('shows a stored quantity without stray zeros, and none as empty', () => {
+    const stored = (quantity: number | null) =>
+      storedValues({
+        id: 'm1', groupId: 'g', forUserId: 'ari', addedBy: 'ari', name: 'A', doseText: '1',
+        notes: null, startDate: '2026-12-12', endDate: null, active: true, expiryDate: '2027-03-01',
+        quantity, photoKey: null, schedules: [],
+      });
+
+    expect(stored(12.5).quantity).toBe('12.5');
+    expect(stored(30).quantity).toBe('30');
+    expect(stored(null).quantity).toBe('');
+    expect(stored(1).expiryDate).toBe('2027-03-01');
+  });
 });

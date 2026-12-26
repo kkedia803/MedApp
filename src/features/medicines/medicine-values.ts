@@ -1,5 +1,6 @@
 import type { Look } from './look';
 import type { Medicine, MedicineInput } from './medicines-api';
+import { formatQuantity } from './stock';
 
 /** One row of the schedule picker. `key` tells rows apart while editing. */
 export type TimeValues = {
@@ -17,6 +18,9 @@ export type MedicineValues = Look & {
   notes: string;
   startDate: string;
   endDate: string | null;
+  /** As typed; empty means not counted. */
+  quantity: string;
+  expiryDate: string | null;
   times: TimeValues[];
 };
 
@@ -24,6 +28,7 @@ export type MedicineErrors = {
   name?: string;
   doseText?: string;
   endDate?: string;
+  quantity?: string;
   /** By the row's key. */
   times?: Record<string, { time?: string; days?: string }>;
 };
@@ -43,6 +48,8 @@ export function newValues(forUserId: string, startDate: string): MedicineValues 
     notes: '',
     startDate,
     endDate: null,
+    quantity: '',
+    expiryDate: null,
     times: [emptyTime()],
   };
 }
@@ -65,6 +72,8 @@ export function storedValues(medicine: Medicine): MedicineValues {
     ...(medicine.food && { food: medicine.food }),
     startDate: medicine.startDate,
     endDate: medicine.endDate,
+    quantity: medicine.quantity === null ? '' : formatQuantity(medicine.quantity),
+    expiryDate: medicine.expiryDate,
     times: times.length > 0 ? times : [emptyTime()],
   };
 }
@@ -80,6 +89,14 @@ export function validateMedicine(
   if (!doseText) errors.doseText = 'Enter the dose, for example 1 tablet.';
   if (values.endDate && values.endDate < values.startDate) {
     errors.endDate = 'Choose an end date on or after the start date.';
+  }
+
+  // "30", "2.5" or "2,5": a count of up to 99999 with at most two decimals.
+  let quantity: number | null = null;
+  const typed = values.quantity.trim().replace(',', '.');
+  if (typed) {
+    if (/^\d{1,5}(\.\d{1,2})?$/.test(typed) && Number(typed) <= 99999) quantity = Number(typed);
+    else errors.quantity = 'Enter a number such as 30 or 2.5.';
   }
 
   const seen = new Set<string>();
@@ -112,6 +129,8 @@ export function validateMedicine(
       notes: values.notes.trim(),
       startDate: values.startDate,
       endDate: values.endDate,
+      quantity,
+      expiryDate: values.expiryDate,
       schedules,
       ...(values.shape && { shape: values.shape }),
       ...(values.colour && { colour: values.colour }),

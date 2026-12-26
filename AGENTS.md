@@ -49,6 +49,8 @@ publishable key from `npx supabase status` into `EXPO_PUBLIC_SUPABASE_PUBLISHABL
 - `src/theme/`: design tokens (task #2, see `docs/DESIGN.md`).
 - `assets/`: app icon and splash images.
 - `supabase/`: `config.jsonc`, migrations, Edge Functions; `supabase/tests/` holds pgTAP tests.
+  `supabase/functions/medicine-photo/` stores medicine photos in a private Supabase Storage bucket
+  (docs/SETUP.md, "Medicine photos"); its logic is in `handler.ts` and tested with Jest.
 
 ## Conventions
 - TypeScript strict; no `any` without a reason.

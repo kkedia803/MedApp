@@ -6,7 +6,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Message } from '@/components/message';
-import { PillArt } from '@/components/pill-art';
 import { Overline } from '@/components/section-heading';
 import { useAuth } from '@/features/auth/auth-provider';
 import type { Member } from '@/features/groups/groups-api';
@@ -14,7 +13,11 @@ import { useTheme } from '@/theme/use-theme';
 
 import { describeSchedules, formatDate, todayIn } from './date-time';
 import { FOOD_NOTES } from './look';
+import { MedicineArt } from './medicine-art';
 import type { Medicine } from './medicines-api';
+import { stockNotes } from './stock';
+import { StockNotes } from './stock-notes';
+import { useMedicinePhotos } from './use-medicine-photos';
 
 /** The adder's name, or a fallback once they are no longer in the group. */
 export function adderName(addedBy: string | null, members: Member[]): string {
@@ -38,8 +41,15 @@ export function MedicineList({ medicines, owner, members, hidden, heading }: Pro
   const [showStopped, setShowStopped] = useState(false);
   const current = medicines.filter((medicine) => medicine.active && !hidden?.has(medicine.id));
   const stopped = medicines.filter((medicine) => !medicine.active);
+  const photos = useMedicinePhotos(medicines);
   const row = (medicine: Medicine) => (
-    <MedicineRow key={medicine.id} medicine={medicine} owner={owner} members={members} />
+    <MedicineRow
+      key={medicine.id}
+      medicine={medicine}
+      owner={owner}
+      members={members}
+      photoUri={photos[medicine.id]}
+    />
   );
 
   return (
@@ -62,12 +72,13 @@ export function MedicineList({ medicines, owner, members, hidden, heading }: Pro
   );
 }
 
-type RowProps = { medicine: Medicine; owner: Member; members: Member[] };
+type RowProps = { medicine: Medicine; owner: Member; members: Member[]; photoUri?: string };
 
-function MedicineRow({ medicine, owner, members }: RowProps) {
+function MedicineRow({ medicine, owner, members, photoUri }: RowProps) {
   const { profile } = useAuth();
   const { colors, typography, spacing } = useTheme();
   const today = todayIn(owner.timezone);
+  const stock = stockNotes(medicine, today);
   const food = medicine.food && FOOD_NOTES[medicine.food];
   const schedule = describeSchedules(medicine.schedules);
   const small = (text: string) => (
@@ -78,7 +89,7 @@ function MedicineRow({ medicine, owner, members }: RowProps) {
 
   const card = (
     <Card style={[styles.row, { gap: spacing.md }]}>
-      <PillArt shape={medicine.shape} colour={medicine.colour} />
+      <MedicineArt shape={medicine.shape} colour={medicine.colour} photoUri={photoUri} />
       <View style={styles.fill}>
         <Text style={[typography.doseName, { color: colors.text }]}>
           {`${medicine.name} · ${medicine.doseText}`}
@@ -86,6 +97,7 @@ function MedicineRow({ medicine, owner, members }: RowProps) {
         {!medicine.active && small('Stopped')}
         {small(schedule)}
         {food && small(food)}
+        <StockNotes medicine={medicine} today={today} />
         {owner.timezone !== profile?.timezone && small(`Times are in ${owner.timezone}.`)}
         {medicine.startDate > today && small(`Starts ${formatDate(medicine.startDate)}`)}
         {medicine.endDate &&
@@ -110,7 +122,9 @@ function MedicineRow({ medicine, owner, members }: RowProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Edit ${medicine.name} for ${owner.name}`}
-      accessibilityHint={`${medicine.doseText}, ${schedule}${food ? `, ${food}` : ''}`}
+      accessibilityHint={[medicine.doseText, schedule, food, ...stock.map((note) => note.text)]
+        .filter(Boolean)
+        .join(', ')}
       onPress={() => openMedicine(medicine.id)}>
       {card}
     </Pressable>

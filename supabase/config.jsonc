@@ -459,8 +459,13 @@
   },
 
   // Called only by the database, which sends a shared secret instead of a user's token.
+  // medicine-photo is also called by the app; it checks the user's sign-in itself, because
+  // the database's calls (to delete files) carry none.
   "functions": {
     "send-push": {
+      "verify_jwt": false
+    },
+    "medicine-photo": {
       "verify_jwt": false
     }
   },

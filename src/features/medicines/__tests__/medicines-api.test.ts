@@ -31,6 +31,8 @@ const input: MedicineInput = {
   notes: '',
   startDate: '2026-12-12',
   endDate: null,
+  quantity: null,
+  expiryDate: null,
   schedules: [
     { id: 's1', time: '08:00', days: [] },
     { id: null, time: '20:00', days: [1, 3] },
@@ -95,6 +97,9 @@ it('reads a medicine with its times in order', async () => {
       start_date: '2026-12-12',
       end_date: null,
       active: true,
+      expiry_date: '2027-03-01',
+      quantity: '12.50',
+      photo_key: null,
       schedules: [
         { id: 's2', time_of_day: '20:00:00', days_of_week: [3, 1] },
         { id: 's1', time_of_day: '08:00:00', days_of_week: [] },
@@ -106,6 +111,9 @@ it('reads a medicine with its times in order', async () => {
     groupId: 'fern',
     forUserId: 'ari',
     addedBy: null,
+    quantity: 12.5,
+    expiryDate: '2027-03-01',
+    photoKey: null,
     schedules: [
       { id: 's1', time: '08:00', days: [] },
       { id: 's2', time: '20:00', days: [1, 3] },

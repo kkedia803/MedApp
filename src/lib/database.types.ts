@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "doses": {
                   Row: {
-                    "acted_at": string | null,"acted_by": string | null,"for_user_id": string,"group_id": string,"id": string,"local_date": string | null,"medicine_id": string,"revision": number,"schedule_id": string | null,"scheduled_at": string,"status": string
+                    "acted_at": string | null,"acted_by": string | null,"for_user_id": string,"group_id": string,"id": string,"local_date": string | null,"medicine_id": string,"quantity_used": number | null,"revision": number,"schedule_id": string | null,"scheduled_at": string,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "acted_at"?: string | null,"acted_by"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"local_date"?: string | null,"medicine_id": string,"revision"?: number,"schedule_id"?: string | null,"scheduled_at": string,"status"?: string
+                    "acted_at"?: string | null,"acted_by"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"local_date"?: string | null,"medicine_id": string,"quantity_used"?: number | null,"revision"?: number,"schedule_id"?: string | null,"scheduled_at": string,"status"?: string
                   }
                   Update: {
-                    "acted_at"?: string | null,"acted_by"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"local_date"?: string | null,"medicine_id"?: string,"revision"?: number,"schedule_id"?: string | null,"scheduled_at"?: string,"status"?: string
+                    "acted_at"?: string | null,"acted_by"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"local_date"?: string | null,"medicine_id"?: string,"quantity_used"?: number | null,"revision"?: number,"schedule_id"?: string | null,"scheduled_at"?: string,"status"?: string
                   }
                   Relationships: [
                     {
@@ -111,14 +111,14 @@ isOneToOne: false
                   ]
                 },"medicines": {
                   Row: {
-                    "active": boolean,"added_by": string | null,"colour": string | null,"dose_text": string,"end_date": string | null,"food": string | null,"for_user_id": string,"group_id": string,"id": string,"name": string,"notes": string | null,"shape": string | null,"start_date": string
+                    "active": boolean,"added_by": string | null,"colour": string | null,"dose_text": string,"end_date": string | null,"expiry_date": string | null,"food": string | null,"for_user_id": string,"group_id": string,"id": string,"name": string,"notes": string | null,"photo_key": string | null,"quantity": number | null,"shape": string | null,"start_date": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text": string,"end_date"?: string | null,"food"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"name": string,"notes"?: string | null,"shape"?: string | null,"start_date": string
+                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text": string,"end_date"?: string | null,"expiry_date"?: string | null,"food"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"name": string,"notes"?: string | null,"photo_key"?: string | null,"quantity"?: number | null,"shape"?: string | null,"start_date": string
                   }
                   Update: {
-                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text"?: string,"end_date"?: string | null,"food"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"shape"?: string | null,"start_date"?: string
+                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text"?: string,"end_date"?: string | null,"expiry_date"?: string | null,"food"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"photo_key"?: string | null,"quantity"?: number | null,"shape"?: string | null,"start_date"?: string
                   }
                   Relationships: [
                     {
@@ -242,6 +242,11 @@ isOneToOne: false
             "add_medicine":
 { Args: { "p_colour"?: string,"p_dose_text": string,"p_end_date"?: string,"p_food"?: string,"p_for_user_id": string,"p_group_id": string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_shape"?: string,"p_start_date": string }; Returns: undefined
                            },
+"claim_photo_purges":
+{ Args: { "p_limit"?: number }; Returns: {
+              "id": number,"photo_key": string
+            }[]
+                           },
 "claim_pushes":
 { Args: { "p_limit"?: number }; Returns: {
               "dose_id": string,"group_id": string,"id": number,"kind": string,"token": string
@@ -278,6 +283,9 @@ isOneToOne: false
 "delete_account":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"finish_photo_purges":
+{ Args: { "p_done": (number)[] }; Returns: undefined
+                           },
 "finish_pushes":
 { Args: { "p_dead_tokens"?: (string)[],"p_done": (number)[] }; Returns: undefined
                            },
@@ -296,6 +304,9 @@ isOneToOne: false
 "remove_member":
 { Args: { "p_group_id": string,"p_user_id": string }; Returns: undefined
                            },
+"reserve_photo_upload":
+{ Args: { "p_photo_key": string }; Returns: undefined
+                           },
 "send_nudge":
 { Args: { "p_dose_id": string }; Returns: {
               "next_at": string,"result": string
@@ -310,6 +321,7 @@ isOneToOne: false
 "id": string,
 "local_date": string | null,
 "medicine_id": string,
+"quantity_used": number | null,
 "revision": number,
 "schedule_id": string | null,
 "scheduled_at": string,
@@ -321,6 +333,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"set_medicine_photo":
+{ Args: { "p_medicine_id": string,"p_photo_key": string,"p_user_id": string }; Returns: undefined
+                           },
+"set_medicine_stock":
+{ Args: { "p_expiry_date": string,"p_medicine_id": string,"p_quantity": number,"p_set_expiry"?: boolean,"p_set_quantity"?: boolean }; Returns: undefined
+                           },
 "update_medicine":
 { Args: { "p_colour"?: string,"p_dose_text": string,"p_end_date"?: string,"p_food"?: string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_shape"?: string,"p_start_date": string }; Returns: undefined
                            }

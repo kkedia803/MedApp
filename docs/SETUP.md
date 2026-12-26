@@ -223,6 +223,45 @@ and one of those images may not exist.
 For EAS Build (task #15): the build needs `google-services.json` as a file environment
 variable, because git ignores it.
 
+## Medicine photos
+
+Photos of a medicine pack live in a **private** Supabase Storage bucket, `medicine-photos`, which
+the migration creates (private, JPEG only, 1 MB a file). The app cannot reach it: the Edge
+Function `medicine-photo` checks that the person is in the medicine's group, stores the file, and
+hands out links that stop working after an hour. Why not Cloudflare R2 or Cloudinary:
+docs/PLAN.md, "Medicine photo, expiry and stock". No account, card or storage key is needed. The
+free plan holds about 1 GB.
+
+On `medapp-prod`, **before installing APK 1.2.0**:
+
+1. Push the migrations (the new columns and the bucket).
+2. Make a shared secret (it lets the database ask the function to delete old files) and deploy:
+
+   ```sh
+   npx supabase secrets set PHOTO_FUNCTION_SECRET=<a new openssl rand -hex 32>
+   npx supabase functions deploy medicine-photo
+   ```
+
+3. In the dashboard's **SQL Editor**:
+
+   ```sql
+   select vault.create_secret('https://<project ref>.supabase.co/functions/v1/medicine-photo',
+     'photo_function_url');
+   select vault.create_secret('<the same PHOTO_FUNCTION_SECRET>', 'photo_function_secret');
+   ```
+
+   Every 10 minutes the database then deletes files that were replaced, removed, or left behind
+   by a deleted medicine or account.
+4. Check it: add a photo to a medicine in the app; it shows in the list. Remove it; within about
+   ten minutes the file is gone from **Storage > medicine-photos**.
+
+**Locally,** put a made-up `PHOTO_FUNCTION_SECRET` (at least 32 characters) in
+`supabase/functions/.env` (git-ignored), then:
+
+```sh
+npx supabase functions serve medicine-photo --env-file supabase/functions/.env --no-verify-jwt
+```
+
 ## Check that it works
 
 Use two phones or emulators with Google Play, signed in as two members of one group. Leave one

@@ -18,6 +18,12 @@ export type Medicine = Look & {
   startDate: string;
   endDate: string | null;
   active: boolean;
+  /** "YYYY-MM-DD", or null when none was entered. */
+  expiryDate: string | null;
+  /** What is left, in whatever the dose counts; null when not counted. */
+  quantity: number | null;
+  /** The photo's name in storage. Shown through the medicine-photo function. */
+  photoKey: string | null;
   schedules: Schedule[];
 };
 
@@ -27,12 +33,15 @@ export type MedicineInput = Look & {
   notes: string;
   startDate: string;
   endDate: string | null;
+  /** Saved by setMedicineStock, not by add or update. */
+  quantity: number | null;
+  expiryDate: string | null;
   /** `id` is null for a time that was just added. */
   schedules: { id: string | null; time: string; days: number[] }[];
 };
 
 const COLUMNS =
-  'id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active, shape, colour, food, schedules(id, time_of_day, days_of_week)';
+  'id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active, shape, colour, food, expiry_date, quantity, photo_key, schedules(id, time_of_day, days_of_week)';
 
 type Row = {
   id: string;
@@ -48,6 +57,9 @@ type Row = {
   shape?: string | null;
   colour?: string | null;
   food?: string | null;
+  expiry_date: string | null;
+  quantity: number | string | null;
+  photo_key: string | null;
   schedules: { id: string; time_of_day: string; days_of_week: number[] }[];
 };
 
@@ -63,6 +75,9 @@ function toMedicine(row: Row): Medicine {
     startDate: row.start_date,
     endDate: row.end_date,
     active: row.active,
+    expiryDate: row.expiry_date,
+    quantity: row.quantity === null ? null : Number(row.quantity),
+    photoKey: row.photo_key,
     ...lookOf(row),
     schedules: row.schedules
       .map((schedule) => ({
@@ -145,6 +160,27 @@ export async function addMedicine(
 
 export async function updateMedicine(id: string, input: MedicineInput): Promise<void> {
   const { error } = await supabase.rpc('update_medicine', { p_medicine_id: id, ...toArgs(input) });
+  if (error) throw error;
+}
+
+/**
+ * Sets both exactly: null clears one. Call it only when one changed, so that saving an
+ * edit does not overwrite a quantity that doses have taken down meanwhile.
+ */
+export async function setMedicineStock(
+  id: string,
+  quantity: number | null,
+  expiryDate: string | null,
+  /** Which of the two to write; the other is left as the database has it. */
+  set: { quantity: boolean; expiryDate: boolean } = { quantity: true, expiryDate: true },
+): Promise<void> {
+  const { error } = await supabase.rpc('set_medicine_stock', {
+    p_medicine_id: id,
+    p_quantity: quantity as number,
+    p_expiry_date: expiryDate as string,
+    p_set_quantity: set.quantity,
+    p_set_expiry: set.expiryDate,
+  });
   if (error) throw error;
 }
 

@@ -5,6 +5,7 @@ import { Button } from '../button';
 import { Chip } from '../chip';
 import { Choice } from '../choice';
 import { ConfirmAction } from '../confirm-action';
+import { ListGroup, ListRow } from '../list-group';
 import { Rise } from '../motion';
 import { Title } from '../title';
 
@@ -72,4 +73,32 @@ it('shows the end state at once when animations are removed', async () => {
   );
 
   expect(screen.getByText('Here')).toBeVisible();
+});
+
+it('reads a row as one button and lets a danger row be pressed', async () => {
+  const open = jest.fn();
+  const out = jest.fn();
+  await render(
+    <ListGroup>
+      <ListRow label="Demo family" value="Manage" icon="group" onPress={open} />
+      {false}
+      <ListRow label="Delete account" tone="danger" chevron={false} onPress={out} />
+    </ListGroup>,
+  );
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Demo family, Manage' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete account' }));
+
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(out).toHaveBeenCalledTimes(1);
+});
+
+it('does not press a busy row', async () => {
+  const press = jest.fn();
+  await render(<ListRow label="Signing out…" busy chevron={false} onPress={press} />);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Signing out…' }));
+
+  expect(press).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Signing out…' })).toBeDisabled();
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Button } from '@/components/button';
 import { ConfirmAction } from '@/components/confirm-action';
@@ -11,7 +11,14 @@ import { forgetAccount } from './forget-account';
 const WARNING =
   "Delete your account and its data? This permanently deletes your profile, your medicines and your dose history, and you leave all your groups. A group with no one else in it is deleted. Medicines and dose records you added for others stay, without your name. This can't be undone.";
 
-export function DeleteAccount({ userId }: { userId: string }) {
+export function DeleteAccount({
+  userId,
+  trigger,
+}: {
+  userId: string;
+  /** The control that starts deleting, when it should not be a button. */
+  trigger?: (open: () => void) => ReactNode;
+}) {
   const { signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,6 +53,7 @@ export function DeleteAccount({ userId }: { userId: string }) {
   }
 
   if (!open) {
+    if (trigger) return trigger(() => setOpen(true));
     return <Button label="Delete account" variant="destructive" onPress={() => setOpen(true)} />;
   }
 

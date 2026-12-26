@@ -54,6 +54,7 @@ $$, $$ values
   ('remove_member(uuid,uuid)'),
   ('send_nudge(uuid)'),
   ('set_dose_status(uuid,text,integer,timestamp with time zone)'),
+  ('set_medicine_stock(uuid,numeric,date,boolean,boolean)'),
   ('update_medicine(uuid,text,text,date,jsonb,date,text,text,text,text)')
 $$, 'signed-in users can execute only these functions');
 
@@ -73,12 +74,12 @@ select results_eq($$
       else has_any_column_privilege('authenticated', c.oid, op.name) end
   order by c.relname::text collate "C", op.n
 $$, $$ values
-  ('doses', 'select', 'id,medicine_id,group_id,for_user_id,scheduled_at,status,acted_at,acted_by,revision,schedule_id,local_date'),
+  ('doses', 'select', 'id,medicine_id,group_id,for_user_id,scheduled_at,status,acted_at,acted_by,revision,schedule_id,local_date,quantity_used'),
   ('group_invites', 'select', 'code,group_id,created_by,expires_at,max_uses,uses'),
   ('group_invites', 'delete', '*'),
   ('group_members', 'select', 'group_id,user_id,role,joined_at'),
   ('groups', 'select', 'id,name,created_by,created_at'),
-  ('medicines', 'select', 'id,group_id,for_user_id,added_by,name,dose_text,notes,start_date,end_date,active,shape,colour,food'),
+  ('medicines', 'select', 'id,group_id,for_user_id,added_by,name,dose_text,notes,start_date,end_date,active,shape,colour,food,expiry_date,quantity,photo_key'),
   ('medicines', 'insert', 'id,group_id,for_user_id,name,dose_text,notes,start_date,end_date,active,shape,colour,food'),
   ('medicines', 'update', 'name,dose_text,notes,start_date,end_date,active,shape,colour,food'),
   ('nudges', 'select', 'id,dose_id,from_user_id,to_user_id,channel,created_at'),

@@ -51,4 +51,5 @@ supabase/.temp/
 supabase/.branches/
 
 # Third-party design references: never committed or uploaded
-assets/ref/
+# Either case: Expo's upload matches names exactly, unlike git on a Mac.
+assets/[Rr]ef/

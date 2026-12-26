@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
+import * as ImagePicker from 'expo-image-picker';
 import { Alert, BackHandler } from 'react-native';
 
 import { fetchDoses } from '@/features/doses/doses-api';
@@ -14,9 +15,12 @@ import {
   fetchMedicine,
   fetchMedicines,
   type Medicine,
+  setMedicineStock,
   stopMedicine,
   updateMedicine,
 } from '../medicines-api';
+import { PhotoError } from '../photo-error';
+import { removePhoto, uploadPhoto } from '../photo-api';
 
 // The real routes, signed in as Rin, with the database and Android pickers replaced.
 
@@ -54,6 +58,7 @@ jest.mock('../medicines-api', () => ({
   fetchMedicine: jest.fn(),
   addMedicine: jest.fn(),
   updateMedicine: jest.fn(),
+  setMedicineStock: jest.fn(),
   stopMedicine: jest.fn(),
   newMedicineId: () => 'new-id',
 }));
@@ -73,6 +78,9 @@ const tablet: Medicine = {
   startDate: '2026-01-01',
   endDate: null,
   active: true,
+  expiryDate: null,
+  quantity: null,
+  photoKey: null,
   schedules: [
     { id: 's1', time: '08:00', days: [] },
     { id: 's2', time: '20:00', days: [1, 4] },
@@ -103,6 +111,9 @@ beforeEach(async () => {
   jest.mocked(addMedicine).mockReset().mockResolvedValue();
   jest.mocked(updateMedicine).mockReset().mockResolvedValue();
   jest.mocked(stopMedicine).mockReset().mockResolvedValue();
+  jest.mocked(setMedicineStock).mockReset().mockResolvedValue();
+  jest.mocked(uploadPhoto).mockReset().mockResolvedValue();
+  jest.mocked(removePhoto).mockReset().mockResolvedValue();
 });
 
 const open = (initialUrl: string) => renderRouter('./app', { initialUrl });
@@ -246,7 +257,8 @@ describe('adding a medicine', () => {
     await pick(at(9));
     await press('Continue');
 
-    expect(screen.getByText('None')).toBeTruthy();
+    // The end date and the expiry date.
+    expect(screen.getAllByText('None')).toHaveLength(2);
     expect(screen.getByText('Everyone in Fern family can see this medicine.')).toBeTruthy();
   });
 
@@ -328,6 +340,8 @@ describe('adding a medicine', () => {
     expect(syncReminders).toHaveBeenCalled();
 
     expect(addMedicine).toHaveBeenCalledWith('new-id', 'fern', 'ari', {
+      quantity: null,
+      expiryDate: null,
       name: 'Night tablet',
       doseText: '2 tablets',
       notes: 'With water',
@@ -457,6 +471,8 @@ describe('editing a medicine', () => {
       notes: '',
       startDate: '2026-01-01',
       endDate: null,
+      quantity: null,
+      expiryDate: null,
       schedules: [{ id: 's1', time: '10:15', days: [] }],
     });
     expect(addMedicine).not.toHaveBeenCalled();
@@ -590,5 +606,343 @@ describe('member detail', () => {
 
     expect(await screen.findByText('Manage group')).toBeTruthy();
     expect(router.getPathname()).toBe('/group');
+  });
+});
+
+describe('quantity and expiry', () => {
+  async function openAdd() {
+    const router = await open('/medicines');
+    await screen.findByText('Example drops · 1 drop');
+    await act(async () => {
+      jest.requireActual('expo-router').router.push('/medicine/add');
+    });
+    await screen.findByLabelText('Medicine name');
+    return router;
+  }
+
+  async function toLastStep() {
+    await type('Medicine name', 'Night tablet');
+    await type('Dose', '2 tablets');
+    await press('Continue');
+    await pressLabel('Time, not chosen. Change');
+    await pick(at(21, 30));
+    await press('Continue');
+  }
+
+  it('saves a new medicine with its quantity and expiry', async () => {
+    await openAdd();
+    await toLastStep();
+
+    await type('Quantity left (optional)', '30');
+    await pressLabel('Expiry, None. Change');
+    await pick(new Date(2027, 2, 1));
+    await press('Save medicine');
+
+    expect(await screen.findByText('Example drops · 1 drop')).toBeTruthy();
+    expect(setMedicineStock).toHaveBeenCalledWith('new-id', 30, '2027-03-01', {
+      quantity: true,
+      expiryDate: true,
+    });
+    expect(jest.mocked(addMedicine).mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(setMedicineStock).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('accepts a decimal written with a comma', async () => {
+    await openAdd();
+    await toLastStep();
+
+    await type('Quantity left (optional)', '2,5');
+    await press('Save medicine');
+
+    await waitFor(() => expect(setMedicineStock).toHaveBeenCalledWith('new-id', 2.5, null, {
+        quantity: true,
+        expiryDate: false,
+      }),
+    );
+  });
+
+  it('does not touch the stock when none was entered', async () => {
+    await openAdd();
+    await toLastStep();
+    await press('Save medicine');
+
+    await waitFor(() => expect(addMedicine).toHaveBeenCalled());
+    expect(setMedicineStock).not.toHaveBeenCalled();
+  });
+
+  it('asks for a number instead of saving something else', async () => {
+    await openAdd();
+    await toLastStep();
+
+    await type('Quantity left (optional)', 'lots');
+    await press('Save medicine');
+
+    expect(await screen.findByText('Enter a number such as 30 or 2.5.')).toBeTruthy();
+    expect(addMedicine).not.toHaveBeenCalled();
+  });
+
+  it('keeps the medicine, and its reminders, when only the stock could not be saved', async () => {
+    jest.mocked(setMedicineStock).mockImplementationOnce(offline);
+    await openAdd();
+    await toLastStep();
+    await type('Quantity left (optional)', '30');
+
+    await press('Save medicine');
+
+    expect(
+      await screen.findByText(
+        "Saved. Couldn't save the quantity or expiry date. Set them again by editing the medicine.",
+      ),
+    ).toBeTruthy();
+    // The medicine exists, so there is no second Save that would add it again.
+    expect(screen.queryByText('Save medicine')).toBeNull();
+    expect(addMedicine).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(syncReminders).toHaveBeenCalled());
+  });
+
+  describe('editing', () => {
+    const counted: Medicine = { ...tablet, quantity: 12, expiryDate: '2027-03-01' };
+
+    async function openEdit() {
+      jest.mocked(fetchMedicine).mockResolvedValue(counted);
+      await open('/medicines');
+      await fireEvent.press(await screen.findByLabelText("Show Ari's medicines"));
+      await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
+      await screen.findByLabelText('Medicine name');
+    }
+
+    it('shows what is stored', async () => {
+      await openEdit();
+
+      expect(screen.getByLabelText('Quantity left (optional)').props.value).toBe('12');
+      expect(screen.getByLabelText('Expiry, 1 Mar 2027. Change')).toBeTruthy();
+    });
+
+    it('does not write the quantity back when it was not changed', async () => {
+      // A recorded dose may have lowered it since this form opened.
+      await openEdit();
+      await type('Medicine name', 'Morning tablet 2');
+      await press('Save medicine');
+
+      await waitFor(() => expect(updateMedicine).toHaveBeenCalled());
+      expect(setMedicineStock).not.toHaveBeenCalled();
+    });
+
+    it('saves a changed quantity, and a cleared expiry', async () => {
+      await openEdit();
+      await type('Quantity left (optional)', '10');
+      await press('Clear expiry date');
+      await press('Save medicine');
+
+      await waitFor(() =>
+        expect(setMedicineStock).toHaveBeenCalledWith('tablet', 10, null, {
+          quantity: true,
+          expiryDate: true,
+        }),
+      );
+    });
+
+    it('writes only the expiry when only the expiry changed', async () => {
+      // Another phone may have lowered the quantity since this form opened.
+      await openEdit();
+      await press('Clear expiry date');
+      await press('Save medicine');
+
+      await waitFor(() =>
+        expect(setMedicineStock).toHaveBeenCalledWith('tablet', 12, null, {
+          quantity: false,
+          expiryDate: true,
+        }),
+      );
+    });
+
+    it('can stop counting by emptying the quantity', async () => {
+      await openEdit();
+      await type('Quantity left (optional)', '');
+      await press('Save medicine');
+
+      await waitFor(() =>
+        expect(setMedicineStock).toHaveBeenCalledWith('tablet', null, '2027-03-01', {
+          quantity: true,
+          expiryDate: false,
+        }),
+      );
+    });
+  });
+});
+
+describe('the medicine list shows stock', () => {
+  it('says how much is left, and what needs attention', async () => {
+    // One left at one a day, and expiring tomorrow.
+    jest.mocked(fetchMedicines).mockResolvedValue([
+      { ...drops, quantity: 1, expiryDate: addDays(todayIn('UTC'), 1) },
+    ]);
+    await open('/medicines');
+
+    expect(await screen.findByText('1 left, about 1 day')).toBeTruthy();
+    expect(screen.getByText('Expires tomorrow')).toBeTruthy();
+  });
+
+  it('says nothing about stock that was never entered', async () => {
+    await open('/medicines');
+
+    await screen.findByText('Example drops · 1 drop');
+    expect(screen.queryByText(/ left/)).toBeNull();
+    expect(screen.queryByText(/Expire/)).toBeNull();
+  });
+});
+
+function addDays(date: string, days: number) {
+  const moved = new Date(`${date}T00:00:00Z`);
+  moved.setUTCDate(moved.getUTCDate() + days);
+  return moved.toISOString().slice(0, 10);
+}
+
+describe('the photo', () => {
+  const chosen = { canceled: false, assets: [{ uri: 'file:///camera/1.jpg', width: 3000, height: 2000 }] };
+
+  async function openAdd() {
+    await open('/medicines');
+    await screen.findByText('Example drops · 1 drop');
+    await act(async () => {
+      jest.requireActual('expo-router').router.push('/medicine/add');
+    });
+    await screen.findByLabelText('Medicine name');
+  }
+
+  async function choose(how: 'Take a photo' | 'Choose from gallery') {
+    await press('Add photo');
+    await press(how);
+    await screen.findByText('Change photo');
+  }
+
+  async function toLastStep() {
+    await type('Medicine name', 'Night tablet');
+    await type('Dose', '2 tablets');
+    await press('Continue');
+    await pressLabel('Time, not chosen. Change');
+    await pick(at(21, 30));
+    await press('Continue');
+  }
+
+  it('is taken or chosen, shrunk, and sent only after the medicine is saved', async () => {
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce(chosen as never);
+    await openAdd();
+    await choose('Choose from gallery');
+    expect(uploadPhoto).not.toHaveBeenCalled();
+    await toLastStep();
+
+    await press('Save medicine');
+
+    await waitFor(() => expect(uploadPhoto).toHaveBeenCalledWith('new-id', 'file:///prepared.jpg'));
+    expect(jest.mocked(addMedicine).mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(uploadPhoto).mock.invocationCallOrder[0],
+    );
+  });
+
+  it('uses the camera when asked, after the permission', async () => {
+    jest.mocked(ImagePicker.launchCameraAsync).mockResolvedValueOnce(chosen as never);
+    await openAdd();
+    await choose('Take a photo');
+
+    expect(ImagePicker.requestCameraPermissionsAsync).toHaveBeenCalled();
+    expect(ImagePicker.launchCameraAsync).toHaveBeenCalled();
+  });
+
+  it('explains a refused camera, and offers the gallery instead', async () => {
+    jest.mocked(ImagePicker.requestCameraPermissionsAsync).mockResolvedValueOnce({ granted: false } as never);
+    await openAdd();
+
+    await press('Add photo');
+    await press('Take a photo');
+
+    expect(await screen.findByText(/MedApp can't use the camera/)).toBeTruthy();
+    expect(ImagePicker.launchCameraAsync).not.toHaveBeenCalled();
+    expect(screen.getByText('Add photo')).toBeTruthy();
+  });
+
+  it('changes nothing when the picker is closed without a photo', async () => {
+    await openAdd();
+
+    await press('Add photo');
+    await press('Choose from gallery');
+
+    await waitFor(() => expect(ImagePicker.launchImageLibraryAsync).toHaveBeenCalled());
+    expect(screen.getByText('Add photo')).toBeTruthy();
+    expect(screen.queryByText('Remove photo')).toBeNull();
+  });
+
+  it('can be removed again before saving, so nothing is sent', async () => {
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce(chosen as never);
+    await openAdd();
+    await choose('Choose from gallery');
+    await press('Remove photo');
+    await toLastStep();
+
+    await press('Save medicine');
+
+    await waitFor(() => expect(addMedicine).toHaveBeenCalled());
+    expect(uploadPhoto).not.toHaveBeenCalled();
+    expect(removePhoto).not.toHaveBeenCalled();
+  });
+
+  it('keeps the medicine when the photo cannot be saved, and says so', async () => {
+    jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce(chosen as never);
+    jest.mocked(uploadPhoto).mockRejectedValueOnce(new PhotoError('not-configured'));
+    const router = await open('/medicines');
+    await screen.findByText('Example drops · 1 drop');
+    await act(async () => {
+      jest.requireActual('expo-router').router.push('/medicine/add');
+    });
+    await screen.findByLabelText('Medicine name');
+    await choose('Choose from gallery');
+    await toLastStep();
+
+    await press('Save medicine');
+
+    expect(
+      await screen.findByText(
+        "Saved. Photos aren't set up yet. Add the photo again by editing the medicine.",
+      ),
+    ).toBeTruthy();
+    expect(addMedicine).toHaveBeenCalledTimes(1);
+    // Done, not a second Save that would add it again.
+    expect(screen.queryByText('Save medicine')).toBeNull();
+    await press('Done');
+    expect(await screen.findByText('Example drops · 1 drop')).toBeTruthy();
+    expect(router.getPathname()).toBe('/medicines');
+  });
+
+  it('is removed from a medicine that has one, when saved', async () => {
+    jest.mocked(fetchMedicine).mockResolvedValue({ ...tablet, photoKey: 'medicines/tablet/k.jpg' });
+    await open('/medicines');
+    await fireEvent.press(await screen.findByLabelText("Show Ari's medicines"));
+    await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
+    await screen.findByLabelText('Medicine name');
+
+    await press('Remove photo');
+    await press('Save medicine');
+
+    await waitFor(() => expect(removePhoto).toHaveBeenCalledWith('tablet'));
+    expect(updateMedicine).toHaveBeenCalled();
+  });
+
+  it('says so, and not that the photo can be added again, when removing it fails', async () => {
+    jest.mocked(fetchMedicine).mockResolvedValue({ ...tablet, photoKey: 'medicines/tablet/k.jpg' });
+    jest.mocked(removePhoto).mockRejectedValueOnce(new PhotoError('offline'));
+    await open('/medicines');
+    await fireEvent.press(await screen.findByLabelText("Show Ari's medicines"));
+    await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
+    await screen.findByLabelText('Medicine name');
+
+    await press('Remove photo');
+    await press('Save medicine');
+
+    expect(
+      await screen.findByText(
+        "Saved. Couldn't remove the photo, so people in your group can still see it. Try again by editing the medicine.",
+      ),
+    ).toBeTruthy();
   });
 });

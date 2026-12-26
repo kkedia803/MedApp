@@ -11,7 +11,6 @@ import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
 import { Float, Rise } from '@/components/motion';
-import { PillArt } from '@/components/pill-art';
 import { Overline } from '@/components/section-heading';
 import { useDiscardGuard } from '@/components/use-discard-guard';
 import { closeModal } from '@/features/groups/close-modal';
@@ -24,16 +23,22 @@ import { DateField } from './date-field';
 import { stepDose } from './dose-text';
 import { FOOD_NAMES, FOODS } from './look';
 import { LookPicker } from './look-picker';
+import { MedicineArt } from './medicine-art';
 import { adderName } from './medicine-list';
 import { type MedicineErrors, type MedicineValues, validateMedicine } from './medicine-values';
 import {
   addMedicine,
   type Medicine,
   newMedicineId,
+  setMedicineStock,
   stopMedicine,
   updateMedicine,
 } from './medicines-api';
+import { removePhoto, uploadPhoto } from './photo-api';
+import { photoProblemText } from './photo-error';
+import { PhotoPicker } from './photo-picker';
 import { ScheduleEditor } from './schedule-editor';
+import { useMedicinePhotos } from './use-medicine-photos';
 
 type Props = {
   title: string;
@@ -45,6 +50,9 @@ type Props = {
 };
 
 const close = () => closeModal('/medicines');
+
+/** What happens to the photo when the medicine is saved. */
+type PhotoChange = { kind: 'keep' } | { kind: 'new'; uri: string } | { kind: 'remove' };
 
 /** Adding goes in three steps; each checks its own fields before the next. */
 const STEPS = [
@@ -84,12 +92,24 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
   // Kept for the life of the form, so that saving again cannot add it twice.
   const [newId] = useState(newMedicineId);
   const [step, setStep] = useState(0);
+  const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
+  /** Set once the medicine is saved but its photo was not. */
+  const [savedNote, setSavedNote] = useState<string>();
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const storedPhoto = useMedicinePhotos(medicine ? [medicine] : [])[medicine?.id ?? ''];
   const { colors, spacing, typography } = useTheme();
   const adding = !medicine;
   const owner = members.find((member) => member.userId === values.forUserId);
   const ownerName = owner?.name ?? 'This member';
 
-  useDiscardGuard(!done && JSON.stringify(values) !== JSON.stringify(initial));
+  useDiscardGuard(
+    !done && !savedNote && (JSON.stringify(values) !== JSON.stringify(initial) || photo.kind !== 'keep'),
+  );
+
+  // What the form shows as the photo: the one just chosen, else the stored one.
+  const photoUri =
+    photo.kind === 'new' ? photo.uri : photo.kind === 'keep' ? storedPhoto : undefined;
+  const hasPhoto = photo.kind === 'new' || (photo.kind === 'keep' && !!medicine?.photoKey);
 
   // After the render that lifts the discard guard above.
   useEffect(() => {
@@ -146,16 +166,56 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
     }
 
     setBusy('save');
+    const id = medicine?.id ?? newId;
     try {
       if (medicine) await updateMedicine(medicine.id, result.input);
       else await addMedicine(newId, group.id, values.forUserId, result.input);
-      requestReminderSync();
-      AccessibilityInfo.announceForAccessibility('Medicine saved');
-      setDone(true);
     } catch (error) {
       setFailure(saveProblem(error, !medicine, ownerName));
       setBusy(null);
+      return;
     }
+    // The medicine and its times are saved, so the reminders follow them now, whatever
+    // happens to the quantity or the photo below.
+    requestReminderSync();
+
+    // Each field is written only if it was changed: saving an edit must not put back a
+    // quantity that recorded doses have taken down since this form opened.
+    const quantityChanged = medicine
+      ? values.quantity.trim() !== initial.quantity.trim()
+      : result.input.quantity !== null;
+    const expiryChanged = medicine
+      ? values.expiryDate !== initial.expiryDate
+      : result.input.expiryDate !== null;
+    const notes: string[] = [];
+    if (quantityChanged || expiryChanged) {
+      try {
+        await setMedicineStock(id, result.input.quantity, result.input.expiryDate, {
+          quantity: quantityChanged,
+          expiryDate: expiryChanged,
+        });
+      } catch {
+        notes.push("Couldn't save the quantity or expiry date. Set them again by editing the medicine.");
+      }
+    }
+    try {
+      if (photo.kind === 'new') await uploadPhoto(id, photo.uri);
+      else if (photo.kind === 'remove') await removePhoto(id);
+    } catch (error) {
+      notes.push(
+        photo.kind === 'remove'
+          ? "Couldn't remove the photo, so people in your group can still see it. Try again by editing the medicine."
+          : `${photoProblemText(error)} Add the photo again by editing the medicine.`,
+      );
+    }
+    if (notes.length > 0) {
+      AccessibilityInfo.announceForAccessibility('Medicine saved, with a problem');
+      setSavedNote(`Saved. ${notes.join(' ')}`);
+      setBusy(null);
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility('Medicine saved');
+    setDone(true);
   }
 
   async function stop(id: string) {
@@ -172,7 +232,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
     }
   }
 
-  const locked = busy !== null;
+  const locked = busy !== null || savedNote !== undefined;
   const shows = (section: number) => !adding || step === section;
 
   const who = adding && (
@@ -195,7 +255,12 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
     <>
       <GradientCard style={{ gap: spacing.md }}>
         <Float style={styles.art}>
-          <PillArt shape={values.shape} colour={values.colour} size={values.shape ? 140 : 96} />
+          <MedicineArt
+            shape={values.shape}
+            colour={values.colour}
+            photoUri={photoUri}
+            size={photoUri || values.shape ? 140 : 96}
+          />
         </Float>
         <LabeledField
           label="Medicine name"
@@ -207,6 +272,13 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
         />
       </GradientCard>
       {errors.name && <Message tone="error">{errors.name}</Message>}
+      <PhotoPicker
+        hasPhoto={hasPhoto}
+        disabled={locked}
+        onChoose={(uri) => setPhoto({ kind: 'new', uri })}
+        onRemove={() => setPhoto(medicine?.photoKey ? { kind: 'remove' } : { kind: 'keep' })}
+        onPreparing={setPhotoBusy}
+      />
       {who}
       <LookPicker value={values} onChange={set} disabled={locked} />
       <View style={[styles.stepper, { gap: spacing.sm }]}>
@@ -263,7 +335,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
 
   const summary = adding && (
     <Card style={[styles.stepper, { gap: spacing.md }]}>
-      <PillArt shape={values.shape} colour={values.colour} size={64} />
+      <MedicineArt shape={values.shape} colour={values.colour} photoUri={photoUri} size={64} />
       <View style={styles.fill}>
         <Text style={[typography.doseName, { color: colors.text }]}>
           {`${values.name.trim()} · ${values.doseText.trim()}`}
@@ -306,7 +378,27 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
         multiline
         editable={!locked}
       />
+      <Overline>Stock</Overline>
+      <LabeledField
+        label="Quantity left (optional)"
+        value={values.quantity}
+        onChangeText={(quantity) => set({ quantity })}
+        keyboardType="decimal-pad"
+        placeholder="For example 30"
+        help="Counts down by itself as doses are recorded as taken."
+        error={errors.quantity}
+        maxLength={8}
+        editable={!locked}
+      />
+      <DateField
+        label="Expiry"
+        value={values.expiryDate}
+        onChange={(expiryDate) => set({ expiryDate })}
+        onClear={() => set({ expiryDate: null })}
+        disabled={locked}
+      />
       <Message tone="muted">{`Everyone in ${group.name} can see this medicine.`}</Message>
+      {savedNote && <Message tone="error">{savedNote}</Message>}
       {failure && <Message tone="error">{failure}</Message>}
     </>
   );
@@ -321,12 +413,14 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
       subtitle={adding ? `Step ${step + 1} of ${STEPS.length}` : undefined}
       onClose={close}
       footer={
-        last ? (
+        savedNote ? (
+          <Button label="Done" onPress={close} />
+        ) : last ? (
           <>
             <Button
               label={busy === 'save' ? 'Saving medicine…' : failure ? 'Try again' : 'Save medicine'}
               busy={busy === 'save'}
-              disabled={busy === 'stop'}
+              disabled={busy === 'stop' || photoBusy}
               onPress={save}
             />
             {adding && (
