@@ -4,16 +4,20 @@
 
 import { formatDate } from './date-time';
 import type { Medicine } from './medicines-api';
+import { addDays, daysBetween, isDueOn } from './repeat';
 
 /** Strengths, not counts: "500 mg" is one 500 mg tablet. */
 const STRENGTH_UNITS = new Set([
   'mg', 'mcg', 'ug', 'g', 'gm', 'gram', 'grams', 'milligram', 'milligrams', 'iu', 'meq', 'mmol', '%',
+  'मिग्रा', 'मिलीग्राम', 'एमजी', 'ग्राम', 'ग्रा', 'माइक्रोग्राम', 'एमसीजी', 'आईयू',
 ]);
 
 /** The number a dose text starts with ("2 tablets" is 2, "1/2 tablet" 0.5), else 1. */
 export function doseAmount(doseText: string): number {
-  const fraction = /^\s*(\d{1,4})\s*\/\s*(\d{1,4})(?!\d)\s*([\p{L}%]*)/u.exec(doseText);
-  const plain = /^\s*(\d{1,4}(?:\.\d{1,2})?)(?!\d|\.\d)\s*([\p{L}%]*)/u.exec(doseText);
+  const text = doseText.replace(/[०-९]/g, (digit) => String(digit.charCodeAt(0) - 0x966));
+  // A unit word may hold vowel signs or dots: "मिग्रा", "मि.ग्रा.".
+  const fraction = /^\s*(\d{1,4})\s*\/\s*(\d{1,4})(?!\d)\s*([^\s\d,;:()+/-]*)/.exec(text);
+  const plain = /^\s*(\d{1,4}(?:\.\d{1,2})?)(?!\d|\.\d)\s*([^\s\d,;:()+/-]*)/.exec(text);
   let amount: number | undefined;
   let word = '';
   if (fraction && Number(fraction[2]) > 0) {
@@ -23,57 +27,110 @@ export function doseAmount(doseText: string): number {
     amount = Number(plain[1]);
     word = plain[2];
   }
-  if (amount === undefined || amount <= 0 || STRENGTH_UNITS.has(word.toLowerCase())) return 1;
+  const unit = word.replace(/\./g, '').toLowerCase();
+  if (amount === undefined || amount <= 0 || STRENGTH_UNITS.has(unit)) return 1;
   return Math.max(Math.round(amount * 100) / 100, 0.01);
 }
 
 /** A quantity as people write it: "30", "2.5", never "30.00". */
 export const formatQuantity = (quantity: number) => String(Math.round(quantity * 100) / 100);
 
+/** What the estimates need of a medicine. */
+export type StockMedicine = Pick<Medicine, 'doseText' | 'schedules'> &
+  Partial<Pick<Medicine, 'repeatKind' | 'repeatEvery' | 'startDate' | 'endDate'>>;
+
+/** Low stock is said once this much is left: days, or doses of an as-needed medicine. */
+export const LOW_DAYS = 7;
+export const LOW_DOSES = 5;
+
 /**
- * How many days the quantity lasts, counted in whole hundredths so that 0.3 left at 0.1 three
- * times a day is 1 day, not 0. A time of day on a day of the week counts once, however many
- * schedules list it, as the server creates one dose for it.
+ * How many days the quantity lasts from `today`, counted in whole hundredths so that 0.3 left
+ * at 0.1 three times a day is 1 day, not 0. A time of day counts once on a day, however many
+ * schedules list it, as the server creates one dose for it. Null when it cannot be said:
+ * no times, or taken only when needed.
  */
 export function daysLeft(
   quantity: number,
-  medicine: Pick<Medicine, 'doseText' | 'schedules'>,
+  medicine: StockMedicine,
+  /** Matters only for "every N days" and monthly medicines. */
+  today: string = medicine.startDate ?? '',
 ): number | null {
-  const slots = new Set<string>();
-  for (const schedule of medicine.schedules) {
-    const days = schedule.days.length === 0 ? [1, 2, 3, 4, 5, 6, 7] : schedule.days;
-    for (const day of days) slots.add(`${schedule.time.slice(0, 5)}|${day}`);
+  const kind = medicine.repeatKind ?? 'weekly';
+  if (kind === 'as_needed') return null;
+  const amount = Math.round(doseAmount(medicine.doseText) * 100);
+  const have = Math.round(quantity * 100);
+
+  if (kind === 'weekly') {
+    const slots = new Set<string>();
+    for (const schedule of medicine.schedules) {
+      const days = schedule.days.length === 0 ? [1, 2, 3, 4, 5, 6, 7] : schedule.days;
+      for (const day of days) slots.add(`${schedule.time.slice(0, 5)}|${day}`);
+    }
+    const perWeek = slots.size * amount;
+    return perWeek === 0 ? null : Math.floor((have * 7) / perWeek);
   }
-  const perWeek = slots.size * Math.round(doseAmount(medicine.doseText) * 100);
-  if (perWeek === 0) return null;
-  return Math.floor((Math.round(quantity * 100) * 7) / perWeek);
+
+  const perDay = new Set(medicine.schedules.map((schedule) => schedule.time.slice(0, 5))).size * amount;
+  if (perDay === 0) return null;
+  const startDate = medicine.startDate ?? today;
+  const repeat = { kind, every: medicine.repeatEvery ?? 1, startDate };
+  // Walk the calendar to the first day whose doses the quantity no longer covers.
+  let left = have;
+  const first = startDate > today ? daysBetween(today, startDate) : 0;
+  for (let day = first; day < MAX_DAYS; day++) {
+    if (!isDueOn(repeat, addDays(today, day))) continue;
+    if (left < perDay) return day;
+    left -= perDay;
+  }
+  return MAX_DAYS;
 }
 
-const dayNumber = (value: string) => Math.round(Date.parse(`${value}T00:00:00Z`) / 86_400_000);
+/** Further ahead than any quantity is worth counting. */
+const MAX_DAYS = 3660;
+
+/** Whether more is needed soon. Null when the medicine is not counted. */
+export function stockLevel(
+  medicine: StockMedicine & Pick<Medicine, 'quantity' | 'active'>,
+  today: string,
+): 'out' | 'low' | 'enough' | null {
+  const { quantity, endDate, active } = medicine;
+  if (quantity === null || !active || (endDate != null && endDate < today)) return null;
+  if (quantity <= 0) return 'out';
+  if (medicine.repeatKind === 'as_needed') {
+    const doses = Math.floor(Math.round(quantity * 100) / Math.round(doseAmount(medicine.doseText) * 100));
+    return doses <= LOW_DOSES ? 'low' : 'enough';
+  }
+  const days = daysLeft(quantity, medicine, today);
+  if (days === null || days > LOW_DAYS) return 'enough';
+  // Enough to see the course out.
+  return endDate != null && daysBetween(today, endDate) < days ? 'enough' : 'low';
+}
 
 export type StockNote = { text: string; tone: 'normal' | 'warn' | 'bad' };
 
 /** The quantity and expiry lines for a medicine; none when neither is set. */
 export function stockNotes(
-  medicine: Pick<Medicine, 'quantity' | 'expiryDate' | 'doseText' | 'schedules' | 'active'>,
+  medicine: StockMedicine & Pick<Medicine, 'quantity' | 'expiryDate' | 'active'>,
   today: string,
 ): StockNote[] {
   const notes: StockNote[] = [];
   const { quantity, expiryDate } = medicine;
 
   if (quantity !== null) {
-    const days = medicine.active ? daysLeft(quantity, medicine) : null;
+    const level = stockLevel(medicine, today);
+    const days = medicine.active ? daysLeft(quantity, medicine, today) : null;
+    const left = `${formatQuantity(quantity)} left`;
     if (quantity <= 0) notes.push({ text: 'None left', tone: 'bad' });
-    else if (days !== null && days <= 7) {
+    else if (level === 'low' && days !== null) {
       notes.push({
-        text: `${formatQuantity(quantity)} left, about ${days} ${days === 1 ? 'day' : 'days'}`,
+        text: `${left}, about ${days} ${days === 1 ? 'day' : 'days'}`,
         tone: days <= 3 ? 'bad' : 'warn',
       });
-    } else notes.push({ text: `${formatQuantity(quantity)} left`, tone: 'normal' });
+    } else notes.push({ text: left, tone: level === 'low' ? 'warn' : 'normal' });
   }
 
   if (expiryDate !== null) {
-    const away = dayNumber(expiryDate) - dayNumber(today);
+    const away = daysBetween(today, expiryDate);
     if (away < 0) notes.push({ text: `Expired ${formatDate(expiryDate)}`, tone: 'bad' });
     else if (away === 0) notes.push({ text: 'Expires today', tone: 'bad' });
     else if (away <= 30) {

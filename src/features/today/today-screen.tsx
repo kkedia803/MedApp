@@ -13,6 +13,7 @@ import { PillArt } from '@/components/pill-art';
 import { Overline } from '@/components/section-heading';
 import { Title } from '@/components/title';
 import { useAuth } from '@/features/auth/auth-provider';
+import { AsNeededList, asNeededToday } from '@/features/doses/as-needed';
 import { DoseRow } from '@/features/doses/dose-row';
 import { dosesToday } from '@/features/doses/dose-rules';
 import type { Dose } from '@/features/doses/doses-api';
@@ -20,6 +21,7 @@ import { useDoses, useNow } from '@/features/doses/use-doses';
 import { GroupTab } from '@/features/groups/group-tab';
 import type { Group, Member } from '@/features/groups/groups-api';
 import { formatDay, formatTime, timeIn, todayIn } from '@/features/medicines/date-time';
+import { useGroupMedicines } from '@/features/medicines/use-group-medicines';
 import { SetupPrompt } from '@/features/reminders/setup-prompt';
 import { useTheme } from '@/theme/use-theme';
 
@@ -72,6 +74,7 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
   const { colors, spacing, typography } = useTheme();
   const changeKey = data?.doses.map((dose) => `${dose.id} ${dose.status}`).join() ?? '';
   const week = useWeek(group.id, viewer.id, viewer.timezone, changeKey, now);
+  const medicines = useGroupMedicines(group.id).data?.medicines ?? [];
 
   const me = data?.members.find((member) => member.userId === viewer.id);
   const today = (member: Member) => dosesToday(data!.doses, member.userId, member.timezone, now);
@@ -82,7 +85,9 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
       .filter((dose) => dose.status === 'missed')
       .map((dose) => ({ member, dose })),
   );
-  const nothingToday = data?.members.every((member) => today(member).length === 0);
+  const whenNeeded = me ? asNeededToday(medicines, me, now) : [];
+  const nothingToday =
+    whenNeeded.length === 0 && data?.members.every((member) => today(member).length === 0);
 
   const next =
     mine.find((dose) => dose.status === 'pending') ?? mine.find((dose) => dose.status === 'missed');
@@ -160,6 +165,21 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
           {mine.length > 0 ? <DayRing doses={mine} /> : <Message>No doses for you today.</Message>}
           {rows}
         </Rise>
+      )}
+
+      {data && me && whenNeeded.length > 0 && (
+        <View style={{ gap: spacing.sm }}>
+          <Overline>When needed</Overline>
+          <AsNeededList
+            medicines={whenNeeded}
+            owner={me}
+            members={data.members}
+            viewerId={viewer.id}
+            doses={data.doses}
+            now={now}
+            onChanged={refresh}
+          />
+        </View>
       )}
 
       {data && missed.length > 0 && (

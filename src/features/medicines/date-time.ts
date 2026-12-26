@@ -1,5 +1,7 @@
 import { getCalendars } from 'expo-localization';
 
+import type { RepeatKind } from './repeat';
+
 // Dates are "YYYY-MM-DD" and times "HH:MM": wall-clock values with no time zone.
 // A Date is only used to talk to the Android pickers, in the phone's own zone.
 
@@ -112,11 +114,24 @@ export function formatTime(value: string, use24Hour = uses24HourClock()): string
 const list = (items: string[]) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 
+/** How a medicine repeats; left out, on chosen days of the week. */
+type Repeat = { repeatKind?: RepeatKind; repeatEvery?: number | null; startDate?: string };
+
 /** "Daily at 8:00 AM and 8:00 PM · Mon, Thu at 1:00 PM" */
 export function describeSchedules(
   schedules: { time: string; days: number[] }[],
   use24Hour = uses24HourClock(),
+  { repeatKind = 'weekly', repeatEvery, startDate }: Repeat = {},
 ): string {
+  if (repeatKind === 'as_needed') return 'Only when needed';
+  if (repeatKind !== 'weekly') {
+    if (schedules.length === 0) return 'No times set';
+    const when =
+      repeatKind === 'interval'
+        ? `Every ${repeatEvery} days`
+        : `Monthly on day ${Number(startDate?.slice(8))}`;
+    return `${when} at ${list(schedules.map(({ time }) => formatTime(time, use24Hour)))}`;
+  }
   const times = new Map<string, string[]>();
   for (const { time, days } of schedules) {
     const when =

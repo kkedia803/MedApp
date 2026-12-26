@@ -1,4 +1,5 @@
-import { daysLeft, doseAmount, formatQuantity, stockNotes } from '../stock';
+import { isDueOn } from '../repeat';
+import { daysLeft, doseAmount, formatQuantity, stockLevel, stockNotes } from '../stock';
 
 // The same cases as supabase/tests/14_stock_and_photo.test.sql: the app and the database
 // must agree on how much a dose takes out.
@@ -23,6 +24,14 @@ it.each([
   ['60000 IU', 1],
   ['12345/2', 1],
   ['2.555 ml', 1],
+  ['२ गोलियां', 2],
+  ['1/2 गोली', 0.5],
+  ['५०० मिग्रा', 1],
+  ['500 मि.ग्रा.', 1],
+  ['250 मिलीग्राम', 1],
+  ['२ बूंदें', 2],
+  ['१.५ मिली', 1.5],
+  ['100 आईयू', 1],
 ])('a dose of "%s" takes %s', (text, amount) => {
   expect(doseAmount(text)).toBe(amount);
 });
@@ -127,5 +136,45 @@ describe('days left', () => {
 
   it('has no answer without a schedule', () => {
     expect(daysLeft(7, { doseText: '1 tablet', schedules: [] })).toBeNull();
+  });
+});
+
+describe('counted repeats', () => {
+  const times = [{ id: 's', time: '08:00', days: [] }];
+  const every2 = {
+    doseText: '1 tablet', schedules: times, repeatKind: 'interval' as const, repeatEvery: 2,
+    startDate: '2026-12-01', endDate: null,
+  };
+
+  it('falls on the same days as the database', () => {
+    const monthly = { kind: 'monthly' as const, every: 1, startDate: '2031-01-31' };
+    expect(['2031-02-28', '2031-04-30', '2031-05-31', '2032-02-29'].every((d) => isDueOn(monthly, d))).toBe(true);
+    expect(isDueOn(monthly, '2031-05-30')).toBe(false);
+    const interval = { kind: 'interval' as const, every: 3, startDate: '2031-06-08' };
+    expect(isDueOn(interval, '2031-06-11')).toBe(true);
+    expect(isDueOn(interval, '2031-06-12')).toBe(false);
+  });
+
+  it('counts the days until a dose is no longer covered', () => {
+    // Due on the 1st, 3rd, 5th and 7th: three tablets cover the first three.
+    expect(daysLeft(3, every2, '2026-12-01')).toBe(6);
+    expect(stockLevel({ ...every2, quantity: 3, active: true }, '2026-12-01')).toBe('low');
+    expect(stockLevel({ ...every2, quantity: 5, active: true }, '2026-12-01')).toBe('enough');
+    const monthly = { ...every2, repeatKind: 'monthly' as const, startDate: '2026-12-05' };
+    expect(daysLeft(1, monthly, '2026-12-01')).toBe(35);
+  });
+
+  it('counts doses, not days, of a medicine taken when needed', () => {
+    const asNeeded = { ...every2, schedules: [], repeatKind: 'as_needed' as const, active: true };
+    expect(daysLeft(5, asNeeded, '2026-12-01')).toBeNull();
+    expect(stockLevel({ ...asNeeded, quantity: 6 }, '2026-12-01')).toBe('enough');
+    expect(stockLevel({ ...asNeeded, quantity: 5 }, '2026-12-01')).toBe('low');
+    expect(stockLevel({ ...asNeeded, quantity: 0 }, '2026-12-01')).toBe('out');
+  });
+
+  it('is not low when what is left sees the course out', () => {
+    const course = { ...every2, endDate: '2026-12-03', quantity: 2, active: true };
+    expect(stockLevel(course, '2026-12-01')).toBe('enough');
+    expect(stockLevel({ ...course, endDate: '2026-11-30' }, '2026-12-01')).toBeNull();
   });
 });

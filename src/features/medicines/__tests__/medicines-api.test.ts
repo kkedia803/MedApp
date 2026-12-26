@@ -33,6 +33,8 @@ const input: MedicineInput = {
   endDate: null,
   quantity: null,
   expiryDate: null,
+  repeatKind: 'weekly',
+  repeatEvery: null,
   schedules: [
     { id: 's1', time: '08:00', days: [] },
     { id: null, time: '20:00', days: [1, 3] },
@@ -43,6 +45,7 @@ const args = {
   p_name: 'Morning tablet',
   p_dose_text: '1 tablet',
   p_start_date: '2026-12-12',
+  p_repeat_kind: 'weekly',
   p_schedules: [
     { id: 's1', time_of_day: '08:00', days_of_week: [] },
     { id: null, time_of_day: '20:00', days_of_week: [1, 3] },

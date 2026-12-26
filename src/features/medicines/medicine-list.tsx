@@ -80,7 +80,7 @@ function MedicineRow({ medicine, owner, members, photoUri }: RowProps) {
   const today = todayIn(owner.timezone);
   const stock = stockNotes(medicine, today);
   const food = medicine.food && FOOD_NOTES[medicine.food];
-  const schedule = describeSchedules(medicine.schedules);
+  const schedule = describeSchedules(medicine.schedules, undefined, medicine);
   const small = (text: string) => (
     <Message tone="muted" style={typography.caption}>
       {text}

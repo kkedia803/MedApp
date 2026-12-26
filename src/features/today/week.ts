@@ -15,7 +15,7 @@ export function weekOf(doses: HistoryDose[], timeZone: string, now: number): Wee
     day.setDate(today.getDate() - 6 + index);
     const date = toDate(day);
     const statuses = doses
-      .filter((dose) => todayIn(timeZone, new Date(dose.scheduledAt)) === date)
+      .filter((dose) => !dose.asNeeded && todayIn(timeZone, new Date(dose.scheduledAt)) === date)
       .map((dose) => statusAt(dose, now));
     const taken = statuses.filter((status) => status === 'taken').length;
     const result: DayResult = statuses.includes('missed')

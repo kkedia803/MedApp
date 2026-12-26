@@ -18,10 +18,12 @@ type Props = {
   /** Whose clock these times follow. */
   timeZoneNote?: string;
   disabled: boolean;
+  /** Whether each time chooses days of the week. */
+  weekdays?: boolean;
 };
 
-/** Times of day, each with its own days of the week. */
-export function ScheduleEditor({ times, onChange, errors, timeZoneNote, disabled }: Props) {
+/** Times of day, each with its own days of the week when the medicine repeats weekly. */
+export function ScheduleEditor({ times, onChange, errors, timeZoneNote, disabled, weekdays = true }: Props) {
   const { colors, typography, spacing } = useTheme();
   const several = times.length > 1;
 
@@ -60,51 +62,55 @@ export function ScheduleEditor({ times, onChange, errors, timeZoneNote, disabled
             </Pressable>
             {error?.time && <Message tone="error">{error.time}</Message>}
 
-            <ChipRow>
-              <Chip
-                label="Every day"
-                accessibilityLabel={`Every day${which}`}
-                checked={row.everyDay}
-                disabled={disabled}
-                grow
-                onPress={() => change(row.key, { everyDay: true })}
-              />
-              <Chip
-                label="Select days"
-                accessibilityLabel={`Select days${which}`}
-                checked={!row.everyDay}
-                disabled={disabled}
-                grow
-                onPress={() => change(row.key, { everyDay: false })}
-              />
-            </ChipRow>
-            {!row.everyDay && (
+            {weekdays && (
+              <>
               <ChipRow>
-                {DAY_NAMES.map((day, offset) => {
-                  const number = offset + 1;
-                  const checked = row.days.includes(number);
-                  return (
-                    <Chip
-                      key={day}
-                      role="checkbox"
-                      round
-                      label={day.slice(0, 2)}
-                      accessibilityLabel={`${day}${which}`}
-                      checked={checked}
-                      disabled={disabled}
-                      onPress={() =>
-                        change(row.key, {
-                          days: checked
-                            ? row.days.filter((each) => each !== number)
-                            : [...row.days, number].sort((a, b) => a - b),
-                        })
-                      }
-                    />
-                  );
-                })}
+                <Chip
+                  label="Every day"
+                  accessibilityLabel={`Every day${which}`}
+                  checked={row.everyDay}
+                  disabled={disabled}
+                  grow
+                  onPress={() => change(row.key, { everyDay: true })}
+                />
+                <Chip
+                  label="Select days"
+                  accessibilityLabel={`Select days${which}`}
+                  checked={!row.everyDay}
+                  disabled={disabled}
+                  grow
+                  onPress={() => change(row.key, { everyDay: false })}
+                />
               </ChipRow>
+              {!row.everyDay && (
+                <ChipRow>
+                  {DAY_NAMES.map((day, offset) => {
+                    const number = offset + 1;
+                    const checked = row.days.includes(number);
+                    return (
+                      <Chip
+                        key={day}
+                        role="checkbox"
+                        round
+                        label={day.slice(0, 2)}
+                        accessibilityLabel={`${day}${which}`}
+                        checked={checked}
+                        disabled={disabled}
+                        onPress={() =>
+                          change(row.key, {
+                            days: checked
+                              ? row.days.filter((each) => each !== number)
+                              : [...row.days, number].sort((a, b) => a - b),
+                          })
+                        }
+                      />
+                    );
+                  })}
+                </ChipRow>
+              )}
+              {error?.days && <Message tone="error">{error.days}</Message>}
+              </>
             )}
-            {error?.days && <Message tone="error">{error.days}</Message>}
 
             {several && (
               <Button

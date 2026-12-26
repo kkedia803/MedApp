@@ -37,6 +37,7 @@ import {
 import { removePhoto, uploadPhoto } from './photo-api';
 import { photoProblemText } from './photo-error';
 import { PhotoPicker } from './photo-picker';
+import { MAX_EVERY, MIN_EVERY, REPEAT_KINDS } from './repeat';
 import { ScheduleEditor } from './schedule-editor';
 import { useMedicinePhotos } from './use-medicine-photos';
 
@@ -60,6 +61,13 @@ const STEPS = [
   { title: 'When is it due?', accent: 'due?' },
   { title: 'Check the details', accent: 'details' },
 ];
+
+const REPEAT_LABELS = {
+  weekly: 'Days of the week',
+  interval: 'Every few days',
+  monthly: 'Monthly',
+  as_needed: 'Only when needed',
+};
 
 const FOOD_LABELS = { before: 'Before food', after: 'After food', any: 'Food at any time' };
 
@@ -251,6 +259,8 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
     </ChipRow>
   );
 
+  const counted = values.repeatKind === 'interval' || values.repeatKind === 'monthly';
+
   const what = (
     <>
       <GradientCard style={{ gap: spacing.md }}>
@@ -309,13 +319,70 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
 
   const when = (
     <>
-      <ScheduleEditor
+      <Overline>How often</Overline>
+      <ChipRow>
+        {REPEAT_KINDS.map((kind) => (
+          <Chip
+            key={kind}
+            label={REPEAT_LABELS[kind]}
+            checked={values.repeatKind === kind}
+            disabled={locked}
+            onPress={() => set({ repeatKind: kind })}
+          />
+        ))}
+      </ChipRow>
+      {values.repeatKind === 'interval' && (
+        <View style={[styles.stepper, { gap: spacing.sm }]}>
+          <IconButton
+            icon="remove"
+            label="Fewer days between doses"
+            onPress={() =>
+              !locked && set({ repeatEvery: Math.max(MIN_EVERY, values.repeatEvery - 1) })
+            }
+          />
+          <Message style={[styles.fill, styles.centre, typography.doseName]}>
+            {`Every ${values.repeatEvery} days`}
+          </Message>
+          <IconButton
+            icon="add"
+            label="More days between doses"
+            onPress={() =>
+              !locked && set({ repeatEvery: Math.min(MAX_EVERY, values.repeatEvery + 1) })
+            }
+          />
+        </View>
+      )}
+      {counted && (
+        <>
+          <DateField
+            label="First day"
+            value={values.startDate}
+            onChange={(startDate) => set({ startDate })}
+            disabled={locked}
+          />
+          {values.repeatKind === 'monthly' && (
+            <Message tone="muted">
+              {Number(values.startDate.slice(8)) > 28
+                ? `On day ${Number(values.startDate.slice(8))} of each month, or the last day of a shorter month.`
+                : `On day ${Number(values.startDate.slice(8))} of each month.`}
+            </Message>
+          )}
+        </>
+      )}
+      {values.repeatKind === 'as_needed' ? (
+        <Message tone="muted">
+          {"No set times and no reminders. Record it with Take now when it's taken."}
+        </Message>
+      ) : (
+        <ScheduleEditor
+        weekdays={values.repeatKind === 'weekly'}
         times={values.times}
         onChange={(times) => set({ times })}
         errors={errors.times}
         timeZoneNote={owner && `Times are in ${owner.name}'s time zone, ${owner.timezone}.`}
         disabled={locked}
       />
+      )}
       <Overline>Food</Overline>
       <ChipRow>
         {FOODS.map((food) => (
@@ -344,8 +411,10 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
         <Message tone="muted">
           {describeSchedules(
             values.times.flatMap((row) =>
-              row.time ? [{ id: row.key, time: row.time, days: row.everyDay ? [] : row.days }] : [],
+              row.time ? [{ time: row.time, days: row.everyDay ? [] : row.days }] : [],
             ),
+            undefined,
+            values,
           )}
         </Message>
         {values.food && <Message tone="muted">{FOOD_LABELS[values.food]}</Message>}
@@ -355,12 +424,15 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
 
   const rest = (
     <>
-      <DateField
-        label="Starts"
-        value={values.startDate}
-        onChange={(startDate) => set({ startDate })}
-        disabled={locked}
-      />
+      {/* Counted repeats ask for it with the times, as the days follow from it. */}
+      {!counted && (
+        <DateField
+          label="Starts"
+          value={values.startDate}
+          onChange={(startDate) => set({ startDate })}
+          disabled={locked}
+        />
+      )}
       <DateField
         label="Ends"
         value={values.endDate}
@@ -484,4 +556,5 @@ const styles = StyleSheet.create({
   art: { alignSelf: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
+  centre: { textAlign: 'center' },
 });

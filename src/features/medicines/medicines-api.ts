@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
 import { type Look, lookOf } from './look';
+import type { RepeatKind } from './repeat';
 
 /** `time` is "HH:MM" in the owner's time zone. `days`: 1 = Monday; empty = every day. */
 export type Schedule = { id: string; time: string; days: number[] };
@@ -24,6 +25,11 @@ export type Medicine = Look & {
   quantity: number | null;
   /** The photo's name in storage. Shown through the medicine-photo function. */
   photoKey: string | null;
+  /** Left out means weekly: times on chosen days of the week. */
+  repeatKind?: RepeatKind;
+  /** Days between doses, for `interval`. */
+  repeatEvery?: number | null;
+  /** The times of any kind; `days` is empty unless weekly, and there are none when needed. */
   schedules: Schedule[];
 };
 
@@ -36,12 +42,14 @@ export type MedicineInput = Look & {
   /** Saved by setMedicineStock, not by add or update. */
   quantity: number | null;
   expiryDate: string | null;
+  repeatKind: RepeatKind;
+  repeatEvery: number | null;
   /** `id` is null for a time that was just added. */
   schedules: { id: string | null; time: string; days: number[] }[];
 };
 
 const COLUMNS =
-  'id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active, shape, colour, food, expiry_date, quantity, photo_key, schedules(id, time_of_day, days_of_week)';
+  'id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active, shape, colour, food, expiry_date, quantity, photo_key, repeat_kind, repeat_every, schedules(id, time_of_day, days_of_week), repeat_times(id, time_of_day)';
 
 type Row = {
   id: string;
@@ -60,7 +68,10 @@ type Row = {
   expiry_date: string | null;
   quantity: number | string | null;
   photo_key: string | null;
+  repeat_kind?: string;
+  repeat_every?: number | null;
   schedules: { id: string; time_of_day: string; days_of_week: number[] }[];
+  repeat_times?: { id: string; time_of_day: string }[];
 };
 
 function toMedicine(row: Row): Medicine {
@@ -79,7 +90,12 @@ function toMedicine(row: Row): Medicine {
     quantity: row.quantity === null ? null : Number(row.quantity),
     photoKey: row.photo_key,
     ...lookOf(row),
-    schedules: row.schedules
+    repeatKind: (row.repeat_kind ?? 'weekly') as RepeatKind,
+    repeatEvery: row.repeat_every ?? null,
+    schedules: [
+      ...row.schedules,
+      ...(row.repeat_times ?? []).map((time) => ({ ...time, days_of_week: [] })),
+    ]
       .map((schedule) => ({
         id: schedule.id,
         time: schedule.time_of_day.slice(0, 5),
@@ -128,6 +144,9 @@ function toArgs(input: MedicineInput) {
     p_name: input.name,
     p_dose_text: input.doseText,
     p_start_date: input.startDate,
+    // Always sent: without it the database takes the save to be from an older app.
+    p_repeat_kind: input.repeatKind,
+    ...(input.repeatEvery !== null && { p_repeat_every: input.repeatEvery }),
     p_schedules: input.schedules.map((schedule) => ({
       id: schedule.id,
       time_of_day: schedule.time,

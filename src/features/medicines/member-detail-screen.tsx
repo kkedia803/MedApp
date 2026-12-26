@@ -62,6 +62,7 @@ function Member({ group, memberId }: { group: Group; memberId: string }) {
           <TodaysDoses
             groupId={group.id}
             memberId={memberId}
+            medicines={medicines}
             heading={<SectionHeading>{"Today's doses"}</SectionHeading>}
             summary={(doses) => <MemberSummary member={member} doses={doses} />}
             footer={(changeKey) => (

@@ -4,10 +4,10 @@ import { Message } from '@/components/message';
 import { useTheme } from '@/theme/use-theme';
 
 import type { Medicine } from './medicines-api';
-import { stockNotes } from './stock';
+import { type StockMedicine, stockNotes } from './stock';
 
 type Props = {
-  medicine: Pick<Medicine, 'quantity' | 'expiryDate' | 'doseText' | 'schedules' | 'active'>;
+  medicine: StockMedicine & Pick<Medicine, 'quantity' | 'expiryDate' | 'active'>;
   /** Today's date in the medicine owner's time zone. */
   today: string;
 };

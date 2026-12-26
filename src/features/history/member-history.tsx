@@ -103,7 +103,13 @@ export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props)
                     <Message style={{ flex: 1 }}>
                       {`${formatTime(timeIn(timezone, dose.scheduledAt))} · ${dose.medicine} · ${dose.doseText}`}
                     </Message>
-                    <StatusBadge status={statusAt(dose, now)} />
+                    {dose.asNeeded ? (
+                      <Message tone="muted" style={typography.caption}>
+                        When needed
+                      </Message>
+                    ) : (
+                      <StatusBadge status={statusAt(dose, now)} />
+                    )}
                   </View>
                 ))}
               </Card>

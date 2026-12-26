@@ -1,5 +1,6 @@
 import type { Look } from './look';
 import type { Medicine, MedicineInput } from './medicines-api';
+import type { RepeatKind } from './repeat';
 import { formatQuantity } from './stock';
 
 /** One row of the schedule picker. `key` tells rows apart while editing. */
@@ -21,6 +22,10 @@ export type MedicineValues = Look & {
   /** As typed; empty means not counted. */
   quantity: string;
   expiryDate: string | null;
+  repeatKind: RepeatKind;
+  /** Kept while another kind is chosen. */
+  repeatEvery: number;
+  /** Kept, too, while "only when needed" is chosen. */
   times: TimeValues[];
 };
 
@@ -50,6 +55,8 @@ export function newValues(forUserId: string, startDate: string): MedicineValues 
     endDate: null,
     quantity: '',
     expiryDate: null,
+    repeatKind: 'weekly',
+    repeatEvery: 2,
     times: [emptyTime()],
   };
 }
@@ -74,6 +81,8 @@ export function storedValues(medicine: Medicine): MedicineValues {
     endDate: medicine.endDate,
     quantity: medicine.quantity === null ? '' : formatQuantity(medicine.quantity),
     expiryDate: medicine.expiryDate,
+    repeatKind: medicine.repeatKind ?? 'weekly',
+    repeatEvery: medicine.repeatEvery ?? 2,
     times: times.length > 0 ? times : [emptyTime()],
   };
 }
@@ -101,8 +110,10 @@ export function validateMedicine(
 
   const seen = new Set<string>();
   const schedules: MedicineInput['schedules'] = [];
-  for (const row of values.times) {
-    const days = row.everyDay ? [] : [...row.days].sort((a, b) => a - b);
+  const weekly = values.repeatKind === 'weekly';
+  for (const row of values.repeatKind === 'as_needed' ? [] : values.times) {
+    const everyDay = !weekly || row.everyDay;
+    const days = everyDay ? [] : [...row.days].sort((a, b) => a - b);
     const problem: { time?: string; days?: string } = {};
     if (!row.time) {
       problem.time =
@@ -112,7 +123,7 @@ export function validateMedicine(
     } else if (seen.has(`${row.time} ${days}`)) {
       problem.time = 'This time is already listed.';
     }
-    if (!row.everyDay && days.length === 0) problem.days = 'Choose at least one day.';
+    if (!everyDay && days.length === 0) problem.days = 'Choose at least one day.';
 
     if (problem.time || problem.days) errors.times = { ...errors.times, [row.key]: problem };
     else {
@@ -131,6 +142,8 @@ export function validateMedicine(
       endDate: values.endDate,
       quantity,
       expiryDate: values.expiryDate,
+      repeatKind: values.repeatKind,
+      repeatEvery: values.repeatKind === 'interval' ? values.repeatEvery : null,
       schedules,
       ...(values.shape && { shape: values.shape }),
       ...(values.colour && { colour: values.colour }),
