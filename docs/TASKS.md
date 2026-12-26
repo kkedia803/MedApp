@@ -125,8 +125,8 @@ Nothing here is deployed, built by EAS or published.
   saving (1.2.0 safe), as-needed record and undo. Done: pgTAP, types regenerated.
 - [x] #51 [claude] after: #50. App: form, schedule text, Take now, history and totals. Done: Jest.
 - [x] #52 [claude] after: #51. Low-stock and expiry alerts on the phone. Done: Jest, no names in text.
-- [ ] #53 [claude] after: #51, #52. English and Hindi strings, language setting, localised dates.
-- [ ] #54 [claude] after: #53. Push language: `push_tokens.language`, `claim_pushes`, `send-push`.
-- [ ] #55 [claude] after: #53. Large-text layouts. **You:** check on a phone with the largest font.
-- [ ] #56 [claude] after: #51, #53. Android widget, names hidden by default. **You:** check on a phone.
+- [x] #53 [claude] after: #51, #52. English and Hindi strings, language setting, localised dates.
+- [x] #54 [claude] after: #53. Push language: `push_tokens.language`, `claim_pushes`, `send-push`.
+- [x] #55 [claude] after: #53. Large-text layouts. **You:** check on a phone with the largest font.
+- [x] #56 [claude] after: #51, #53. Android widget, names hidden by default. **You:** check on a phone.
 - [ ] #57 [claude] after: #50-#56. Version 1.4.0, Android build, review, docs, PR.
