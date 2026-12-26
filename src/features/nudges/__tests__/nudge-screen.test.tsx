@@ -67,8 +67,10 @@ it('opens WhatsApp with the generic link, then records it', async () => {
 it('shows what each message will say before it is sent', async () => {
   await render(<NudgeScreen />);
 
-  expect(await screen.findByText('Please check MedApp.')).toBeOnTheScreen();
+  expect(await screen.findByText('Dose nudge')).toBeOnTheScreen();
+  expect(screen.getByText('Someone in your group nudged you to check a dose.')).toBeOnTheScreen();
   expect(screen.getByText(WHATSAPP_TEXT)).toBeOnTheScreen();
+  expect(screen.queryByText('Please check MedApp.')).toBeNull();
 });
 
 it('records nothing when WhatsApp cannot be opened', async () => {

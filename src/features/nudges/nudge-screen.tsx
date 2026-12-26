@@ -174,8 +174,8 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
       {open && (
         <Card>
           <Message tone="muted">{`In the app, ${to.name} will see`}</Message>
-          <Message>MedApp reminder</Message>
-          <Message>Please check MedApp.</Message>
+          <Message>Dose nudge</Message>
+          <Message>Someone in your group nudged you to check a dose.</Message>
           {to.phone && (
             <>
               <Message tone="muted">On WhatsApp, your draft says</Message>

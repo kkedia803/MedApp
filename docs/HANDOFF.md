@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-27: claude, merged `origin/main` into `claude/medicine-photo-stock`
+**Done:** brought in the notification wording from PR #1; the nudge screen now has one preview with the new text.
+**Watch out:** not pushed. APK 1.2.0 was built before this merge, so its nudge preview shows the old wording (the notifications themselves are new, from the live `send-push`).
+**Next:** push and merge into `main`; ship the preview change as an update for 1.2.0.
+
 ## 2026-12-27: claude, stock and photo work committed
 **Done:** committed the 1.2.0 work on `claude/medicine-photo-stock`. The user reports that quantity now reduces correctly on the live app.
 **Watch out:** `origin/main` has the newer notification wording (PR #1) that this branch and the 1.2.0 APK do not include; merging it conflicts in `nudge-screen.test.tsx`. Not pushed.
