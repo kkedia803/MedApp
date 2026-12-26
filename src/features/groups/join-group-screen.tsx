@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
+import { strings, useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { LabeledField } from '@/components/labeled-field';
@@ -15,17 +16,13 @@ import { type InvitePreview, type InviteProblem, joinGroup, previewInvite } from
 import { useGroups } from './groups-provider';
 import { extractCode } from './invite-link';
 
-const PROBLEMS: Record<InviteProblem, string> = {
-  invalid: 'Check the code and try again.',
-  expired: 'This invite has expired. Ask for a new invite.',
-  used_up: 'This invite has been used up. Ask for a new invite.',
-  rate_limited: 'Too many attempts. Try again later.',
-};
+const problemText = (problem: InviteProblem) => strings().join.problems[problem];
 
 type Found = Extract<InvitePreview, { groupName: string }>;
 
 /** `initialCode` comes from an invite link and is checked straight away. */
 export function JoinGroupScreen({ initialCode }: { initialCode: string }) {
+  const t = useStrings();
   const { select, reload } = useGroups();
   const { typography } = useTheme();
   const [code, setCode] = useState(initialCode);
@@ -40,11 +37,11 @@ export function JoinGroupScreen({ initialCode }: { initialCode: string }) {
       previewInvite(inviteCode).then(
         (preview) => {
           if (preview.status === 'valid' || preview.status === 'member') setFound(preview);
-          else setProblem(PROBLEMS[preview.status]);
+          else setProblem(problemText(preview.status));
           setBusy(null);
         },
         () => {
-          setProblem("Couldn't check the invite.");
+          setProblem(strings().join.checkFailed);
           setFailed(true);
           setBusy(null);
         },
@@ -61,7 +58,7 @@ export function JoinGroupScreen({ initialCode }: { initialCode: string }) {
     setFailed(false);
     const inviteCode = extractCode(code);
     if (!inviteCode) {
-      setProblem('Enter the code from your invite.');
+      setProblem(t.join.help);
       return;
     }
     setProblem(undefined);
@@ -83,19 +80,19 @@ export function JoinGroupScreen({ initialCode }: { initialCode: string }) {
         return;
       }
       setFound(null);
-      setProblem(PROBLEMS[result.status]);
+      setProblem(problemText(result.status));
     } catch {
-      setProblem("Couldn't join the group.");
+      setProblem(t.join.failed);
       setFailed(true);
     }
     setBusy(null);
   }
 
   return (
-    <ModalFrame title="Join group" accent="group" onClose={closeModal}>
+    <ModalFrame title={t.join.title} accent={t.join.titleAccent} onClose={closeModal}>
       <Orb icon="key" />
       <LabeledField
-        label="Invite code"
+        label={t.join.code}
         value={code}
         onChangeText={(text) => {
           setCode(text);
@@ -103,33 +100,33 @@ export function JoinGroupScreen({ initialCode }: { initialCode: string }) {
           setProblem(undefined);
           setFailed(false);
         }}
-        help={code ? undefined : 'Enter the code from your invite.'}
+        help={code ? undefined : t.join.help}
         autoCapitalize="none"
         autoCorrect={false}
         editable={!busy}
       />
       {problem && <Message tone="error">{problem}</Message>}
-      {busy === 'checking' && <Message>Checking invite…</Message>}
+      {busy === 'checking' && <Message>{t.join.checking}</Message>}
 
       {found ? (
         <>
           <Card>
             <Message style={typography.section}>{found.groupName}</Message>
             {found.status === 'member' ? (
-              <Message>{"You're already in this group."}</Message>
+              <Message>{t.join.alreadyIn}</Message>
             ) : (
-              <Message>{"Group members can see each other's medicines."}</Message>
+              <Message>{t.join.seeEach}</Message>
             )}
           </Card>
           <Button
             label={
               busy === 'joining'
-                ? 'Joining group…'
+                ? t.join.joining
                 : failed
-                  ? 'Try again'
+                  ? t.common.tryAgain
                   : found.status === 'member'
-                    ? 'Open group'
-                    : `Join ${found.groupName}`
+                    ? t.join.open
+                    : t.join.joinNamed(found.groupName)
             }
             busy={busy === 'joining'}
             onPress={join}
@@ -137,7 +134,7 @@ export function JoinGroupScreen({ initialCode }: { initialCode: string }) {
         </>
       ) : (
         <Button
-          label={failed ? 'Try again' : 'Check code'}
+          label={failed ? t.common.tryAgain : t.join.check}
           busy={busy === 'checking'}
           onPress={check}
         />

@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { useLanguage } from '@/i18n';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useGroups } from '@/features/groups/groups-provider';
 import { usePushRegistration } from '@/features/push/push-token';
@@ -31,6 +32,8 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
   const userId = status === 'ready' ? profile?.id : undefined;
   // Leaving a group or moving time zone replaces doses.
   const changes = `${profile?.timezone}|${groups?.map((group) => group.id).join()}`;
+  // Waiting reminders carry their words, so a change of language writes them again.
+  const words = useLanguage();
   const [upcoming, setUpcoming] = useState<{ userId: string; value: boolean } | null>(null);
 
   // Group alerts and silent resyncs reach the phone through this.
@@ -64,7 +67,7 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
       appState.remove();
       stopListening();
     };
-  }, [userId, changes]);
+  }, [userId, changes, words]);
 
   return (
     <RemindersContext.Provider

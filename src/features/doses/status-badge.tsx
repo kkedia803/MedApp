@@ -1,23 +1,26 @@
 import { type AndroidSymbol, SymbolView } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { strings, useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
 
 import type { Dose } from './doses-api';
 
 const BADGES = {
-  pending: { label: 'Pending', icon: 'schedule', fill: 'pending', on: 'onPending' },
-  taken: { label: 'Taken', icon: 'check', fill: 'taken', on: 'onTaken' },
-  missed: { label: 'Missed', icon: 'priority_high', fill: 'missed', on: 'onMissed' },
-  skipped: { label: 'Skipped', icon: 'remove', fill: 'skipped', on: 'onSkipped' },
+  pending: { icon: 'schedule', fill: 'pending', on: 'onPending' },
+  taken: { icon: 'check', fill: 'taken', on: 'onTaken' },
+  missed: { icon: 'priority_high', fill: 'missed', on: 'onMissed' },
+  skipped: { icon: 'remove', fill: 'skipped', on: 'onSkipped' },
 } as const satisfies Record<Dose['status'], { icon: AndroidSymbol } & Record<string, string>>;
 
-export const statusLabel = (status: Dose['status']) => BADGES[status].label;
+export const statusLabel = (status: Dose['status']) => strings().status[status];
 
 /** A status as a round mark, a word and a colour. Read out once, as the word. */
 export function StatusBadge({ status }: { status: Dose['status'] }) {
+  const t = useStrings();
   const { colors, typography } = useTheme();
-  const { label, icon, fill, on } = BADGES[status];
+  const { icon, fill, on } = BADGES[status];
+  const label = t.status[status];
   const pending = status === 'pending';
 
   return (

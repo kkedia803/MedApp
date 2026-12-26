@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { ConfirmAction } from '@/components/confirm-action';
 import { useAuth } from '@/features/auth/auth-provider';
@@ -7,9 +8,6 @@ import { clearDeletionMarker, confirmDeletion, markDeletion } from '@/features/a
 
 import { accountExists, deleteAccount } from './account-api';
 import { forgetAccount } from './forget-account';
-
-const WARNING =
-  "Delete your account and its data? This permanently deletes your profile, your medicines and your dose history, and you leave all your groups. A group with no one else in it is deleted. Medicines and dose records you added for others stay, without your name. This can't be undone.";
 
 export function DeleteAccount({
   userId,
@@ -20,6 +18,7 @@ export function DeleteAccount({
   trigger?: (open: () => void) => ReactNode;
 }) {
   const { signOut } = useAuth();
+  const t = useStrings();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -54,19 +53,19 @@ export function DeleteAccount({
 
   if (!open) {
     if (trigger) return trigger(() => setOpen(true));
-    return <Button label="Delete account" variant="destructive" onPress={() => setOpen(true)} />;
+    return <Button label={t.settings.deleteAccount} variant="destructive" onPress={() => setOpen(true)} />;
   }
 
   return (
     <ConfirmAction
-      title="Delete your account?"
-      accent="account?"
-      message={WARNING}
-      cancelLabel="Keep account"
-      confirmLabel="Delete my account"
-      busyLabel="Deleting…"
+      title={t.settings.deleteTitle}
+      accent={t.settings.deleteAccent}
+      message={t.settings.deleteWarning}
+      cancelLabel={t.settings.keepAccount}
+      confirmLabel={t.settings.deleteMine}
+      busyLabel={t.settings.deleting}
       busy={busy}
-      error={failed ? "Couldn't delete your account. Check your connection and try again." : undefined}
+      error={failed ? t.settings.deleteFailed : undefined}
       onCancel={() => {
         setOpen(false);
         setFailed(false);

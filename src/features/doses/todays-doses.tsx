@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { Overline } from '@/components/section-heading';
@@ -45,6 +46,7 @@ function Doses({
   viewerId,
   timezone,
 }: ViewerProps) {
+  const t = useStrings();
   const { data, failed, queued, refresh, refreshQueue } = useDoses(groupId, viewerId, memberId);
   const now = useNow();
   const member = data?.members.find((each) => each.userId === memberId);
@@ -56,11 +58,11 @@ function Doses({
       {heading}
       {failed && (
         <>
-          <Message tone="error">{"Couldn't load today's doses."}</Message>
-          <Button label="Try again" accessibilityLabel="Try loading doses again" onPress={refresh} />
+          <Message tone="error">{t.today.loadFailed}</Message>
+          <Button label={t.common.tryAgain} accessibilityLabel={t.today.loadAgain} onPress={refresh} />
         </>
       )}
-      {!data && !failed && <Message>{"Loading today's doses…"}</Message>}
+      {!data && !failed && <Message>{t.today.loading}</Message>}
       {data && member && (
         <MemberDoses
           member={member}
@@ -75,7 +77,7 @@ function Doses({
       )}
       {data && member && whenNeeded.length > 0 && (
         <>
-          <Overline>When needed</Overline>
+          <Overline>{t.asNeeded.heading}</Overline>
           <AsNeededList
             medicines={whenNeeded}
             owner={member}

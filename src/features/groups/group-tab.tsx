@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback } from 'react';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { Message } from '@/components/message';
@@ -25,6 +26,7 @@ type Props = {
 /** A tab that shows the active group: its name, or why there is none to show. */
 export function GroupTab({ title, accent, header, empty, noGroup, children }: Props) {
   const { groups, activeGroup, failed, reload } = useGroups();
+  const t = useStrings();
 
   useFocusEffect(
     useCallback(() => {
@@ -43,17 +45,17 @@ export function GroupTab({ title, accent, header, empty, noGroup, children }: Pr
       ) : failed ? (
         <EmptyState
           art="warning"
-          title="That didn't load"
-          accent="load"
+          title={t.common.didNotLoad}
+          accent={t.common.didNotLoadAccent}
           tone="error"
-          message="Couldn't load your group.">
-          <Button label="Try again" onPress={reload} />
+          message={t.common.loadGroupFailed}>
+          <Button label={t.common.tryAgain} onPress={reload} />
         </EmptyState>
       ) : !groups ? (
-        <Message tone="muted">Loading your groups…</Message>
+        <Message tone="muted">{t.common.loadingGroups}</Message>
       ) : (
-        <EmptyState art="box" title="Better together" accent="together" message={empty}>
-          {noGroup ?? <Button label="Go to Family" onPress={() => router.navigate('/group')} />}
+        <EmptyState art="box" title={t.family.betterTitle} accent={t.family.betterAccent} message={empty}>
+          {noGroup ?? <Button label={t.family.goToFamily} onPress={() => router.navigate('/group')} />}
         </EmptyState>
       )}
     </Screen>

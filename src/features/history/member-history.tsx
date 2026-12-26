@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Message } from '@/components/message';
@@ -21,8 +22,6 @@ import { historyDays, statusAt, streaks } from './history-rules';
 /** How many days before today are listed. */
 const DAYS_SHOWN = 30;
 
-const count = (days: number) => (days === 1 ? '1 day' : `${days} days`);
-
 type Props = {
   groupId: string;
   memberId: string;
@@ -34,6 +33,7 @@ type Props = {
 
 /** One member's streaks and past days. Key it by group and member. */
 export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props) {
+  const t = useStrings();
   const load = useCallback(
     () => fetchHistory(groupId, memberId, Date.now()),
     [groupId, memberId],
@@ -63,32 +63,32 @@ export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props)
     <>
       {data && data.length > 0 && (
         <>
-          <SectionHeading accent="week">This week</SectionHeading>
+          <SectionHeading accent={t.history.weekAccent}>{t.history.weekHeading}</SectionHeading>
           <WeekBars days={weekOf(data, timezone, now)} />
         </>
       )}
-      <SectionHeading>History</SectionHeading>
+      <SectionHeading>{t.history.heading}</SectionHeading>
       {failed && (
         <>
-          <Message tone="error">{"Couldn't load history."}</Message>
-          <Button label="Try again" accessibilityLabel="Try loading history again" onPress={reload} />
+          <Message tone="error">{t.history.loadFailed}</Message>
+          <Button label={t.common.tryAgain} accessibilityLabel={t.history.loadAgain} onPress={reload} />
         </>
       )}
-      {!data && !failed && <Message>Loading history…</Message>}
+      {!data && !failed && <Message>{t.history.loading}</Message>}
       {data && (
         <>
           <Card>
-            <Message style={typography.doseName}>{`Current streak: ${count(current)}`}</Message>
-            <Message>{`Best streak: ${count(best)}`}</Message>
+            <Message style={typography.doseName}>{t.history.current(current)}</Message>
+            <Message>{t.history.best(best)}</Message>
             <Message tone="muted" style={typography.caption}>
-              A day counts when no dose was missed and at least one was taken.
+              {t.history.rule}
             </Message>
           </Card>
           {past.length === 0 ? (
-            <Message>No earlier doses yet.</Message>
+            <Message>{t.history.none}</Message>
           ) : (
             <Button
-              label={open ? 'Hide past days' : 'Show past days'}
+              label={open ? t.history.hide : t.history.show}
               variant="quiet"
               compact
               onPress={() => setOpen((shown) => !shown)}
@@ -105,7 +105,7 @@ export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props)
                     </Message>
                     {dose.asNeeded ? (
                       <Message tone="muted" style={typography.caption}>
-                        When needed
+                        {t.asNeeded.heading}
                       </Message>
                     ) : (
                       <StatusBadge status={statusAt(dose, now)} />
@@ -115,7 +115,7 @@ export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props)
               </Card>
             ))}
           {open && past.length > 0 && (
-            <Message tone="muted">{`Showing the last ${DAYS_SHOWN} days.`}</Message>
+            <Message tone="muted">{t.history.showing(DAYS_SHOWN)}</Message>
           )}
         </>
       )}

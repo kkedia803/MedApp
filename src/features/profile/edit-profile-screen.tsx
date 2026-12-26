@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { useStrings } from '@/i18n';
 import { Avatar } from '@/components/avatar';
 import { ModalFrame } from '@/components/modal-frame';
 import { useDiscardGuard } from '@/components/use-discard-guard';
@@ -13,6 +14,7 @@ const close = () => closeModal('/settings');
 
 /** The first-run profile form again, filled in. */
 export function EditProfileScreen() {
+  const t = useStrings();
   const { profile, saveProfile } = useAuth();
   // Fixed when the screen opens, so a save does not look like an unsaved change.
   const [initial] = useState(() => ({
@@ -37,8 +39,8 @@ export function EditProfileScreen() {
 
   return (
     <ModalFrame
-      title="Edit profile"
-      accent="profile"
+      title={t.profile.editTitle}
+      accent={t.profile.editAccent}
       portrait={profile && <Avatar id={profile.id} name={profile.display_name} size={96} />}
       onClose={close}>
       <ProfileForm initialValues={initial} onSubmit={save} onDirtyChange={setDirty} />

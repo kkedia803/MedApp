@@ -3,6 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { strings, useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Message } from '@/components/message';
@@ -12,7 +13,7 @@ import type { Member } from '@/features/groups/groups-api';
 import { useTheme } from '@/theme/use-theme';
 
 import { describeSchedules, formatDate, todayIn } from './date-time';
-import { FOOD_NOTES } from './look';
+import { foodNote } from './look';
 import { MedicineArt } from './medicine-art';
 import type { Medicine } from './medicines-api';
 import { stockNotes } from './stock';
@@ -21,7 +22,7 @@ import { useMedicinePhotos } from './use-medicine-photos';
 
 /** The adder's name, or a fallback once they are no longer in the group. */
 export function adderName(addedBy: string | null, members: Member[]): string {
-  return members.find((member) => member.userId === addedBy)?.name ?? 'a former member';
+  return members.find((member) => member.userId === addedBy)?.name ?? strings().common.formerMember;
 }
 
 export const openMedicine = (medicineId: string) =>
@@ -38,6 +39,7 @@ type Props = {
 
 /** One member's medicines, with the stopped ones folded away underneath. */
 export function MedicineList({ medicines, owner, members, hidden, heading }: Props) {
+  const t = useStrings();
   const [showStopped, setShowStopped] = useState(false);
   const current = medicines.filter((medicine) => medicine.active && !hidden?.has(medicine.id));
   const stopped = medicines.filter((medicine) => !medicine.active);
@@ -59,8 +61,11 @@ export function MedicineList({ medicines, owner, members, hidden, heading }: Pro
       {stopped.length > 0 && (
         <>
           <Button
-            label={`${showStopped ? 'Hide' : 'Show'} stopped medicines (${stopped.length})`}
-            accessibilityLabel={`${showStopped ? 'Hide' : 'Show'} stopped medicines for ${owner.name} (${stopped.length})`}
+            label={showStopped ? t.medicines.hideStopped(stopped.length) : t.medicines.showStopped(stopped.length)}
+            accessibilityLabel={(showStopped ? t.medicines.hideStoppedFor : t.medicines.showStoppedFor)(
+              owner.name,
+              stopped.length,
+            )}
             variant="quiet"
             compact
             onPress={() => setShowStopped((shown) => !shown)}
@@ -75,11 +80,12 @@ export function MedicineList({ medicines, owner, members, hidden, heading }: Pro
 type RowProps = { medicine: Medicine; owner: Member; members: Member[]; photoUri?: string };
 
 function MedicineRow({ medicine, owner, members, photoUri }: RowProps) {
+  const t = useStrings();
   const { profile } = useAuth();
   const { colors, typography, spacing } = useTheme();
   const today = todayIn(owner.timezone);
   const stock = stockNotes(medicine, today);
-  const food = medicine.food && FOOD_NOTES[medicine.food];
+  const food = foodNote(medicine.food);
   const schedule = describeSchedules(medicine.schedules, undefined, medicine);
   const small = (text: string) => (
     <Message tone="muted" style={typography.caption}>
@@ -94,17 +100,17 @@ function MedicineRow({ medicine, owner, members, photoUri }: RowProps) {
         <Text style={[typography.doseName, { color: colors.text }]}>
           {`${medicine.name} · ${medicine.doseText}`}
         </Text>
-        {!medicine.active && small('Stopped')}
+        {!medicine.active && small(t.medicines.stopped)}
         {small(schedule)}
         {food && small(food)}
         <StockNotes medicine={medicine} today={today} />
-        {owner.timezone !== profile?.timezone && small(`Times are in ${owner.timezone}.`)}
-        {medicine.startDate > today && small(`Starts ${formatDate(medicine.startDate)}`)}
+        {owner.timezone !== profile?.timezone && small(t.medicines.timesIn(owner.timezone))}
+        {medicine.startDate > today && small(t.medicines.starts(formatDate(medicine.startDate)))}
         {medicine.endDate &&
-          small(`${medicine.endDate < today ? 'Ended' : 'Ends'} ${formatDate(medicine.endDate)}`)}
+          small((medicine.endDate < today ? t.medicines.ended : t.medicines.ends)(formatDate(medicine.endDate)))}
         {medicine.notes && small(medicine.notes)}
         {medicine.addedBy !== medicine.forUserId &&
-          small(`Added by ${adderName(medicine.addedBy, members)}`)}
+          small(t.medicines.addedBy(adderName(medicine.addedBy, members)))}
       </View>
       {medicine.active && (
         <SymbolView
@@ -121,7 +127,7 @@ function MedicineRow({ medicine, owner, members, photoUri }: RowProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Edit ${medicine.name} for ${owner.name}`}
+      accessibilityLabel={t.medicines.editLabel(medicine.name, owner.name)}
       accessibilityHint={[medicine.doseText, schedule, food, ...stock.map((note) => note.text)]
         .filter(Boolean)
         .join(', ')}

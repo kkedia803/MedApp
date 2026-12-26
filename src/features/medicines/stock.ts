@@ -5,6 +5,7 @@
 import { formatDate } from './date-time';
 import type { Medicine } from './medicines-api';
 import { addDays, daysBetween, isDueOn } from './repeat';
+import { strings } from '@/i18n';
 
 /** Strengths, not counts: "500 mg" is one 500 mg tablet. */
 const STRENGTH_UNITS = new Set([
@@ -119,26 +120,25 @@ export function stockNotes(
   if (quantity !== null) {
     const level = stockLevel(medicine, today);
     const days = medicine.active ? daysLeft(quantity, medicine, today) : null;
-    const left = `${formatQuantity(quantity)} left`;
-    if (quantity <= 0) notes.push({ text: 'None left', tone: 'bad' });
+    const words = strings().stock;
+    const left = words.left(formatQuantity(quantity));
+    if (quantity <= 0) notes.push({ text: words.none, tone: 'bad' });
     else if (level === 'low' && days !== null) {
       notes.push({
-        text: `${left}, about ${days} ${days === 1 ? 'day' : 'days'}`,
+        text: words.leftDays(formatQuantity(quantity), days),
         tone: days <= 3 ? 'bad' : 'warn',
       });
     } else notes.push({ text: left, tone: level === 'low' ? 'warn' : 'normal' });
   }
 
   if (expiryDate !== null) {
+    const words = strings().stock;
     const away = daysBetween(today, expiryDate);
-    if (away < 0) notes.push({ text: `Expired ${formatDate(expiryDate)}`, tone: 'bad' });
-    else if (away === 0) notes.push({ text: 'Expires today', tone: 'bad' });
+    if (away < 0) notes.push({ text: words.expired(formatDate(expiryDate)), tone: 'bad' });
+    else if (away === 0) notes.push({ text: words.today, tone: 'bad' });
     else if (away <= 30) {
-      notes.push({
-        text: away === 1 ? 'Expires tomorrow' : `Expires in ${away} days`,
-        tone: 'warn',
-      });
-    } else notes.push({ text: `Expires ${formatDate(expiryDate)}`, tone: 'normal' });
+      notes.push({ text: away === 1 ? words.tomorrow : words.inDays(away), tone: 'warn' });
+    } else notes.push({ text: words.on(formatDate(expiryDate)), tone: 'normal' });
   }
   return notes;
 }

@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { Message } from '@/components/message';
@@ -51,35 +52,37 @@ export function RootNavigator() {
 }
 
 function Opening() {
+  const t = useStrings();
   return (
     <Screen centered tone="hero">
       <StatusBar style="light" />
       <ActivityIndicator size="large" color={onHero} />
-      <Message style={{ color: onHero, textAlign: 'center' }}>Opening MedApp…</Message>
+      <Message style={{ color: onHero, textAlign: 'center' }}>{t.opening.opening}</Message>
     </Screen>
   );
 }
 
 function CouldNotOpen() {
   const { retry, signOut } = useAuth();
+  const t = useStrings();
   const [signOutFailed, setSignOutFailed] = useState(false);
 
   return (
     <Screen centered>
       <EmptyState
         art="warning"
-        title="That didn't load"
-        accent="load"
+        title={t.common.didNotLoad}
+        accent={t.common.didNotLoadAccent}
         tone="error"
-        message="Couldn't open MedApp">
-        <Button label="Try again" onPress={retry} />
+        message={t.opening.failed}>
+        <Button label={t.common.tryAgain} onPress={retry} />
         <Button
-          label="Sign out"
+          label={t.common.signOut}
           variant="secondary"
           onPress={() => signOut().catch(() => setSignOutFailed(true))}
         />
       </EmptyState>
-      {signOutFailed && <Message tone="error">{"Couldn't sign out. Try again."}</Message>}
+      {signOutFailed && <Message tone="error">{t.common.signOutFailed}</Message>}
     </Screen>
   );
 }

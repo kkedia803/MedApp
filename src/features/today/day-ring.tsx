@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
+import { useStrings } from '@/i18n';
 import { PillArt } from '@/components/pill-art';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import type { Dose } from '@/features/doses/doses-api';
@@ -31,6 +32,7 @@ const ARC = `M ${from.x} ${from.y} A ${RADIUS} ${RADIUS} 0 1 1 ${to.x} ${to.y}`;
  * taken flies up into its place.
  */
 export function DayRing({ doses }: { doses: Dose[] }) {
+  const t = useStrings();
   const { colors, gradients, typography } = useTheme();
   const reduced = useReducedMotion();
   const takenIds = doses.filter((dose) => dose.status === 'taken').map((dose) => dose.id);
@@ -84,7 +86,7 @@ export function DayRing({ doses }: { doses: Dose[] }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${taken} of ${doses.length} doses taken today`}
+      accessibilityLabel={t.today.ringLabel(taken, doses.length)}
       style={styles.box}>
       <Svg width={SIZE} height={SIZE}>
         <Defs>
@@ -154,7 +156,7 @@ export function DayRing({ doses }: { doses: Dose[] }) {
           <Text style={[typography.section, { color: colors.mutedText }]}>{`/${doses.length}`}</Text>
         </Text>
         <Text maxFontSizeMultiplier={1.3} style={[typography.caption, { color: colors.mutedText }]}>
-          doses taken
+          {t.today.dosesTaken}
         </Text>
       </View>
     </View>

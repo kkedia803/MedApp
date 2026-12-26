@@ -10,12 +10,11 @@ import {
   forgetReminders,
   handleResponse,
   markDose,
-  OFFLINE_NOTICE,
   setReminders,
-  STALE_NOTICE,
   syncReminders,
   undoDose,
 } from '../engine';
+import { en } from '@/i18n/en';
 import { onDosesChanged } from '../events';
 import { showWhileOpen } from '../notifications';
 import { identifierFor } from '../plan';
@@ -149,7 +148,7 @@ describe('Taken', () => {
     expect(await readQueue()).toEqual([
       { doseId: 'one', userId: 'rin', revision: 3, status: 'taken', tappedAt: start },
     ]);
-    expect(body()).toBe(OFFLINE_NOTICE);
+    expect(body()).toBe(en.notifications.offline);
 
     jest.mocked(setDoseStatus).mockResolvedValue(recorded);
     await syncReminders();
@@ -170,7 +169,7 @@ describe('Taken', () => {
     await syncReminders();
 
     expect(scheduled.size).toBe(0);
-    expect(body()).toBe(OFFLINE_NOTICE);
+    expect(body()).toBe(en.notifications.offline);
   });
 
   it('keeps the tap when who is signed in cannot be told', async () => {
@@ -180,7 +179,7 @@ describe('Taken', () => {
 
     expect(setDoseStatus).not.toHaveBeenCalled();
     expect(await readQueue()).toHaveLength(1);
-    expect(body()).toBe(OFFLINE_NOTICE);
+    expect(body()).toBe(en.notifications.offline);
   });
 
   it.each([
@@ -220,7 +219,7 @@ describe('Taken', () => {
 
       expect(setDoseStatus).not.toHaveBeenCalled();
       expect(await readQueue()).toEqual([]);
-      expect(body()).toBe(STALE_NOTICE);
+      expect(body()).toBe(en.notifications.stale);
     },
   );
 

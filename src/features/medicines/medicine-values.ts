@@ -2,6 +2,7 @@ import type { Look } from './look';
 import type { Medicine, MedicineInput } from './medicines-api';
 import type { RepeatKind } from './repeat';
 import { formatQuantity } from './stock';
+import { strings } from '@/i18n';
 
 /** One row of the schedule picker. `key` tells rows apart while editing. */
 export type TimeValues = {
@@ -94,10 +95,11 @@ export function validateMedicine(
   const name = values.name.trim();
   const doseText = values.doseText.trim();
 
-  if (!name) errors.name = 'Enter the medicine name.';
-  if (!doseText) errors.doseText = 'Enter the dose, for example 1 tablet.';
+  const words = strings().form.errors;
+  if (!name) errors.name = words.name;
+  if (!doseText) errors.doseText = words.dose;
   if (values.endDate && values.endDate < values.startDate) {
-    errors.endDate = 'Choose an end date on or after the start date.';
+    errors.endDate = words.endDate;
   }
 
   // "30", "2.5" or "2,5": a count of up to 99999 with at most two decimals.
@@ -105,7 +107,7 @@ export function validateMedicine(
   const typed = values.quantity.trim().replace(',', '.');
   if (typed) {
     if (/^\d{1,5}(\.\d{1,2})?$/.test(typed) && Number(typed) <= 99999) quantity = Number(typed);
-    else errors.quantity = 'Enter a number such as 30 or 2.5.';
+    else errors.quantity = words.quantity;
   }
 
   const seen = new Set<string>();
@@ -116,14 +118,11 @@ export function validateMedicine(
     const days = everyDay ? [] : [...row.days].sort((a, b) => a - b);
     const problem: { time?: string; days?: string } = {};
     if (!row.time) {
-      problem.time =
-        values.times.length === 1
-          ? 'Choose at least one time.'
-          : 'Choose a time, or remove this one.';
+      problem.time = values.times.length === 1 ? words.noTime : words.emptyTime;
     } else if (seen.has(`${row.time} ${days}`)) {
-      problem.time = 'This time is already listed.';
+      problem.time = words.repeatedTime;
     }
-    if (!everyDay && days.length === 0) problem.days = 'Choose at least one day.';
+    if (!everyDay && days.length === 0) problem.days = words.noDay;
 
     if (problem.time || problem.days) errors.times = { ...errors.times, [row.key]: problem };
     else {

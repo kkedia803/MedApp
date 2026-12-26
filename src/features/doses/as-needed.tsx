@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 
+import { strings, useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ConfirmAction } from '@/components/confirm-action';
@@ -48,14 +49,17 @@ export function AsNeededList({ medicines, ...shared }: Props) {
   return medicines.map((medicine) => <Row key={medicine.id} medicine={medicine} {...shared} />);
 }
 
-const PROBLEMS: Record<string, string> = {
-  PT429: 'This was recorded a moment ago.',
-  PT409: "This medicine can't be recorded now.",
-  PT404: 'This medicine is no longer available.',
-};
+function problemText(code: string | undefined): string {
+  const { asNeeded } = strings();
+  if (code === 'PT429') return asNeeded.justNow;
+  if (code === 'PT409') return asNeeded.cannot;
+  if (code === 'PT404') return asNeeded.unavailable;
+  return asNeeded.saveFailed;
+}
 
 function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
   const { medicine, owner, members, viewerId, doses, now, onChanged } = props;
+  const t = useStrings();
   const { colors, typography, spacing } = useTheme();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -69,13 +73,16 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
   const recent = last && now - last.scheduledAt < SOON_MS;
   const undo = last && undoKind(last, viewerId, now);
   const clock = (at: number) => formatTime(timeIn(owner.timezone, at));
-  const context = `${own ? '' : `${owner.name}'s `}${medicine.name}`;
+  const context = t.asNeeded.context(own ? null : owner.name, medicine.name);
   const by = last && members.find((member) => member.userId === last.actedBy)?.name;
   const summary = !last
-    ? 'Not taken today'
+    ? t.asNeeded.notToday
     : [
-        `Last taken today at ${clock(last.scheduledAt)}${last.actedBy === viewerId ? '' : ` by ${by ?? 'a former member'}`}`,
-        taken.length > 1 && `${taken.length} times today`,
+        t.asNeeded.lastToday(
+          clock(last.scheduledAt),
+          last.actedBy === viewerId ? null : (by ?? t.common.formerMember),
+        ),
+        taken.length > 1 && t.asNeeded.timesToday(taken.length),
       ]
         .filter(Boolean)
         .join(' · ');
@@ -87,13 +94,11 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
     try {
       await recordAsNeeded(pendingId.current, medicine.id);
       pendingId.current = undefined;
-      AccessibilityInfo.announceForAccessibility(`${context}: recorded as taken`);
+      AccessibilityInfo.announceForAccessibility(t.asNeeded.announceTaken(context));
       requestReminderSync();
       await onChanged();
     } catch (error) {
-      const message =
-        PROBLEMS[(error as { code?: string }).code ?? ''] ??
-        "Couldn't save. Check your connection and try again.";
+      const message = problemText((error as { code?: string }).code);
       setProblem(message);
       AccessibilityInfo.announceForAccessibility(`${context}. ${message}`);
     }
@@ -106,11 +111,11 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
     setProblem(undefined);
     const outcome = await undoDose(dose.id, dose.revision).catch(() => ({ result: 'failed' }));
     if (outcome.result === 'recorded') {
-      AccessibilityInfo.announceForAccessibility(`${context}: undone`);
+      AccessibilityInfo.announceForAccessibility(t.asNeeded.announceUndone(context));
       requestReminderSync();
     } else {
       setProblem(
-        outcome.result === 'failed' ? "Couldn't undo. Try again." : 'This can no longer be undone.',
+        outcome.result === 'failed' ? t.asNeeded.undoFailed : t.asNeeded.undoTooLate,
       );
     }
     await onChanged();
@@ -131,25 +136,25 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
       </View>
       {asking ? (
         <ConfirmAction
-          title={own ? 'Take it again?' : `Record for ${owner.name}`}
-          accent={own ? 'again?' : owner.name}
+          title={own ? t.asNeeded.againTitle : t.dose.recordFor(owner.name)}
+          accent={own ? t.asNeeded.againAccent : owner.name}
           message={
             recent
-              ? `${medicine.name} was last taken at ${clock(last.scheduledAt)}. Record another dose now?`
-              : `Record ${owner.name}'s ${medicine.name} (${medicine.doseText}) as taken now?`
+              ? t.asNeeded.againMessage(medicine.name, clock(last.scheduledAt))
+              : t.asNeeded.forMessage(owner.name, medicine.name, medicine.doseText)
           }
-          cancelLabel="Cancel"
-          confirmLabel="Record dose"
+          cancelLabel={t.common.cancel}
+          confirmLabel={t.asNeeded.record}
           confirmVariant="primary"
-          busyLabel="Saving…"
+          busyLabel={t.common.saving}
           busy={busy}
           onCancel={() => setAsking(false)}
           onConfirm={record}
         />
       ) : (
         <Button
-          label={busy ? 'Saving…' : 'Take now'}
-          accessibilityLabel={`Record ${context} as taken now`}
+          label={busy ? t.common.saving : t.asNeeded.takeNow}
+          accessibilityLabel={t.asNeeded.takeNowLabel(context)}
           icon="check"
           compact
           busy={busy}
@@ -158,8 +163,8 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
       )}
       {undo && !asking && (
         <Button
-          label="Undo"
-          accessibilityLabel={`Undo the last record of ${context}`}
+          label={t.common.undo}
+          accessibilityLabel={t.asNeeded.undoLabel(context)}
           variant="quiet"
           compact
           disabled={busy}

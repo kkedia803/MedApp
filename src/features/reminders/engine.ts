@@ -3,7 +3,6 @@ import {
   fetchDoseState,
   fetchReminderDoses,
   type MarkStatus,
-  type Refusal,
   setDoseStatus,
   type StatusReply,
 } from './dose-api';
@@ -13,8 +12,11 @@ import { doseIdOf, identifierFor, IMMINENT_MS, planReminders } from './plan';
 import { type ActionTap, readTap } from './response';
 import { MISSED_AFTER_MS, snoozeUntil } from './rules';
 import * as store from './store';
+import { STOCK_PREFIX } from './stock-alerts';
 import { forgetUnfiredStockAlerts, syncStockAlerts } from './stock-sync';
 import type { ReminderData } from './types';
+import { strings } from '@/i18n';
+import { loadLanguage } from '@/i18n/choice';
 
 // Everything that changes reminders runs one at a time, so that a sync cannot
 // reschedule a dose while a tap on it is being handled.
@@ -29,19 +31,8 @@ function serially<T>(task: () => Promise<T>): Promise<T> {
 /** Queued marks older than this are dropped. */
 const QUEUE_KEEP_MS = 7 * 24 * 60 * 60_000;
 
-export const OFFLINE_NOTICE = "Not sent yet. MedApp will record it when you're back online.";
-
-export const STALE_NOTICE =
-  "Not recorded: a dose marked over 7 days ago couldn't be sent. Open MedApp.";
-
 const alreadyRecorded = (at: number | null) =>
-  at === null ? 'Already recorded.' : `Already recorded at ${notifications.formatReminderTime(at)}.`;
-
-const REFUSED: Record<Refusal, string> = {
-  changed: 'Not recorded: this dose was changed or already recorded. Open MedApp.',
-  gone: 'Not recorded: this dose is no longer scheduled. Open MedApp.',
-  'too-early': "Not recorded: it's too early to record this dose. Open MedApp.",
-};
+  strings().notifications.already(at === null ? null : notifications.formatReminderTime(at));
 
 async function forget(doseId: string): Promise<void> {
   await notifications.cancel(identifierFor(doseId));
@@ -72,9 +63,9 @@ async function flush(userId: string, known: Map<string, ReminderData> = new Map(
     const data = known.get(item.doseId) ?? { ...item, scheduledAt: 0, medicine: '' };
     if (reply === null) {
       // Addressed to whoever is signed in, or the next sync would take it away.
-      await notifications.showNow('notice', { ...data, userId }, STALE_NOTICE);
+      await notifications.showNow('notice', { ...data, userId }, strings().notifications.stale);
     } else if (reply.result !== 'recorded') {
-      await notifications.showNow('notice', data, REFUSED[reply.result]);
+      await notifications.showNow('notice', data, strings().notifications.refused[reply.result]);
     } else if (reply.record.actedBy !== userId) {
       await notifications.showNow('notice', data, alreadyRecorded(reply.record.actedAt));
     } else {
@@ -98,7 +89,7 @@ async function taken({ data }: ActionTap): Promise<void> {
   const user = await currentUser();
   if (user.kind === 'user') await flush(user.id, new Map([[doseId, data]]));
   if ((await store.readQueue()).some((item) => item.doseId === doseId)) {
-    await notifications.showNow('notice', data, OFFLINE_NOTICE);
+    await notifications.showNow('notice', data, strings().notifications.offline);
   }
 }
 
@@ -118,7 +109,7 @@ async function snooze({ data }: ActionTap): Promise<void> {
     await notifications.showNow(
       'snoozed',
       data,
-      `Reminder moved to ${notifications.formatReminderTime(until)}.`,
+      strings().notifications.movedTo(notifications.formatReminderTime(until)),
     );
     const canSnoozeAgain = snoozeUntil(until, scheduledAt, count + 1) !== null;
     // Scheduled before asking the server, which may be slow or unreachable.
@@ -132,8 +123,8 @@ async function snooze({ data }: ActionTap): Promise<void> {
       'notice',
       data,
       state === 'recorded'
-        ? 'This dose was already recorded.'
-        : 'This dose is no longer scheduled. Open MedApp.',
+        ? strings().notifications.wasRecorded
+        : strings().notifications.noLonger,
     );
   }
 }
@@ -151,6 +142,8 @@ export function handleResponse(response: unknown): Promise<void> {
   if (!run) return Promise.resolve();
 
   return serially(async () => {
+    // The app may have been closed: its language is not known yet.
+    await loadLanguage();
     if (await store.wasHandled(tap.key)) return;
     const user = await currentUser();
     // A reminder left over from someone who has signed out of this phone.
@@ -296,6 +289,7 @@ export function syncReminders(): Promise<SyncResult | null> {
     if (user.kind === 'signed-out') await clear();
     if (user.kind !== 'user') return null;
 
+    await loadLanguage();
     await notifications.setUpNotifications();
     await flush(user.id);
     if (await store.areRemindersOff(user.id)) {
@@ -340,5 +334,15 @@ export function syncReminders(): Promise<SyncResult | null> {
     // Stock and expiry are extra: failing must not fail the reminders, and changes nothing.
     await syncStockAlerts(user.id).catch(() => {});
     return { upcoming: doses.some((dose) => dose.status === 'pending' && dose.scheduledAt > now) };
+  });
+}
+
+/** Waiting alerts carry their words: drop them, and the next sync writes them again. */
+export function rewriteWaitingAlerts(userId: string): Promise<void> {
+  return serially(async () => {
+    for (const identifier of await notifications.scheduledIdentifiers()) {
+      if (identifier.startsWith(STOCK_PREFIX)) await notifications.cancel(identifier);
+    }
+    await forgetUnfiredStockAlerts(userId);
   });
 }

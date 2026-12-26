@@ -4,6 +4,7 @@ import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notificat
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
+import { language, strings, useLanguage } from '@/i18n';
 import { withTimeout } from '@/features/reminders/dose-api';
 import { config } from '@/lib/config';
 import { supabase } from '@/lib/supabase';
@@ -31,7 +32,7 @@ export async function registerPushToken(): Promise<void> {
   const before = removals;
   // Before the token exists, or an alert could arrive with nowhere to show.
   await Notifications.setNotificationChannelAsync(ALERT_CHANNEL, {
-    name: 'Group alerts',
+    name: strings().notifications.alertChannel,
     importance: AndroidImportance.HIGH,
     lockscreenVisibility: AndroidNotificationVisibility.PRIVATE,
   });
@@ -44,7 +45,9 @@ export async function registerPushToken(): Promise<void> {
     // Saved first, so that sign out can remove it even if the reply is lost.
     await AsyncStorage.setItem(STORED, token);
     const { error } = await withTimeout((signal) =>
-      supabase.rpc('register_push_token', { p_token: token }).abortSignal(signal),
+      supabase
+        .rpc('register_push_token', { p_token: token, p_language: language() })
+        .abortSignal(signal),
     );
     if (error) throw error;
   });
@@ -77,6 +80,8 @@ export async function removePushToken(): Promise<void> {
 
 /** Registers on sign in and again on each return to the app. */
 export function usePushRegistration(userId: string | undefined): void {
+  // The server writes alerts in this phone's language, so a change registers again.
+  const current = useLanguage();
   useEffect(() => {
     if (!userId) return;
     const register = () => {
@@ -89,5 +94,5 @@ export function usePushRegistration(userId: string | undefined): void {
       if (state === 'active') register();
     });
     return () => appState.remove();
-  }, [userId]);
+  }, [userId, current]);
 }

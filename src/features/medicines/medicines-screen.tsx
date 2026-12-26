@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip, ChipRow } from '@/components/chip';
@@ -23,7 +24,7 @@ import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
 import { formatTime, timeIn, todayIn } from './date-time';
-import { FOOD_NOTES } from './look';
+import { foodNote } from './look';
 import { MedicineArt } from './medicine-art';
 import { MedicineList, openMedicine } from './medicine-list';
 import type { Medicine } from './medicines-api';
@@ -33,14 +34,16 @@ import { useGroupMedicines } from './use-group-medicines';
 import { useMedicinePhotos } from './use-medicine-photos';
 
 export function MedicinesScreen() {
+  const t = useStrings();
   return (
-    <GroupTab title="Medicines" accent="cines" empty="Create or join a group to add medicines.">
+    <GroupTab title={t.medicines.title} accent={t.medicines.titleAccent} empty={t.medicines.empty}>
       {(group) => <GroupMedicines key={group.id} group={group} />}
     </GroupTab>
   );
 }
 
 function GroupMedicines({ group }: { group: Group }) {
+  const t = useStrings();
   const { profile } = useAuth();
   const { data, failed, reload } = useGroupMedicines(group.id);
   const doses = useDoses(group.id, profile?.id ?? '').data?.doses;
@@ -59,11 +62,11 @@ function GroupMedicines({ group }: { group: Group }) {
 
   const problem = failed && (
     <>
-      <Message tone="error">{"Couldn't load medicines."}</Message>
-      <Button label="Try again" onPress={reload} />
+      <Message tone="error">{t.medicines.loadFailed}</Message>
+      <Button label={t.common.tryAgain} onPress={reload} />
     </>
   );
-  if (!data) return problem || <Message tone="muted">Loading medicines…</Message>;
+  if (!data) return problem || <Message tone="muted">{t.medicines.loading}</Message>;
 
   const { members, medicines } = data;
   const isMe = (userId: string) => userId === profile?.id;
@@ -90,8 +93,8 @@ function GroupMedicines({ group }: { group: Group }) {
           {sorted.map((member) => (
             <Chip
               key={member.userId}
-              label={isMe(member.userId) ? 'You' : member.name}
-              accessibilityLabel={`Show ${member.name}'s medicines`}
+              label={isMe(member.userId) ? t.common.you : member.name}
+              accessibilityLabel={t.medicines.showMember(member.name)}
               checked={member.userId === owner.userId}
               onPress={() => setFilter(member.userId)}
             />
@@ -105,9 +108,9 @@ function GroupMedicines({ group }: { group: Group }) {
       {owned.length === 0 && !failed && (
         <EmptyState
           art="box"
-          title="Nothing here yet"
-          accent="yet"
-          message={isMe(owner.userId) ? 'You have no medicines yet.' : `No medicines for ${owner.name} yet.`}
+          title={t.medicines.nothingTitle}
+          accent={t.medicines.nothingAccent}
+          message={isMe(owner.userId) ? t.medicines.noneMine : t.medicines.noneFor(owner.name)}
         />
       )}
       <Rise key={owner.userId} order={2} style={styles.list}>
@@ -116,11 +119,11 @@ function GroupMedicines({ group }: { group: Group }) {
           owner={owner}
           members={members}
           hidden={due}
-          heading={today.length > 0 ? 'Not due today' : undefined}
+          heading={today.length > 0 ? t.medicines.notDueToday : undefined}
         />
       </Rise>
       <Button
-        label="Add medicine"
+        label={t.medicines.add}
         icon="add"
         onPress={() =>
           router.push({
@@ -134,6 +137,7 @@ function GroupMedicines({ group }: { group: Group }) {
 }
 
 function Summary({ owner, doses }: { owner: Member; doses: Dose[] }) {
+  const t = useStrings();
   const { typography } = useTheme();
   const taken = doses.filter((dose) => dose.status === 'taken').length;
   const next = doses.find((dose) => dose.status === 'pending');
@@ -143,13 +147,13 @@ function Summary({ owner, doses }: { owner: Member; doses: Dose[] }) {
     <GradientCard>
       <View style={styles.summary}>
         <View style={styles.fill}>
-          <Text style={[typography.heading, { color: onHero }]}>{`${taken} of ${doses.length} taken`}</Text>
+          <Text style={[typography.heading, { color: onHero }]}>{t.medicines.taken(taken, doses.length)}</Text>
           <Text style={[typography.body, { color: onHero }]}>
             {next
-              ? `Next at ${formatTime(timeIn(owner.timezone, next.scheduledAt))}`
+              ? t.medicines.nextAt(formatTime(timeIn(owner.timezone, next.scheduledAt)))
               : missed
-                ? `${missed} missed today`
-                : 'Nothing more today'}
+                ? t.medicines.missedToday(missed)
+                : t.medicines.nothingMore}
           </Text>
         </View>
         <ProgressRing size={72} stroke={8} progress={taken / doses.length} color={onHero} track="rgba(255,255,255,0.25)" />
@@ -167,25 +171,26 @@ type DoseListProps = {
 };
 
 function DoseList({ owner, doses, medicines, photos }: DoseListProps) {
+  const t = useStrings();
   const { colors, typography, spacing } = useTheme();
   const today = todayIn(owner.timezone);
   const rows: ReactNode[] = [];
-  let part = '';
+  let part: ReturnType<typeof partOfDay> | '' = '';
   for (const dose of doses) {
     const clock = timeIn(owner.timezone, dose.scheduledAt);
     if (partOfDay(clock) !== part) {
       part = partOfDay(clock);
-      rows.push(<Overline key={`part ${part}`}>{part}</Overline>);
+      rows.push(<Overline key={`part ${part}`}>{t.today.parts[part]}</Overline>);
     }
-    const food = dose.food && FOOD_NOTES[dose.food];
+    const food = foodNote(dose.food);
     const medicine = medicines.find((candidate) => candidate.id === dose.medicineId);
     rows.push(
       <Pressable
         key={dose.id}
         accessibilityRole="button"
-        accessibilityLabel={`Edit ${dose.medicine} for ${owner.name}, ${formatTime(clock)}`}
+        accessibilityLabel={t.medicines.editLabel(dose.medicine, owner.name, formatTime(clock))}
         accessibilityHint={[
-          `${dose.doseText}${food ? `, ${food}` : ''}, ${dose.status}`,
+          `${dose.doseText}${food ? `, ${food}` : ''}, ${t.status[dose.status]}`,
           ...(medicine ? stockNotes(medicine, today).map((note) => note.text) : []),
         ].join(', ')}
         onPress={() => openMedicine(dose.medicineId!)}>

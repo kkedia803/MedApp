@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { strings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import type { Group } from '@/features/groups/groups-api';
@@ -22,11 +23,11 @@ export function useModalGroup(groupId: string | undefined): {
     return {
       pending: (
         <>
-          <Message tone="error">{"Couldn't load your group."}</Message>
-          <Button label="Try again" onPress={reload} />
+          <Message tone="error">{strings().common.loadGroupFailed}</Message>
+          <Button label={strings().common.tryAgain} onPress={reload} />
         </>
       ),
     };
   }
-  return { pending: groups ? undefined : <Message>Loading your groups…</Message> };
+  return { pending: groups ? undefined : <Message>{strings().common.loadingGroups}</Message> };
 }

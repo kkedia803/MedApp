@@ -1,7 +1,6 @@
 import type { Ref } from 'react';
 import { type HostInstance, type StyleProp, Text, type TextStyle } from 'react-native';
 
-import { fonts } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
 type Props = {
@@ -15,7 +14,7 @@ type Props = {
 };
 
 export function Title({ children, accent, ref, size = 'title', color, style }: Props) {
-  const { colors, typography } = useTheme();
+  const { colors, typography, accent: accentFont } = useTheme();
   const at = accent ? children.indexOf(accent) : -1;
 
   return (
@@ -26,7 +25,7 @@ export function Title({ children, accent, ref, size = 'title', color, style }: P
       {accent && at >= 0 ? (
         <>
           {children.slice(0, at)}
-          <Text style={{ fontFamily: fonts.serifItalic, color: color ?? colors.accent }}>{accent}</Text>
+          <Text style={[accentFont, { color: color ?? colors.accent }]}>{accent}</Text>
           {children.slice(at + accent.length)}
         </>
       ) : (

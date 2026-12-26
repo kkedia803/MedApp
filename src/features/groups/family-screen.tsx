@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -16,7 +17,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { dosesToday } from '@/features/doses/dose-rules';
 import type { Dose } from '@/features/doses/doses-api';
 import { useDoses, useNow } from '@/features/doses/use-doses';
-import { DAY_NAMES, formatTime, fromDate, timeIn, todayIn } from '@/features/medicines/date-time';
+import { formatTime, fromDate, timeIn, todayIn } from '@/features/medicines/date-time';
 import { onCoral } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
@@ -30,30 +31,31 @@ type Viewer = { id: string; timezone: string };
 export function FamilyScreen() {
   const { profile } = useAuth();
   const { activeGroup } = useGroups();
+  const t = useStrings();
   const { spacing } = useTheme();
   if (!profile) return null;
   const viewer = { id: profile.id, timezone: profile.timezone };
 
   return (
     <GroupTab
-      title="Your family"
-      accent="family"
-      empty="You haven't joined a group yet."
+      title={t.family.title}
+      accent={t.family.titleAccent}
+      empty={t.common.notJoined}
       header={
         <View style={[styles.header, { gap: spacing.md }]}>
           <View style={styles.fill}>
-            <Title accent="family">Your family</Title>
+            <Title accent={t.family.titleAccent}>{t.family.title}</Title>
             {activeGroup && <Message tone="muted">{activeGroup.name}</Message>}
           </View>
           {activeGroup && (
-            <IconButton icon="person_add" label="Invite" onPress={() => router.push('/group/invite')} />
+            <IconButton icon="person_add" label={t.family.invite} onPress={() => router.push('/group/invite')} />
           )}
         </View>
       }
       noGroup={
         <>
-          <Button label="Create a group" onPress={() => router.push('/group/create')} />
-          <Button label="Join with a code" variant="secondary" onPress={() => router.push('/group/join')} />
+          <Button label={t.family.create} onPress={() => router.push('/group/create')} />
+          <Button label={t.family.join} variant="secondary" onPress={() => router.push('/group/join')} />
         </>
       }>
       {(group) => <Overview key={group.id} group={group} viewer={viewer} />}
@@ -63,10 +65,11 @@ export function FamilyScreen() {
 
 function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
   const { data, failed, refresh } = useDoses(group.id, viewer.id);
+  const t = useStrings();
   const now = useNow();
   const { colors, spacing, typography } = useTheme();
   const manage = (
-    <Button label="Manage group" variant="quiet" onPress={() => router.push('/group/manage')} />
+    <Button label={t.family.manage} variant="quiet" onPress={() => router.push('/group/manage')} />
   );
 
   if (!data) {
@@ -74,8 +77,8 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
       <>
         {failed ? (
           <>
-            <Message tone="error">{"Couldn't load your family."}</Message>
-            <Button label="Try again" accessibilityLabel="Try loading your family again" onPress={refresh} />
+            <Message tone="error">{t.family.loadFailed}</Message>
+            <Button label={t.common.tryAgain} accessibilityLabel={t.family.loadAgain} onPress={refresh} />
           </>
         ) : (
           <Shimmer style={{ gap: spacing.md }}>
@@ -100,7 +103,7 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
       const missed = today(member).find((dose) => dose.status === 'missed');
       return missed ? [{ member, dose: missed }] : [];
     });
-  const day = DAY_NAMES[(fromDate(todayIn(viewer.timezone, new Date(now))).getDay() + 6) % 7];
+  const day = t.dates.days[(fromDate(todayIn(viewer.timezone, new Date(now))).getDay() + 6) % 7];
   const open = (member: Member) =>
     router.push({
       pathname: '/member/[memberId]',
@@ -110,11 +113,7 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
   return (
     <>
       <Message tone="muted">
-        {needing.length === 0
-          ? `${day} · nobody has missed a dose`
-          : needing.length === 1
-            ? `${day} · one person needs you`
-            : `${day} · ${needing.length} people need you`}
+        {t.family.needs(day, needing.length)}
       </Message>
 
       {needing.map(({ member, dose }, index) => (
@@ -122,7 +121,7 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
           <GradientCard tone="coral">
             <View style={[styles.header, { gap: spacing.md }]}>
               <View style={styles.fill}>
-                <Text style={[typography.heading, { color: onCoral }]}>{`${member.name} missed a dose`}</Text>
+                <Text style={[typography.heading, { color: onCoral }]}>{t.family.missedADose(member.name)}</Text>
                 <Text style={[typography.body, { color: onCoral }]}>
                   {`${dose.medicine} · ${formatTime(timeIn(member.timezone, dose.scheduledAt))}`}
                 </Text>
@@ -132,8 +131,8 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
               </Pulse>
             </View>
             <Button
-              label={`Nudge ${member.name}`}
-              accessibilityLabel={`Send ${member.name} a nudge`}
+              label={t.family.nudge(member.name)}
+              accessibilityLabel={t.dose.sendNudgeTo(member.name)}
               variant="onHero"
               onPress={() => router.push({ pathname: '/dose/[doseId]/nudge', params: { doseId: dose.id } })}
             />
@@ -148,8 +147,8 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
       ))}
 
       {members.length === 1 && (
-        <EmptyState art="box" title="Just you so far" message="Invite someone to see each other's day.">
-          <Button label="Invite someone" onPress={() => router.push('/group/invite')} />
+        <EmptyState art="box" title={t.family.justYou} message={t.family.inviteToSee}>
+          <Button label={t.family.inviteSomeone} onPress={() => router.push('/group/invite')} />
         </EmptyState>
       )}
       {manage}
@@ -160,17 +159,18 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
 type RowProps = { member: Member; you: boolean; doses: Dose[]; onPress: () => void };
 
 function MemberRow({ member, you, doses, onPress }: RowProps) {
+  const t = useStrings();
   const { colors, typography, spacing } = useTheme();
   const taken = doses.filter((dose) => dose.status === 'taken').length;
   const next = doses.find((dose) => dose.status === 'pending');
   const missed = doses.some((dose) => dose.status === 'missed');
-  const name = you ? `${member.name} · You` : member.name;
+  const name = you ? t.common.nameAndYou(member.name) : member.name;
   const summary =
     doses.length === 0
-      ? 'No doses today'
+      ? t.family.noDoses
       : [
-          `${taken} of ${doses.length} taken`,
-          missed ? 'missed one' : next && `next ${formatTime(timeIn(member.timezone, next.scheduledAt))}`,
+          t.family.taken(taken, doses.length),
+          missed ? t.family.missedOne : next && t.family.next(formatTime(timeIn(member.timezone, next.scheduledAt))),
         ]
           .filter(Boolean)
           .join(' · ');

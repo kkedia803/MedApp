@@ -36,7 +36,7 @@ it('registers this phone, with a channel for alerts to show on', async () => {
     'group-alerts',
     expect.anything(),
   );
-  expect(rpc).toHaveBeenCalledWith('register_push_token', { p_token: TOKEN });
+  expect(rpc).toHaveBeenCalledWith('register_push_token', { p_token: TOKEN, p_language: 'en' });
 });
 
 it('reports a registration the server refused', async () => {

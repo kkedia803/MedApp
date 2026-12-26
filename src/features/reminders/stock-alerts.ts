@@ -23,8 +23,8 @@ export type StockPlan = {
   said: Record<string, Said>;
 };
 
-const PREFIX = 'stock-';
-export const stockIdentifier = (kind: AlertKind, date: string) => `${PREFIX}${kind}-${date}`;
+export const STOCK_PREFIX = 'stock-';
+export const stockIdentifier = (kind: AlertKind, date: string) => `${STOCK_PREFIX}${kind}-${date}`;
 
 /** Days before the expiry date, earliest mark first. */
 const MARKS = [30, 7, 0];
@@ -120,7 +120,7 @@ export function planStockAlerts({ now, medicines, said, scheduled }: Input): Sto
   return {
     show: [...show],
     schedule: [...waiting].map(([identifier, fireAt]) => ({ identifier, fireAt })),
-    cancel: scheduled.filter((each) => each.startsWith(PREFIX) && !waiting.has(each)),
+    cancel: scheduled.filter((each) => each.startsWith(STOCK_PREFIX) && !waiting.has(each)),
     said: next,
   };
 }

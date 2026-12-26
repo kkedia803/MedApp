@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { ConfirmAction } from '@/components/confirm-action';
 
@@ -17,6 +18,7 @@ export function LeaveGroup({ group, onlyMember, onLeft, trigger }: LeaveProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const t = useStrings();
 
   async function leave() {
     setBusy(true);
@@ -36,24 +38,19 @@ export function LeaveGroup({ group, onlyMember, onLeft, trigger }: LeaveProps) {
 
   if (!open) {
     if (trigger) return trigger(() => setOpen(true));
-    return <Button label={`Leave ${group.name}`} variant="destructive" onPress={() => setOpen(true)} />;
+    return <Button label={t.group.leave(group.name)} variant="destructive" onPress={() => setOpen(true)} />;
   }
 
-  const lost = 'This deletes your medicines and doses in this group, and your invite codes stop working.';
   return (
     <ConfirmAction
-      title={`Leave ${group.name}?`}
-      accent={`${group.name}?`}
-      message={
-        onlyMember
-          ? `Leave ${group.name}? ${lost} You're the only member, so the group will be deleted.`
-          : `Leave ${group.name}? ${lost}`
-      }
-      cancelLabel="Stay"
-      confirmLabel="Leave group"
-      busyLabel="Leaving…"
+      title={t.group.leaveTitle(group.name)}
+      accent={t.group.leaveAccent(group.name)}
+      message={t.group.leaveMessage(group.name, onlyMember)}
+      cancelLabel={t.group.stay}
+      confirmLabel={t.group.leaveConfirm}
+      busyLabel={t.group.leaving}
       busy={busy}
-      error={failed ? "Couldn't leave the group. Try again." : undefined}
+      error={failed ? t.group.leaveFailed : undefined}
       onCancel={() => {
         setOpen(false);
         setFailed(false);

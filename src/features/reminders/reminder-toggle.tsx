@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Choice } from '@/components/choice';
 import { Message } from '@/components/message';
@@ -11,6 +12,7 @@ import { areRemindersOff } from './store';
 
 /** Reminders on or off for this person on this phone. Turning them on opens setup. */
 export function ReminderToggle({ userId }: { userId: string }) {
+  const t = useStrings();
   const [on, setOn] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   /** The choice that could not be saved. */
@@ -43,21 +45,21 @@ export function ReminderToggle({ userId }: { userId: string }) {
     setSaving(false);
   }
 
-  if (on === null) return <Message tone="muted">Loading settings…</Message>;
+  if (on === null) return <Message tone="muted">{t.reminders.loading}</Message>;
 
   return (
     <>
       <Choice
-        label="Reminders on this phone"
+        label={t.reminders.onThisPhone}
         checked={on}
         disabled={saving}
         onPress={() => change(!on)}
       />
-      {saving && <Message tone="muted">Saving…</Message>}
+      {saving && <Message tone="muted">{t.common.saving}</Message>}
       {failed !== null && (
         <>
-          <Message tone="error">{"Couldn't save this setting."}</Message>
-          <Button label="Try again" variant="secondary" onPress={() => change(failed)} />
+          <Message tone="error">{t.reminders.saveFailed}</Message>
+          <Button label={t.common.tryAgain} variant="secondary" onPress={() => change(failed)} />
         </>
       )}
     </>

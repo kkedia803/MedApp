@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -21,6 +22,7 @@ type Loaded = { groupId: string; members: Member[] | null; failed: boolean };
 
 /** Switching groups, inviting, and who is in the group. */
 export function ManageGroupScreen() {
+  const t = useStrings();
   const { groups, activeGroup, failed, reload, select, forget } = useGroups();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   /** The group being switched to; it becomes active once its members load. */
@@ -73,23 +75,23 @@ export function ManageGroupScreen() {
   const current = loaded && loaded.groupId === shown?.id ? loaded : null;
 
   return (
-    <ModalFrame title="Manage group" onClose={() => closeModal('/group')}>
+    <ModalFrame title={t.group.manageTitle} onClose={() => closeModal('/group')}>
       {failed && (
         <>
-          <Message tone="error">{"Couldn't load your group."}</Message>
-          <Button label="Try again" onPress={reload} />
+          <Message tone="error">{t.common.loadGroupFailed}</Message>
+          <Button label={t.common.tryAgain} onPress={reload} />
         </>
       )}
-      {!groups && !failed && <Message>Loading your groups…</Message>}
+      {!groups && !failed && <Message>{t.common.loadingGroups}</Message>}
 
-      {groups && !shown && !failed && <Message>{"You haven't joined a group yet."}</Message>}
+      {groups && !shown && !failed && <Message>{t.common.notJoined}</Message>}
 
       {groups && shown && (
         <>
           {groups.length > 1 ? (
             <Button
               label={`${shown.name} ▾`}
-              accessibilityLabel={`Group, ${shown.name}. Change`}
+              accessibilityLabel={t.group.change(shown.name)}
               variant="quiet"
               disabled={target !== null}
               onPress={() => setChoosing((open) => !open)}
@@ -102,26 +104,26 @@ export function ManageGroupScreen() {
               <Button
                 key={group.id}
                 label={group.id === activeId ? `✓ ${group.name}` : group.name}
-                accessibilityLabel={`Show ${group.name}`}
+                accessibilityLabel={t.group.show(group.name)}
                 variant="secondary"
                 onPress={() => switchTo(group)}
               />
             ))}
           {switchFailed && (
-            <Message tone="error">{`Couldn't switch to ${switchFailed}. Try again.`}</Message>
+            <Message tone="error">{t.group.switchFailed(switchFailed)}</Message>
           )}
           {!target && (
-            <Button label="Invite" icon="person_add" onPress={() => router.push('/group/invite')} />
+            <Button label={t.invite.title} icon="person_add" onPress={() => router.push('/group/invite')} />
           )}
 
-          <Overline>Members</Overline>
+          <Overline>{t.group.members}</Overline>
           {current?.failed && (
             <>
-              <Message tone="error">{"Couldn't load your group's members."}</Message>
-              <Button label="Reload members" onPress={() => loadMembers(shown.id)} />
+              <Message tone="error">{t.group.membersFailed}</Message>
+              <Button label={t.group.reloadMembers} onPress={() => loadMembers(shown.id)} />
             </>
           )}
-          {!current?.members && !current?.failed && <Message>Loading members…</Message>}
+          {!current?.members && !current?.failed && <Message>{t.form.loadingMembers}</Message>}
           {current?.members && !target && (
             // Keyed, so an open confirmation never carries over to another group.
             <Members
@@ -137,8 +139,8 @@ export function ManageGroupScreen() {
 
       {groups && (
         <>
-          <Button label="Create group" variant="secondary" onPress={() => router.push('/group/create')} />
-          <Button label="Join group" variant="secondary" onPress={() => router.push('/group/join')} />
+          <Button label={t.group.create} variant="secondary" onPress={() => router.push('/group/create')} />
+          <Button label={t.group.join} variant="secondary" onPress={() => router.push('/group/join')} />
         </>
       )}
       {groups && shown && !target && current?.members && (
@@ -168,6 +170,7 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const t = useStrings();
 
   const isMe = (member: Member) => member.userId === profile?.id;
   const amAdmin = members.some((member) => isMe(member) && member.isAdmin);
@@ -186,12 +189,12 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
     setError(undefined);
     try {
       await removeMember(group.id, member.userId);
-      AccessibilityInfo.announceForAccessibility(`${member.name} was removed`);
+      AccessibilityInfo.announceForAccessibility(t.group.removed(member.name));
     } catch (problem) {
       // PT404: they already left. 42501: you are no longer an admin here.
       const code = codeOf(problem);
       if (code !== 'PT404' && code !== '42501') {
-        setError(`Couldn't remove ${member.name}. Try again.`);
+        setError(t.group.removeFailed(member.name));
         setBusy(false);
         return;
       }
@@ -209,12 +212,12 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
           <View style={[styles.member, { gap: spacing.md }]}>
             <Avatar id={member.userId} name={member.name} />
             <View style={styles.fill}>
-              <Message>{isMe(member) ? `${member.name} · You` : member.name}</Message>
-              {member.isAdmin && <Message tone="muted">Admin</Message>}
+              <Message>{isMe(member) ? t.common.nameAndYou(member.name) : member.name}</Message>
+              {member.isAdmin && <Message tone="muted">{t.group.admin}</Message>}
             </View>
             <Button
-              label="View"
-              accessibilityLabel={`View ${member.name}`}
+              label={t.group.view}
+              accessibilityLabel={t.group.viewMember(member.name)}
               variant="quiet"
               compact
               onPress={() =>
@@ -227,8 +230,8 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
           </View>
           {amAdmin && !isMe(member) && removing !== member.userId && (
             <Button
-              label="Remove"
-              accessibilityLabel={`Remove ${member.name}`}
+              label={t.group.remove}
+              accessibilityLabel={t.group.removeMember(member.name)}
               variant="destructive"
               compact
               disabled={busy}
@@ -237,12 +240,12 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
           )}
           {removing === member.userId && (
             <ConfirmAction
-              title={`Remove ${member.name}?`}
+              title={t.group.removeTitle(member.name)}
               accent={member.name}
-              message={`Remove ${member.name} from ${group.name}? This deletes their medicines and doses in this group. Unused invite codes for the group stop working.`}
-              cancelLabel={`Keep ${member.name}`}
-              confirmLabel={`Remove ${member.name}`}
-              busyLabel="Removing…"
+              message={t.group.removeMessage(member.name, group.name)}
+              cancelLabel={t.group.keepMember(member.name)}
+              confirmLabel={t.group.removeMember(member.name)}
+              busyLabel={t.group.removing}
               busy={busy}
               error={error}
               onCancel={() => ask(null)}
@@ -251,7 +254,7 @@ function Members({ group, members, reloadMembers, onStale }: MembersProps) {
           )}
         </Card>
       ))}
-      {members.length === 1 && <Message tone="muted">{"You're the first member."}</Message>}
+      {members.length === 1 && <Message tone="muted">{t.group.firstMember}</Message>}
     </>
   );
 }

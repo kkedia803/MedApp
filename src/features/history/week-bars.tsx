@@ -1,9 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Card } from '@/components/card';
 import { Rise } from '@/components/motion';
-import { DAY_NAMES, fromDate } from '@/features/medicines/date-time';
+import { fromDate } from '@/features/medicines/date-time';
 import type { WeekDay } from '@/features/today/week';
 import { useTheme } from '@/theme/use-theme';
 
@@ -11,6 +12,7 @@ const HEIGHT = 96;
 
 /** How much of each of the last seven days was taken. */
 export function WeekBars({ days }: { days: WeekDay[] }) {
+  const t = useStrings();
   const { colors, gradients, typography } = useTheme();
 
   return (
@@ -18,13 +20,15 @@ export function WeekBars({ days }: { days: WeekDay[] }) {
       <Rise style={styles.bars}>
         {days.map((day) => {
           const date = fromDate(day.date);
-          const name = DAY_NAMES[(date.getDay() + 6) % 7];
+          const weekday = (date.getDay() + 6) % 7;
+          const name = t.dates.days[weekday];
+          const initial = t.dates.daysOne[weekday];
           const share = day.due ? day.taken / day.due : 0;
           return (
             <View
               key={day.date}
               accessible
-              accessibilityLabel={`${name}: ${day.taken} of ${day.due} taken`}
+              accessibilityLabel={t.history.barLabel(name, day.taken, day.due)}
               style={styles.day}>
               <View style={[styles.track, { backgroundColor: colors.soft }]}>
                 {share > 0 && (
@@ -37,7 +41,7 @@ export function WeekBars({ days }: { days: WeekDay[] }) {
               <Text
                 maxFontSizeMultiplier={1.3}
                 style={[typography.caption, { color: day.result === 'missed' ? colors.dangerText : colors.mutedText }]}>
-                {day.result === 'missed' ? `${name.slice(0, 1)} !` : name.slice(0, 1)}
+                {day.result === 'missed' ? `${initial} !` : initial}
               </Text>
             </View>
           );
