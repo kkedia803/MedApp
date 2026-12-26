@@ -7,14 +7,14 @@ export type Database = {
           Tables: {
             "doses": {
                   Row: {
-                    "acted_at": string | null,"acted_by": string | null,"for_user_id": string,"group_id": string,"id": string,"local_date": string | null,"medicine_id": string,"quantity_used": number | null,"revision": number,"schedule_id": string | null,"scheduled_at": string,"status": string
+                    "acted_at": string | null,"acted_by": string | null,"as_needed": boolean,"for_user_id": string,"group_id": string,"id": string,"local_date": string | null,"medicine_id": string,"quantity_used": number | null,"revision": number,"schedule_id": string | null,"scheduled_at": string,"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "acted_at"?: string | null,"acted_by"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"local_date"?: string | null,"medicine_id": string,"quantity_used"?: number | null,"revision"?: number,"schedule_id"?: string | null,"scheduled_at": string,"status"?: string
+                    "acted_at"?: string | null,"acted_by"?: string | null,"as_needed"?: boolean,"for_user_id": string,"group_id": string,"id"?: string,"local_date"?: string | null,"medicine_id": string,"quantity_used"?: number | null,"revision"?: number,"schedule_id"?: string | null,"scheduled_at": string,"status"?: string
                   }
                   Update: {
-                    "acted_at"?: string | null,"acted_by"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"local_date"?: string | null,"medicine_id"?: string,"quantity_used"?: number | null,"revision"?: number,"schedule_id"?: string | null,"scheduled_at"?: string,"status"?: string
+                    "acted_at"?: string | null,"acted_by"?: string | null,"as_needed"?: boolean,"for_user_id"?: string,"group_id"?: string,"id"?: string,"local_date"?: string | null,"medicine_id"?: string,"quantity_used"?: number | null,"revision"?: number,"schedule_id"?: string | null,"scheduled_at"?: string,"status"?: string
                   }
                   Relationships: [
                     {
@@ -111,14 +111,14 @@ isOneToOne: false
                   ]
                 },"medicines": {
                   Row: {
-                    "active": boolean,"added_by": string | null,"colour": string | null,"dose_text": string,"end_date": string | null,"expiry_date": string | null,"food": string | null,"for_user_id": string,"group_id": string,"id": string,"name": string,"notes": string | null,"photo_key": string | null,"quantity": number | null,"shape": string | null,"start_date": string
+                    "active": boolean,"added_by": string | null,"colour": string | null,"dose_text": string,"end_date": string | null,"expiry_date": string | null,"food": string | null,"for_user_id": string,"group_id": string,"id": string,"name": string,"notes": string | null,"photo_key": string | null,"quantity": number | null,"repeat_every": number | null,"repeat_kind": string,"shape": string | null,"start_date": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text": string,"end_date"?: string | null,"expiry_date"?: string | null,"food"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"name": string,"notes"?: string | null,"photo_key"?: string | null,"quantity"?: number | null,"shape"?: string | null,"start_date": string
+                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text": string,"end_date"?: string | null,"expiry_date"?: string | null,"food"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"name": string,"notes"?: string | null,"photo_key"?: string | null,"quantity"?: number | null,"repeat_every"?: number | null,"repeat_kind"?: string,"shape"?: string | null,"start_date": string
                   }
                   Update: {
-                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text"?: string,"end_date"?: string | null,"expiry_date"?: string | null,"food"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"photo_key"?: string | null,"quantity"?: number | null,"shape"?: string | null,"start_date"?: string
+                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text"?: string,"end_date"?: string | null,"expiry_date"?: string | null,"food"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"photo_key"?: string | null,"quantity"?: number | null,"repeat_every"?: number | null,"repeat_kind"?: string,"shape"?: string | null,"start_date"?: string
                   }
                   Relationships: [
                     {
@@ -195,14 +195,14 @@ isOneToOne: false
                   ]
                 },"push_tokens": {
                   Row: {
-                    "platform": string,"token": string,"updated_at": string,"user_id": string
+                    "language": string,"platform": string,"token": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "platform"?: string,"token": string,"updated_at"?: string,"user_id"?: string
+                    "language"?: string,"platform"?: string,"token": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "platform"?: string,"token"?: string,"updated_at"?: string,"user_id"?: string
+                    "language"?: string,"platform"?: string,"token"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -210,6 +210,26 @@ isOneToOne: false
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"repeat_times": {
+                  Row: {
+                    "id": string,"medicine_id": string,"time_of_day": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"medicine_id": string,"time_of_day": string
+                  }
+                  Update: {
+                    "id"?: string,"medicine_id"?: string,"time_of_day"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "repeat_times_medicine_id_fkey"
+      columns: ["medicine_id"]
+isOneToOne: false
+      referencedRelation: "medicines"
       referencedColumns: ["id"]
     }
                   ]
@@ -240,7 +260,7 @@ isOneToOne: false
           }
           Functions: {
             "add_medicine":
-{ Args: { "p_colour"?: string,"p_dose_text": string,"p_end_date"?: string,"p_food"?: string,"p_for_user_id": string,"p_group_id": string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_shape"?: string,"p_start_date": string }; Returns: undefined
+{ Args: { "p_colour"?: string,"p_dose_text": string,"p_end_date"?: string,"p_food"?: string,"p_for_user_id": string,"p_group_id": string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_repeat_every"?: number,"p_repeat_kind"?: string,"p_schedules": Json,"p_shape"?: string,"p_start_date": string }; Returns: undefined
                            },
 "claim_photo_purges":
 { Args: { "p_limit"?: number }; Returns: {
@@ -249,7 +269,7 @@ isOneToOne: false
                            },
 "claim_pushes":
 { Args: { "p_limit"?: number }; Returns: {
-              "dose_id": string,"group_id": string,"id": number,"kind": string,"token": string
+              "dose_id": string,"group_id": string,"id": number,"kind": string,"language": string,"token": string
             }[]
                            },
 "create_group":
@@ -298,8 +318,30 @@ isOneToOne: false
 "preview_invite":
 { Args: { "p_code": string }; Returns: Json
                            },
+"record_as_needed_dose":
+{ Args: { "p_dose_id": string,"p_medicine_id": string }; Returns: {
+              "acted_at": string | null,
+"acted_by": string | null,
+"as_needed": boolean,
+"for_user_id": string,
+"group_id": string,
+"id": string,
+"local_date": string | null,
+"medicine_id": string,
+"quantity_used": number | null,
+"revision": number,
+"schedule_id": string | null,
+"scheduled_at": string,
+"status": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "doses"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "register_push_token":
-{ Args: { "p_token": string }; Returns: undefined
+{ Args: { "p_language"?: string,"p_token": string }; Returns: undefined
                            },
 "remove_member":
 { Args: { "p_group_id": string,"p_user_id": string }; Returns: undefined
@@ -316,6 +358,7 @@ isOneToOne: false
 { Args: { "p_acted_at"?: string,"p_dose_id": string,"p_revision": number,"p_status": string }; Returns: {
               "acted_at": string | null,
 "acted_by": string | null,
+"as_needed": boolean,
 "for_user_id": string,
 "group_id": string,
 "id": string,
@@ -340,7 +383,7 @@ isOneToOne: false
 { Args: { "p_expiry_date": string,"p_medicine_id": string,"p_quantity": number,"p_set_expiry"?: boolean,"p_set_quantity"?: boolean }; Returns: undefined
                            },
 "update_medicine":
-{ Args: { "p_colour"?: string,"p_dose_text": string,"p_end_date"?: string,"p_food"?: string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_schedules": Json,"p_shape"?: string,"p_start_date": string }; Returns: undefined
+{ Args: { "p_colour"?: string,"p_dose_text": string,"p_end_date"?: string,"p_food"?: string,"p_medicine_id": string,"p_name": string,"p_notes"?: string,"p_repeat_every"?: number,"p_repeat_kind"?: string,"p_schedules": Json,"p_shape"?: string,"p_start_date": string }; Returns: undefined
                            }
           }
           Enums: {

@@ -167,3 +167,150 @@ existing confirmation sheets.
 - Implementation: Claude Code on Sonnet by default, to spare Codex's usage limit.
 - UI/UX design: Codex `codex -p ui` (GPT-6.2 Astra) or Claude Design.
 - Review once per phase (Codex), not per task; security rules and auth are reviewed before merge.
+
+## Product features, app 1.4.0 (2026-12-26)
+
+Branch `claude/product-features`, tasks #50 onwards in `docs/TASKS.md`. (#37-49 and 1.3.0 belong to the
+postponed "make it safe" phase.) This brings widgets, and Hindi, into scope.
+
+**Constraints**
+- Phones on 1.2.0 share groups with upgraded phones and use the same database and functions. New server
+  code must not break them or show them something wrong. Existing migrations are not edited.
+- Deploy order: migrations, then `send-push`, then the 1.4.0 APK. Nothing is deployed from this work.
+
+### A. More schedule types
+
+**Data** (new migration `..._repeat_kinds.sql`)
+- `medicines.repeat_kind text not null default 'weekly'`: `weekly` (today's behaviour), `interval`,
+  `monthly`, `as_needed`. `medicines.repeat_every smallint`, 2 to 90, set only for `interval`.
+  The start date is the anchor: `interval` is due every N days from it; `monthly` on its day of the month,
+  or the month's last day when the month is shorter.
+- Times of `interval` and `monthly` medicines live in a **new table** `repeat_times (id, medicine_id,
+  time_of_day)`, not in `schedules`. 1.2.0 reads only `schedules`, so it shows "No times set" for these
+  instead of a wrong "Daily". One medicine has one kind; `as_needed` has no times at all.
+- `private.slots_on(medicine, date)` is the one definition of what is due on a day. `wanted_doses`, the
+  keep-passed-dose rule and `is_still_scheduled` use it (or both tables). The "one dose per time per day"
+  check is also scoped to the medicine.
+- `doses.as_needed boolean not null default false`, with `check (not as_needed or status in
+  ('taken','skipped'))`: an as-needed dose can never be pending, so never missed, nudged or reminded.
+
+**Saving.** `add_medicine` / `update_medicine` are replaced by versions with two more optional arguments,
+`p_repeat_kind` and `p_repeat_every`. An entry in `p_schedules` keeps its id when a medicine changes kind
+(the row moves between the two tables), so a time already recorded today is not asked for again.
+A caller that sends no kind (1.2.0) may save only `weekly` medicines; for any other it gets `PT426`
+(1.2.0 says "Couldn't save changes.") and nothing changes. Stopping from 1.2.0 works.
+
+**As needed.** `record_as_needed_dose(dose_id, medicine_id)` adds a `taken` dose at now, takes stock, and is
+safe to repeat with the same id. A second one within a minute is refused (two people tapping). Undo goes
+through `set_dose_status(…, 'pending')`, which **deletes** an as-needed dose and returns it as pending, so
+1.2.0's Undo works and cannot create a missed dose. Realtime does not publish deletes, so the medicine row
+is touched to make other phones reload. Recording needs a connection (not queued offline).
+
+**Consumers**
+| Consumer | Change |
+|---|---|
+| Server dose generation | `slots_on`; triggers also on `repeat_kind`, `repeat_every`, `repeat_times` |
+| Missed detection, push | none beyond `is_still_scheduled`; as-needed is excluded by the constraint |
+| On-device reminders (`plan.ts`) | none: built from pending doses |
+| Stock days left | `interval`, `monthly`: walk the calendar to the first dose that cannot be covered; `as_needed`: no estimate, "low" at 5 doses or fewer |
+| History, streaks, week | as-needed doses are listed as "When needed" and never counted |
+| Today, Family, member page, Medicines, day ring | as-needed doses not in "x of y"; a "When needed" list with **Take now** |
+| Schedule text | "Every 3 days at …", "Monthly on day 5 at …", "Only when needed" |
+
+**UI.** The form's "When is it due?" step gets "How often": Days of the week, Every few days, Monthly,
+Only when needed. Days of the week is today's editor unchanged. Every few days has a stepper for N and
+both new kinds use times without weekday chips and show the first day (the start date). Take now for
+someone else, or again within 4 hours, asks first and says when it was last taken.
+
+### B. Low-stock and expiry alerts
+**On the phone, not from the server.** The phone already syncs after every recorded dose, on a resync push
+and every 15 minutes, and the days-left rule already lives in the app. No new tables or deploy.
+- Who: the medicine's owner, and whoever added it (a caregiver). Active medicines only.
+- **Low**: 7 days of doses or fewer (as-needed: 5 doses or fewer). **Out**: none left. Shown once each time
+  a medicine enters that state; refilling resets it.
+- **Expiry**: at 10:00 on the phone, 30 days before, 7 days before and on the day. Future ones are scheduled
+  ahead, so they arrive without opening the app. For one already past a mark, one alert at once.
+- One notification per kind and date, never one per medicine, and no medicine or person names:
+  "Medicine running low" / "Open MedApp to check which one."; "Medicine expiry" / "A medicine is close
+  to its expiry date." Channel "Stock and expiry". Tapping opens Medicines.
+- What was already alerted is kept on the phone by medicine id. Turning "Reminders on this phone" off stops
+  these too. Sign-out cancels them and forgets the record.
+- Rejected: server push (needs a second copy of the stock rules in SQL). Limit: other family members are
+  not alerted, and 1.2.0 phones get none.
+
+### C. Hindi and larger text
+- `src/i18n/`: `en.ts` defines the shape, `hi.ts` must match it (TypeScript checks). Strings with values
+  are functions, so no format library. `strings()` for plain code, `useStrings()` / `useTheme()` re-render
+  screens when the language changes. Background tasks load the saved choice before writing any text.
+- Settings → Language: Phone language (default), English, हिन्दी. Kept per phone, also when signed out.
+- Dates, weekday and month names, times, schedules, errors, accessibility labels, reminder channels,
+  buttons and notices are all translated. Android's own date and time pickers follow the phone's language.
+- Push: `push_tokens.language` (`en` or `hi`); `register_push_token(token, language default 'en')`, so
+  1.2.0 keeps working; `claim_pushes` also returns it; `send-push` picks the text. Old function and new
+  database, or the reverse, still send English.
+- The WhatsApp draft follows the sender's language (they read it before sending) and names nothing.
+- Fonts have no Devanagari: in Hindi the theme uses the system font with weights, taller lines, no
+  letter spacing and no italic.
+- Large text: at font scale above 1.3, rows with a picture, words and a badge or button stack; fixed-size
+  drawings (ring, week strip, bars) keep their existing cap.
+
+### D. Home screen widget
+- `react-native-android-widget` 0.26.1 (MIT), with its config plugin. Chosen over `expo-widgets` 58,
+  whose Android side is new and off unless enabled. Verified by building the Android app.
+- Shows the signed-in person's next dose: day and time, how many medicines are due then, and names **only if**
+  Settings → "Show medicine names on widget" is on (off by default; the names are not even stored for the
+  widget while off). A dose stays as "Due now" for 30 minutes.
+- Each sync writes a small snapshot (next 7 days of pending doses, minus taps not yet sent) and redraws.
+  Android also redraws every 30 minutes. The text always carries the date, so a late redraw is not wrong.
+- Signed out, or a snapshot for another account: "Open MedApp", no data. Sign-out and account deletion
+  clear the snapshot and redraw. Kept off the lock screen. Tapping opens the app.
+
+### Edge cases
+- Monthly from the 31st, February, leap years; interval across months and clock changes; start date edited
+  (moves the anchor); end date; time zone change.
+- A medicine changed between kinds after today's dose was recorded: no second dose for the same time.
+- 1.2.0: sees new kinds as "No times set" with correct doses on Today; counts as-needed doses in its
+  totals; cannot edit the new kinds (so also not their stock); may undo an as-needed dose.
+- Alerts: refilled then low again; expiry date changed; many medicines at once; offline (nothing new).
+- Language changed: scheduled reminders are rewritten by the next sync.
+
+### Tests
+pgTAP: generation per kind, anchors, clamping, never-missed, old-caller saving, as-needed record/undo/stock,
+privileges, token language. Jest: form values and screens per kind, schedule text, days left, history and
+totals without as-needed, alert planning, dictionaries (same keys, no empty text, accent inside its title,
+no medicine names in pushes), language switching, widget snapshot and view (names hidden, signed out).
+
+### Order
+1. Schedule kinds: database, then app. 2. Alerts (needs the days-left rule). 3. Language and large text
+(after 1 and 2 so their strings exist). 4. Widget. 5. Android build, review, docs, PR.
+
+### Review of this approach (2026-12-26, fresh review agent) and what changed
+These override the text above where they differ.
+1. **A save could delete today's doses** partway through (generation ran after each statement, while a
+   time was in neither table). Now the save holds generation back and runs it once at the end, through
+   `private.regenerate_doses` (checks the caller's group). Tests assert dose ids survive a change of kind.
+2. **No resync for the new data.** Added triggers for `repeat_times`, `repeat_kind`, `repeat_every`, and a
+   resync when an as-needed dose is recorded or undone.
+3. **Scheduled expiry alerts would repeat.** The phone records each mark with its fire time; a passed time
+   counts as delivered; unfired entries are dropped when alerts are cancelled; only the latest passed mark
+   is shown.
+4. **Hindi dose text would corrupt stock** ("500 मिग्रा" as 500 tablets). Both amount rules now read
+   Devanagari digits and Hindi strength units, and keep vowel signs in a word. The dose stepper knows the
+   Hindi unit words.
+5. **Widget and alerts went stale** when reminders were off, offline or after a tap. They update whether or
+   not reminders are on for the widget (alerts still follow the switch); marking and withdrawing redraw it;
+   all snapshot writes and clears run one at a time; "show names" resets on sign-out.
+6. **As-needed medicines vanished** from the Medicines list after Take now, and Today showed "A quiet day".
+   As-needed doses are left out of "due today", and Today loads the as-needed medicines.
+7. **As-needed rules, spelled out:** group member; medicine active, `as_needed` and within its dates;
+   medicine locked before the one-minute check; a repeat of the same id answered first. Undo returns the
+   stock before deleting and returns a higher revision (1.2.0 ignores a lower one).
+8. **Grants:** `insert (id)` on `schedules` and `repeat_times`; insert and update on the two new columns,
+   with a check that `repeat_every` is set exactly for `interval`; dropped and recreated functions revoke
+   from `public` again. A language change re-registers the push token.
+9. **Low-stock misfires:** undo then take again no longer re-alerts (reset only when the quantity rises by
+   more than one dose); a medicine whose stock reaches its end date is not low; a failed load changes
+   nothing.
+10. **Accepted for 1.2.0:** it counts as-needed doses in its totals, streak and week bars, and lists a
+    taken one as that day's dose.
+11. English constants fixed at import become functions, so they follow a language change.
