@@ -1,36 +1,39 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Card } from '@/components/card';
-import { DAY_NAMES, fromDate } from '@/features/medicines/date-time';
+import { fromDate } from '@/features/medicines/date-time';
 import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
 import type { WeekDay } from './week';
 
-const SAID = { done: 'all recorded', missed: 'a dose was missed', quiet: 'nothing to show' };
 const MARK = { done: '✓', missed: '!', quiet: '–' };
 
 /** How each of the last seven days went. The last one is today. */
 export function WeekStrip({ days }: { days: WeekDay[] }) {
+  const t = useStrings();
   const { colors, gradients, typography } = useTheme();
 
   return (
     <Card style={styles.strip}>
       {days.map((day, index) => {
         const date = fromDate(day.date);
-        const name = DAY_NAMES[(date.getDay() + 6) % 7];
+        const weekday = (date.getDay() + 6) % 7;
+        const name = t.dates.days[weekday];
+        const said = { done: t.today.weekDone, missed: t.today.weekMissed, quiet: t.today.weekQuiet };
         const today = index === days.length - 1;
         const color = today ? onHero : colors.mutedText;
         return (
           <View
             key={day.date}
             accessible
-            accessibilityLabel={`${today ? 'Today, ' : ''}${name} ${date.getDate()}: ${SAID[day.result]}`}
+            accessibilityLabel={t.today.weekDay(today, name, date.getDate(), said[day.result])}
             style={styles.day}>
             {today && <LinearGradient colors={gradients.action} style={[StyleSheet.absoluteFill, styles.today]} />}
             <Text maxFontSizeMultiplier={1.3} style={[typography.caption, { color }]}>
-              {name.slice(0, 3)}
+              {t.dates.daysShort[weekday]}
             </Text>
             <Text maxFontSizeMultiplier={1.3} style={[typography.label, { color: today ? onHero : colors.text }]}>
               {date.getDate()}

@@ -1,20 +1,22 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { PillArt } from '@/components/pill-art';
 import { useTheme } from '@/theme/use-theme';
 
-import { COLOUR_NAMES, COLOURS, type Look, SHAPE_NAMES, SHAPES, SWATCHES } from './look';
+import { COLOURS, type Look, SHAPES, SWATCHES } from './look';
 
 type Props = { value: Look; onChange: (changes: Look) => void; disabled: boolean };
 
 /** Picking what a medicine looks like: a shape, then its colour. */
 export function LookPicker({ value, onChange, disabled }: Props) {
+  const t = useStrings();
   const { colors, typography, spacing, radii, minTouchTarget } = useTheme();
 
   return (
     <View style={{ gap: spacing.sm }}>
       <Text accessibilityRole="header" style={[typography.section, { color: colors.text }]}>
-        What does it look like?
+        {t.look.heading}
       </Text>
       <View style={[styles.row, { gap: spacing.sm }]}>
         {SHAPES.map((shape) => {
@@ -23,7 +25,7 @@ export function LookPicker({ value, onChange, disabled }: Props) {
             <Pressable
               key={shape}
               accessibilityRole="radio"
-              accessibilityLabel={SHAPE_NAMES[shape]}
+              accessibilityLabel={t.look.shapes[shape]}
               accessibilityState={{ checked, disabled }}
               disabled={disabled}
               onPress={() => onChange({ shape })}
@@ -38,7 +40,7 @@ export function LookPicker({ value, onChange, disabled }: Props) {
               ]}>
               <PillArt shape={shape} colour={value.colour} size={52} />
               <Text style={[typography.caption, { color: checked ? colors.onSoft : colors.mutedText }]}>
-                {SHAPE_NAMES[shape]}
+                {t.look.shapes[shape]}
               </Text>
             </Pressable>
           );
@@ -52,7 +54,7 @@ export function LookPicker({ value, onChange, disabled }: Props) {
               <Pressable
                 key={colour}
                 accessibilityRole="radio"
-                accessibilityLabel={`${COLOUR_NAMES[colour]} colour`}
+                accessibilityLabel={t.look.colourLabel(t.look.colours[colour])}
                 accessibilityState={{ checked, disabled }}
                 disabled={disabled}
                 onPress={() => onChange({ colour })}

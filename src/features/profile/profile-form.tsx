@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { LabeledField } from '@/components/labeled-field';
 import { Message } from '@/components/message';
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function ProfileForm({ initialValues, onSubmit, onDirtyChange }: Props) {
+  const t = useStrings();
   const [initial] = useState(initialValues);
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState<ProfileErrors>({});
@@ -47,7 +49,7 @@ export function ProfileForm({ initialValues, onSubmit, onDirtyChange }: Props) {
     } catch (error) {
       // 22023: the database does not know this time zone.
       if ((error as { code?: string }).code === '22023') {
-        setErrors({ timezone: 'Choose another time zone.' });
+        setErrors({ timezone: t.profile.otherZone });
       } else {
         setFailed(true);
       }
@@ -58,7 +60,7 @@ export function ProfileForm({ initialValues, onSubmit, onDirtyChange }: Props) {
   return (
     <>
       <LabeledField
-        label="Name"
+        label={t.profile.name}
         value={values.displayName}
         onChangeText={(text) => set('displayName', text)}
         error={errors.displayName}
@@ -72,19 +74,19 @@ export function ProfileForm({ initialValues, onSubmit, onDirtyChange }: Props) {
         disabled={saving}
       />
       <LabeledField
-        label="Phone (optional)"
+        label={t.profile.phone}
         value={values.phone}
         onChangeText={(text) => set('phone', text)}
         error={errors.phone}
-        help="Your group can use this number to nudge you on WhatsApp."
-        placeholder="+country code and number"
+        help={t.profile.phoneHelp}
+        placeholder={t.profile.phonePlaceholder}
         keyboardType="phone-pad"
         autoComplete="tel"
         editable={!saving}
       />
-      {failed && <Message tone="error">{"Couldn't save your profile."}</Message>}
+      {failed && <Message tone="error">{t.profile.saveFailed}</Message>}
       <Button
-        label={saving ? 'Saving profile…' : failed ? 'Try again' : 'Save profile'}
+        label={saving ? t.profile.saving : failed ? t.common.tryAgain : t.profile.save}
         busy={saving}
         onPress={submit}
       />

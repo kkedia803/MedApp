@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { MarkStatus } from './dose-api';
+import type { Said } from './stock-alerts';
 import type { Snooze } from './types';
 
 // What must survive the app being killed. Dose ids only: no names.
@@ -18,6 +19,7 @@ const QUEUE = 'medapp.reminders.queue';
 const SNOOZES = 'medapp.reminders.snoozes';
 const HANDLED = 'medapp.reminders.handled';
 const PROMPT = 'medapp.reminders.promptDismissed';
+const STOCK = 'medapp.reminders.stockAlerts';
 const HANDLED_KEPT = 100;
 /** Per person, and kept through sign out. */
 const offKey = (userId: string) => `medapp.reminders.off.${userId}`;
@@ -67,8 +69,16 @@ export async function markHandled(key: string): Promise<void> {
   await write(HANDLED, [...handled, key].slice(-HANDLED_KEPT));
 }
 
+/** What this person has been told about stock and expiry, by medicine id. */
+export async function readStockSaid(userId: string): Promise<Record<string, Said>> {
+  const stored = await read<{ userId?: string; said?: Record<string, Said> }>(STOCK, {});
+  return (stored.userId === userId && stored.said) || {};
+}
+export const writeStockSaid = (userId: string, said: Record<string, Said>) =>
+  write(STOCK, { userId, said });
+
 /** On sign out. Queued taps stay: they are sent only when that person is back. */
-export const clearReminderState = () => AsyncStorage.multiRemove([SNOOZES, HANDLED]);
+export const clearReminderState = () => AsyncStorage.multiRemove([SNOOZES, HANDLED, STOCK]);
 
 /** Whether this person turned reminders off on this phone. */
 export const areRemindersOff = async (userId: string) =>

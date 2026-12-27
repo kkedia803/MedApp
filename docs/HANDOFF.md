@@ -2,6 +2,16 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-27: claude, review fixes on `claude/product-features`
+**Done:** nine review findings fixed with tests: a late "Take now" no longer reuses a lost record's id; the second-dose warning holds past midnight; expiry alarms due but not delivered are kept; alerts wait for notification permission; Today reloads as-needed medicines and says when it cannot; low-stock marks on the member chips; days left, course-end and widget wording.
+**Watch out:** still nothing seen on a device. Someone with no scheduled dose of their own is never shown the reminder setup prompt, so may not be asked for notification permission.
+**Next:** as below.
+
+## 2026-12-26: claude, four product features (1.4.0) on `claude/product-features`
+**Done:** #50-#57: every-N-days, monthly and as-needed medicines; low-stock and expiry alerts on the phone; English and Hindi with large-text layouts; Android next-dose widget. pgTAP, Jest, type-check and lint pass, and a debug APK builds. Approach and review in docs/PLAN.md.
+**Watch out:** nothing has been seen on a phone or emulator: check the widget, Hindi rendering, the largest font size and the alerts. The Hindi wording needs a Hindi reader. Nothing deployed; `medapp-prod` untouched.
+**Next:** review and merge the PR, then "Releasing 1.4.0" in docs/SETUP.md (migrations, `send-push`, APK).
+
 ## 2026-12-27: claude, merged `origin/main` into `claude/medicine-photo-stock`
 **Done:** brought in the notification wording from PR #1; the nudge screen now has one preview with the new text.
 **Watch out:** not pushed. APK 1.2.0 was built before this merge, so its nudge preview shows the old wording (the notifications themselves are new, from the live `send-push`).

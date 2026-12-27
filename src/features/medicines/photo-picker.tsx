@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { Sheet } from '@/components/sheet';
@@ -30,6 +31,7 @@ const OPTIONS: ImagePicker.ImagePickerOptions = {
 
 /** Take a photo of the pack, or choose one. Nothing is sent until the medicine is saved. */
 export function PhotoPicker({ hasPhoto, onChoose, onRemove, onPreparing, disabled }: Props) {
+  const t = useStrings();
   const [open, setOpen] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -50,7 +52,7 @@ export function PhotoPicker({ hasPhoto, onChoose, onRemove, onPreparing, disable
       if (source === 'camera') {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) {
-          setProblem("MedApp can't use the camera. Allow it in your phone's settings, or choose a photo.");
+          setProblem(t.photo.noCamera);
           return;
         }
       }
@@ -62,7 +64,7 @@ export function PhotoPicker({ hasPhoto, onChoose, onRemove, onPreparing, disable
       const asset = result.assets[0];
       onChoose(await preparePhoto(asset.uri, asset.width, asset.height));
     } catch {
-      setProblem("Couldn't use that photo. Try another.");
+      setProblem(t.photo.unusable);
     } finally {
       prepare(false);
     }
@@ -72,7 +74,7 @@ export function PhotoPicker({ hasPhoto, onChoose, onRemove, onPreparing, disable
     <View style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: stacked ? 'column' : 'row', gap: spacing.sm }}>
         <Button
-          label={preparing ? 'Preparing photo…' : hasPhoto ? 'Change photo' : 'Add photo'}
+          label={preparing ? t.photo.preparing : hasPhoto ? t.photo.change : t.photo.add}
           variant="secondary"
           compact
           grow
@@ -82,7 +84,7 @@ export function PhotoPicker({ hasPhoto, onChoose, onRemove, onPreparing, disable
         />
         {hasPhoto && (
           <Button
-            label="Remove photo"
+            label={t.photo.remove}
             variant="quiet"
             compact
             disabled={disabled || preparing}
@@ -96,15 +98,15 @@ export function PhotoPicker({ hasPhoto, onChoose, onRemove, onPreparing, disable
       {problem && <Message tone="error">{problem}</Message>}
       {open && (
         <Sheet onClose={() => setOpen(false)}>
-          <Title size="heading" accent="pack">
-            Photo of the pack
+          <Title size="heading" accent={t.photo.titleAccent}>
+            {t.photo.title}
           </Title>
           <Message tone="muted">
-            Only people in your group can see it. Take it so the name and expiry date can be read.
+            {t.photo.who}
           </Message>
-          <Button label="Take a photo" onPress={() => choose('camera')} />
-          <Button label="Choose from gallery" variant="secondary" onPress={() => choose('library')} />
-          <Button label="Cancel" variant="link" compact onPress={() => setOpen(false)} />
+          <Button label={t.photo.take} onPress={() => choose('camera')} />
+          <Button label={t.photo.gallery} variant="secondary" onPress={() => choose('library')} />
+          <Button label={t.common.cancel} variant="link" compact onPress={() => setOpen(false)} />
         </Sheet>
       )}
     </View>

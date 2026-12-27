@@ -17,7 +17,7 @@ const from = jest.mocked(supabase.from) as unknown as jest.Mock;
 /** A query builder whose every method returns itself and which resolves to `result`. */
 function query(result: unknown) {
   const builder: Record<string, jest.Mock> & { then?: unknown } = {};
-  for (const method of ['select', 'update', 'eq', 'order', 'maybeSingle']) {
+  for (const method of ['select', 'update', 'eq', 'in', 'gte', 'order', 'maybeSingle']) {
     builder[method] = jest.fn(() => builder);
   }
   builder.then = (resolve: (value: unknown) => unknown) => resolve(result);
@@ -33,6 +33,8 @@ const input: MedicineInput = {
   endDate: null,
   quantity: null,
   expiryDate: null,
+  repeatKind: 'weekly',
+  repeatEvery: null,
   schedules: [
     { id: 's1', time: '08:00', days: [] },
     { id: null, time: '20:00', days: [1, 3] },
@@ -43,6 +45,7 @@ const args = {
   p_name: 'Morning tablet',
   p_dose_text: '1 tablet',
   p_start_date: '2026-12-12',
+  p_repeat_kind: 'weekly',
   p_schedules: [
     { id: 's1', time_of_day: '08:00', days_of_week: [] },
     { id: null, time_of_day: '20:00', days_of_week: [1, 3] },

@@ -15,13 +15,17 @@ import { useGroups } from '@/features/groups/groups-provider';
 import { ReminderToggle } from '@/features/reminders/reminder-toggle';
 import { openNotificationSettings } from '@/features/reminders/system-settings';
 import { useNotificationPermission } from '@/features/reminders/use-notification-permission';
+import { WidgetSetting } from '@/features/widget/widget-setting';
+import { useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
 
 import { DeleteAccount } from './delete-account';
+import { LanguageSetting } from './language-setting';
 import { LeaveActiveGroup } from './leave-active-group';
 
 /** One compact list: who you are, reminders, your family, and the account. */
 export function SettingsScreen() {
+  const t = useStrings();
   const { profile, signOut } = useAuth();
   const { groups, activeGroup, failed: groupsFailed, forget } = useGroups();
   const [busy, setBusy] = useState(false);
@@ -42,12 +46,12 @@ export function SettingsScreen() {
 
   return (
     <Screen edges={['top', 'left', 'right']}>
-      <Title accent="ings">Settings</Title>
+      <Title accent={t.settings.titleAccent}>{t.settings.title}</Title>
 
       {profile && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${profile.display_name}. Edit profile`}
+          accessibilityLabel={t.settings.editProfileLabel(profile.display_name)}
           onPress={() => router.push('/edit-profile')}
           android_ripple={{ color: colors.soft }}
           style={[
@@ -64,7 +68,7 @@ export function SettingsScreen() {
           <View style={styles.fill}>
             <Message style={typography.doseName}>{profile.display_name}</Message>
             <Message tone="muted" style={typography.caption}>
-              Edit profile
+              {t.settings.editProfile}
             </Message>
           </View>
           <SymbolView
@@ -76,32 +80,32 @@ export function SettingsScreen() {
         </Pressable>
       )}
 
-      <Overline>Reminders</Overline>
+      <Overline>{t.settings.reminders}</Overline>
       <ListGroup>
         <ListItem>{profile && <ReminderToggle userId={profile.id} />}</ListItem>
         {permission === 'denied' && (
           <ListRow
             icon="notifications_off"
             tone="danger"
-            label="Reminders are blocked"
-            value="Open settings"
+            label={t.settings.blocked}
+            value={t.settings.openSettings}
             onPress={() => openNotificationSettings().catch(() => {})}
           />
         )}
         <ListRow
           icon="notifications"
-          label="Set up reminders"
+          label={t.settings.setUp}
           onPress={() => router.push('/reminders/setup')}
         />
       </ListGroup>
 
-      <Overline>Family</Overline>
+      <Overline>{t.settings.family}</Overline>
       <ListGroup>
         {activeGroup ? (
           <ListRow
             icon="group"
             label={activeGroup.name}
-            value="Manage"
+            value={t.settings.manage}
             onPress={() => router.push('/group/manage')}
           />
         ) : (
@@ -109,13 +113,13 @@ export function SettingsScreen() {
             <ListItem>
               <Message tone="muted">
                 {groups && !groupsFailed
-                  ? "You haven't joined a group yet."
+                  ? t.common.notJoined
                   : groupsFailed
-                    ? "Couldn't load your group."
-                    : 'Loading your groups…'}
+                    ? t.common.loadGroupFailed
+                    : t.common.loadingGroups}
               </Message>
             </ListItem>
-            <ListRow icon="group" label="Go to Family" onPress={() => router.navigate('/group')} />
+            <ListRow icon="group" label={t.settings.goToFamily} onPress={() => router.navigate('/group')} />
           </>
         )}
         {activeGroup && (
@@ -128,7 +132,7 @@ export function SettingsScreen() {
                 icon="group_remove"
                 tone="danger"
                 chevron={false}
-                label={`Leave ${activeGroup.name}`}
+                label={t.group.leave(activeGroup.name)}
                 onPress={open}
               />
             )}
@@ -136,25 +140,29 @@ export function SettingsScreen() {
         )}
       </ListGroup>
 
-      <Overline>Account</Overline>
+      {profile && <WidgetSetting userId={profile.id} />}
+
+      {profile && <LanguageSetting />}
+
+      <Overline>{t.settings.account}</Overline>
       <ListGroup>
         {failed && (
           <ListItem>
-            <Message tone="error">{"Couldn't sign out. Try again."}</Message>
+            <Message tone="error">{t.common.signOutFailed}</Message>
           </ListItem>
         )}
         <ListRow
           icon="logout"
           chevron={false}
           busy={busy}
-          label={busy ? 'Signing out…' : 'Sign out'}
+          label={busy ? t.settings.signingOut : t.common.signOut}
           onPress={onSignOut}
         />
         {profile && (
           <DeleteAccount
             userId={profile.id}
             trigger={(open) => (
-              <ListRow icon="delete" tone="danger" chevron={false} label="Delete account" onPress={open} />
+              <ListRow icon="delete" tone="danger" chevron={false} label={t.settings.deleteAccount} onPress={open} />
             )}
           />
         )}

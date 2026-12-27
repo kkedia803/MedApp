@@ -37,7 +37,7 @@ select results_eq($$
   where n.nspname in ('public', 'private') and has_function_privilege('authenticated', p.oid, 'execute')
   order by p.oid::regprocedure::text collate "C"
 $$, $$ values
-  ('add_medicine(uuid,uuid,uuid,text,text,date,jsonb,date,text,text,text,text)'),
+  ('add_medicine(uuid,uuid,uuid,text,text,date,jsonb,date,text,text,text,text,text,smallint)'),
   ('create_group(text)'),
   ('create_invite(uuid,integer,integer)'),
   ('delete_account()'),
@@ -49,13 +49,15 @@ $$, $$ values
   ('private.can_nudge(uuid,uuid)'),
   ('private.is_group_admin(uuid)'),
   ('private.is_group_member(uuid)'),
+  ('private.regenerate_doses(uuid)'),
   ('private.shares_group(uuid)'),
-  ('register_push_token(text)'),
+  ('record_as_needed_dose(uuid,uuid)'),
+  ('register_push_token(text,text)'),
   ('remove_member(uuid,uuid)'),
   ('send_nudge(uuid)'),
   ('set_dose_status(uuid,text,integer,timestamp with time zone)'),
   ('set_medicine_stock(uuid,numeric,date,boolean,boolean)'),
-  ('update_medicine(uuid,text,text,date,jsonb,date,text,text,text,text)')
+  ('update_medicine(uuid,text,text,date,jsonb,date,text,text,text,text,text,smallint)')
 $$, 'signed-in users can execute only these functions');
 
 -- Exactly which operations, on which columns.
@@ -74,23 +76,27 @@ select results_eq($$
       else has_any_column_privilege('authenticated', c.oid, op.name) end
   order by c.relname::text collate "C", op.n
 $$, $$ values
-  ('doses', 'select', 'id,medicine_id,group_id,for_user_id,scheduled_at,status,acted_at,acted_by,revision,schedule_id,local_date,quantity_used'),
+  ('doses', 'select', 'id,medicine_id,group_id,for_user_id,scheduled_at,status,acted_at,acted_by,revision,schedule_id,local_date,quantity_used,as_needed'),
   ('group_invites', 'select', 'code,group_id,created_by,expires_at,max_uses,uses'),
   ('group_invites', 'delete', '*'),
   ('group_members', 'select', 'group_id,user_id,role,joined_at'),
   ('groups', 'select', 'id,name,created_by,created_at'),
-  ('medicines', 'select', 'id,group_id,for_user_id,added_by,name,dose_text,notes,start_date,end_date,active,shape,colour,food,expiry_date,quantity,photo_key'),
-  ('medicines', 'insert', 'id,group_id,for_user_id,name,dose_text,notes,start_date,end_date,active,shape,colour,food'),
-  ('medicines', 'update', 'name,dose_text,notes,start_date,end_date,active,shape,colour,food'),
+  ('medicines', 'select', 'id,group_id,for_user_id,added_by,name,dose_text,notes,start_date,end_date,active,shape,colour,food,expiry_date,quantity,photo_key,repeat_kind,repeat_every'),
+  ('medicines', 'insert', 'id,group_id,for_user_id,name,dose_text,notes,start_date,end_date,active,shape,colour,food,repeat_kind,repeat_every'),
+  ('medicines', 'update', 'name,dose_text,notes,start_date,end_date,active,shape,colour,food,repeat_kind,repeat_every'),
   ('nudges', 'select', 'id,dose_id,from_user_id,to_user_id,channel,created_at'),
   ('nudges', 'insert', 'dose_id,to_user_id,channel'),
   ('profiles', 'select', 'id,display_name,phone,timezone,created_at'),
   ('profiles', 'insert', 'id,display_name,phone,timezone'),
   ('profiles', 'update', 'id,display_name,phone,timezone'),
-  ('push_tokens', 'select', 'token,user_id,platform,updated_at'),
+  ('push_tokens', 'select', 'token,user_id,platform,updated_at,language'),
   ('push_tokens', 'delete', '*'),
+  ('repeat_times', 'select', 'id,medicine_id,time_of_day'),
+  ('repeat_times', 'insert', 'id,medicine_id,time_of_day'),
+  ('repeat_times', 'update', 'time_of_day'),
+  ('repeat_times', 'delete', '*'),
   ('schedules', 'select', 'id,medicine_id,time_of_day,days_of_week'),
-  ('schedules', 'insert', 'medicine_id,time_of_day,days_of_week'),
+  ('schedules', 'insert', 'id,medicine_id,time_of_day,days_of_week'),
   ('schedules', 'update', 'time_of_day,days_of_week'),
   ('schedules', 'delete', '*')
 $$, 'signed-in users have only these table privileges');

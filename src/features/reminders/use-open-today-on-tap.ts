@@ -3,15 +3,15 @@ import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 import { useGroups } from '@/features/groups/groups-provider';
-import { readAlert } from '@/features/push/alert';
+import { isStockAlert, readAlert, stockAlertGroup } from '@/features/push/alert';
 
 import { readTap } from './response';
 
 /**
  * Opens Today when a reminder itself, a missed-dose alert or a nudge is tapped,
  * including the tap that started the app. A reminder's buttons are handled in the background
- * (`background.ts`). An alert also switches to its group. `ready` means the
- * signed-in screens are showing.
+ * (`background.ts`). An alert also switches to its group. A low-stock or expiry alert
+ * opens Medicines instead. `ready` means the signed-in screens are showing.
  */
 export function useOpenTodayOnTap(ready: boolean): void {
   // Not the imported `router`, which throws if the tap started the app.
@@ -24,12 +24,14 @@ export function useOpenTodayOnTap(ready: boolean): void {
     function open(response: Notifications.NotificationResponse | null) {
       if (response?.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
       const alert = readAlert(response);
-      if (!alert && !readTap(response)) return;
+      const stock = isStockAlert(response);
+      if (!alert && !stock && !readTap(response)) return;
       // Android keeps the last tap; without this it would open Today again.
       Notifications.clearLastNotificationResponse();
       // Shows nothing of a group the person is not in.
-      if (alert) select(alert.groupId);
-      router.dismissTo('/today');
+      const group = alert?.groupId ?? stockAlertGroup(response);
+      if (group) select(group);
+      router.dismissTo(stock ? '/medicines' : '/today');
     }
 
     open(Notifications.getLastNotificationResponse());

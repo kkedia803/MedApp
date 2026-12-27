@@ -54,6 +54,8 @@ it('allows one day only, and days that are not kept when every day is chosen', (
     endDate: '2026-12-12',
     quantity: null,
     expiryDate: null,
+    repeatKind: 'weekly',
+    repeatEvery: null,
     schedules: [
       { id: null, time: '08:00', days: [] },
       { id: null, time: '20:00', days: [1, 7] },
@@ -146,4 +148,33 @@ describe('quantity', () => {
     expect(stored(null).quantity).toBe('');
     expect(stored(1).expiryDate).toBe('2027-03-01');
   });
+});
+
+it('keeps one list of times for counted repeats, without days of the week', () => {
+  const rows = [
+    { ...emptyTime(), time: '08:00', everyDay: false, days: [] },
+    { ...emptyTime(), time: '08:00' },
+  ];
+  const values = { ...filled(), repeatKind: 'monthly' as const, times: rows };
+
+  expect(validateMedicine(values).errors?.times).toEqual({
+    [rows[1].key]: { time: 'This time is already listed.' },
+  });
+  expect(validateMedicine({ ...values, times: [rows[0]] }).input).toMatchObject({
+    repeatKind: 'monthly',
+    repeatEvery: null,
+    schedules: [{ id: null, time: '08:00', days: [] }],
+  });
+});
+
+it('says how each kind repeats', () => {
+  const times = [{ time: '08:00', days: [] }];
+
+  expect(describeSchedules(times, true, { repeatKind: 'interval', repeatEvery: 2 })).toBe(
+    'Every 2 days at 08:00',
+  );
+  expect(describeSchedules(times, true, { repeatKind: 'monthly', startDate: '2026-01-05' })).toBe(
+    'Monthly on day 5 at 08:00',
+  );
+  expect(describeSchedules([], true, { repeatKind: 'as_needed' })).toBe('Only when needed');
 });

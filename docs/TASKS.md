@@ -116,3 +116,17 @@ from this branch to 1.1.0 phones. Nothing here touches `medapp-prod` until you s
 - [x] #36 [claude, after your OK] Deploy `medicine-photo`, set its secret, push the migration to `medapp-prod`,
   build APK 1.2.0 (steps in docs/SETUP.md).
 
+
+## 10. Product features, app 1.4.0 (docs/PLAN.md, "Product features, app 1.4.0")
+Branch `claude/product-features`. #37-49 and version 1.3.0 are taken by the postponed "make it safe" phase.
+Nothing here is deployed, built by EAS or published.
+
+- [x] #50 [claude] Database for schedule kinds: `repeat_kind`, `repeat_every`, `repeat_times`, generation,
+  saving (1.2.0 safe), as-needed record and undo. Done: pgTAP, types regenerated.
+- [x] #51 [claude] after: #50. App: form, schedule text, Take now, history and totals. Done: Jest.
+- [x] #52 [claude] after: #51. Low-stock and expiry alerts on the phone. Done: Jest, no names in text.
+- [x] #53 [claude] after: #51, #52. English and Hindi strings, language setting, localised dates.
+- [x] #54 [claude] after: #53. Push language: `push_tokens.language`, `claim_pushes`, `send-push`.
+- [x] #55 [claude] after: #53. Large-text layouts. **You:** check on a phone with the largest font.
+- [x] #56 [claude] after: #51, #53. Android widget, names hidden by default. **You:** check on a phone.
+- [ ] #57 [claude] after: #50-#56. Version 1.4.0, Android build, review, docs, PR.

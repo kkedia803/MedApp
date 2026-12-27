@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, BackHandler, StyleSheet, Text, View } from 'react-native';
 
+import { strings, useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip, ChipRow } from '@/components/chip';
@@ -21,7 +22,7 @@ import { useTheme } from '@/theme/use-theme';
 import { describeSchedules, todayIn } from './date-time';
 import { DateField } from './date-field';
 import { stepDose } from './dose-text';
-import { FOOD_NAMES, FOODS } from './look';
+import { FOODS } from './look';
 import { LookPicker } from './look-picker';
 import { MedicineArt } from './medicine-art';
 import { adderName } from './medicine-list';
@@ -37,6 +38,7 @@ import {
 import { removePhoto, uploadPhoto } from './photo-api';
 import { photoProblemText } from './photo-error';
 import { PhotoPicker } from './photo-picker';
+import { MAX_EVERY, MIN_EVERY, REPEAT_KINDS } from './repeat';
 import { ScheduleEditor } from './schedule-editor';
 import { useMedicinePhotos } from './use-medicine-photos';
 
@@ -54,34 +56,27 @@ const close = () => closeModal('/medicines');
 /** What happens to the photo when the medicine is saved. */
 type PhotoChange = { kind: 'keep' } | { kind: 'new'; uri: string } | { kind: 'remove' };
 
-/** Adding goes in three steps; each checks its own fields before the next. */
-const STEPS = [
-  { title: 'Add medicine', accent: 'medicine' },
-  { title: 'When is it due?', accent: 'due?' },
-  { title: 'Check the details', accent: 'details' },
-];
-
-const FOOD_LABELS = { before: 'Before food', after: 'After food', any: 'Food at any time' };
-
 function saveProblem(error: unknown, adding: boolean, owner: string): string {
+  const { form } = strings();
   switch ((error as { code?: string }).code) {
     case '42501':
-      return "You're no longer a member of this group.";
+      return form.notMember;
     case '23503':
-      return `${owner} is no longer in this group.`;
+      return form.ownerGone(owner);
     case 'PT404':
-      return 'This medicine is no longer available.';
+      return form.unavailable;
     case 'PT409':
-      return adding
-        ? 'This medicine may already be saved. Close and check Medicines.'
-        : 'This medicine has been stopped.';
+      return adding ? form.maybeSaved : form.stoppedAlready;
+    case 'PT426':
+      return form.updateApp;
     default:
-      return adding ? "Couldn't save the medicine." : "Couldn't save changes.";
+      return adding ? form.saveNewFailed : form.saveFailed;
   }
 }
 
 /** Add and edit share this. Who a medicine is for is chosen only when adding. */
 export function MedicineForm({ title, group, members, initial, medicine }: Props) {
+  const t = useStrings();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<MedicineErrors>({});
   const [busy, setBusy] = useState<'save' | 'stop' | null>(null);
@@ -100,7 +95,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
   const { colors, spacing, typography } = useTheme();
   const adding = !medicine;
   const owner = members.find((member) => member.userId === values.forUserId);
-  const ownerName = owner?.name ?? 'This member';
+  const ownerName = owner?.name ?? t.form.thisMember;
 
   useDiscardGuard(
     !done && !savedNote && (JSON.stringify(values) !== JSON.stringify(initial) || photo.kind !== 'keep'),
@@ -135,7 +130,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
         : { ...(found.times && { times: found.times }) };
     setErrors(here);
     if (Object.keys(here).length > 0) {
-      AccessibilityInfo.announceForAccessibility('Check the highlighted fields');
+      AccessibilityInfo.announceForAccessibility(t.form.checkFields);
       return;
     }
     setStep((current) => current + 1);
@@ -161,7 +156,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
     setErrors(result.errors ?? {});
     setFailure(undefined);
     if (!result.input) {
-      AccessibilityInfo.announceForAccessibility('Check the highlighted fields');
+      AccessibilityInfo.announceForAccessibility(t.form.checkFields);
       return;
     }
 
@@ -194,8 +189,10 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
           quantity: quantityChanged,
           expiryDate: expiryChanged,
         });
+        // Low-stock and expiry alerts follow these.
+        requestReminderSync();
       } catch {
-        notes.push("Couldn't save the quantity or expiry date. Set them again by editing the medicine.");
+        notes.push(t.form.stockFailed);
       }
     }
     try {
@@ -204,17 +201,17 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
     } catch (error) {
       notes.push(
         photo.kind === 'remove'
-          ? "Couldn't remove the photo, so people in your group can still see it. Try again by editing the medicine."
-          : `${photoProblemText(error)} Add the photo again by editing the medicine.`,
+          ? t.form.photoRemoveFailed
+          : t.form.photoFailed(photoProblemText(error)),
       );
     }
     if (notes.length > 0) {
-      AccessibilityInfo.announceForAccessibility('Medicine saved, with a problem');
-      setSavedNote(`Saved. ${notes.join(' ')}`);
+      AccessibilityInfo.announceForAccessibility(t.form.announceProblem);
+      setSavedNote(t.form.savedWith(notes.join(' ')));
       setBusy(null);
       return;
     }
-    AccessibilityInfo.announceForAccessibility('Medicine saved');
+    AccessibilityInfo.announceForAccessibility(t.form.announceSaved);
     setDone(true);
   }
 
@@ -224,7 +221,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
     try {
       await stopMedicine(id);
       requestReminderSync();
-      AccessibilityInfo.announceForAccessibility('Medicine stopped');
+      AccessibilityInfo.announceForAccessibility(t.form.announceStopped);
       setDone(true);
     } catch {
       setStopFailed(true);
@@ -237,12 +234,12 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
 
   const who = adding && (
     <ChipRow>
-      <Message tone="muted">For</Message>
+      <Message tone="muted">{t.form.for}</Message>
       {members.map((member) => (
         <Chip
           key={member.userId}
           label={member.name}
-          accessibilityLabel={`For ${member.name}`}
+          accessibilityLabel={t.form.forMember(member.name)}
           checked={member.userId === values.forUserId}
           disabled={locked}
           onPress={() => chooseOwner(member.userId)}
@@ -250,6 +247,8 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
       ))}
     </ChipRow>
   );
+
+  const counted = values.repeatKind === 'interval' || values.repeatKind === 'monthly';
 
   const what = (
     <>
@@ -263,7 +262,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
           />
         </Float>
         <LabeledField
-          label="Medicine name"
+          label={t.form.name}
           value={values.name}
           onChangeText={(name) => set({ name })}
           accessibilityHint={errors.name}
@@ -284,22 +283,22 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
       <View style={[styles.stepper, { gap: spacing.sm }]}>
         <IconButton
           icon="remove"
-          label="Decrease dose"
+          label={t.form.decrease}
           onPress={() => !locked && set({ doseText: stepDose(values.doseText, -1, values.shape) })}
         />
         <View style={styles.fill}>
           <LabeledField
-            label="Dose"
+            label={t.form.dose}
             value={values.doseText}
             onChangeText={(doseText) => set({ doseText })}
-            placeholder="For example 1 tablet"
+            placeholder={t.form.dosePlaceholder}
             maxLength={100}
             editable={!locked}
           />
         </View>
         <IconButton
           icon="add"
-          label="Increase dose"
+          label={t.form.increase}
           onPress={() => !locked && set({ doseText: stepDose(values.doseText, 1, values.shape) })}
         />
       </View>
@@ -309,20 +308,75 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
 
   const when = (
     <>
-      <ScheduleEditor
+      <Overline>{t.form.howOften}</Overline>
+      <ChipRow>
+        {REPEAT_KINDS.map((kind) => (
+          <Chip
+            key={kind}
+            label={t.form.repeat[kind]}
+            checked={values.repeatKind === kind}
+            disabled={locked}
+            onPress={() => set({ repeatKind: kind })}
+          />
+        ))}
+      </ChipRow>
+      {values.repeatKind === 'interval' && (
+        <View style={[styles.stepper, { gap: spacing.sm }]}>
+          <IconButton
+            icon="remove"
+            label={t.form.fewerDays}
+            onPress={() =>
+              !locked && set({ repeatEvery: Math.max(MIN_EVERY, values.repeatEvery - 1) })
+            }
+          />
+          <Message style={[styles.fill, styles.centre, typography.doseName]}>
+            {t.form.every(values.repeatEvery)}
+          </Message>
+          <IconButton
+            icon="add"
+            label={t.form.moreDays}
+            onPress={() =>
+              !locked && set({ repeatEvery: Math.min(MAX_EVERY, values.repeatEvery + 1) })
+            }
+          />
+        </View>
+      )}
+      {counted && (
+        <>
+          <DateField
+            label={t.form.firstDay}
+            value={values.startDate}
+            onChange={(startDate) => set({ startDate })}
+            disabled={locked}
+          />
+          {values.repeatKind === 'monthly' && (
+            <Message tone="muted">
+              {t.form.onDay(Number(values.startDate.slice(8)))}
+            </Message>
+          )}
+        </>
+      )}
+      {values.repeatKind === 'as_needed' ? (
+        <Message tone="muted">
+          {t.form.asNeededNote}
+        </Message>
+      ) : (
+        <ScheduleEditor
+        weekdays={values.repeatKind === 'weekly'}
         times={values.times}
         onChange={(times) => set({ times })}
         errors={errors.times}
-        timeZoneNote={owner && `Times are in ${owner.name}'s time zone, ${owner.timezone}.`}
+        timeZoneNote={owner && t.form.timesZone(owner.name, owner.timezone)}
         disabled={locked}
       />
-      <Overline>Food</Overline>
+      )}
+      <Overline>{t.form.food}</Overline>
       <ChipRow>
         {FOODS.map((food) => (
           <Chip
             key={food}
-            label={FOOD_NAMES[food]}
-            accessibilityLabel={FOOD_LABELS[food]}
+            label={t.form.foods[food]}
+            accessibilityLabel={t.form.foodLabels[food]}
             checked={values.food === food}
             disabled={locked}
             grow
@@ -340,29 +394,34 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
         <Text style={[typography.doseName, { color: colors.text }]}>
           {`${values.name.trim()} · ${values.doseText.trim()}`}
         </Text>
-        <Message tone="muted">{`For ${ownerName}`}</Message>
+        <Message tone="muted">{t.form.forMember(ownerName)}</Message>
         <Message tone="muted">
           {describeSchedules(
             values.times.flatMap((row) =>
-              row.time ? [{ id: row.key, time: row.time, days: row.everyDay ? [] : row.days }] : [],
+              row.time ? [{ time: row.time, days: row.everyDay ? [] : row.days }] : [],
             ),
+            undefined,
+            values,
           )}
         </Message>
-        {values.food && <Message tone="muted">{FOOD_LABELS[values.food]}</Message>}
+        {values.food && <Message tone="muted">{t.form.foodLabels[values.food]}</Message>}
       </View>
     </Card>
   );
 
   const rest = (
     <>
+      {/* Counted repeats ask for it with the times, as the days follow from it. */}
+      {!counted && (
+        <DateField
+          label={t.form.starts}
+          value={values.startDate}
+          onChange={(startDate) => set({ startDate })}
+          disabled={locked}
+        />
+      )}
       <DateField
-        label="Starts"
-        value={values.startDate}
-        onChange={(startDate) => set({ startDate })}
-        disabled={locked}
-      />
-      <DateField
-        label="Ends"
+        label={t.form.ends}
         value={values.endDate}
         onChange={(endDate) => set({ endDate })}
         onClear={() => set({ endDate: null })}
@@ -371,73 +430,73 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
         disabled={locked}
       />
       <LabeledField
-        label="Notes (optional)"
+        label={t.form.notes}
         value={values.notes}
         onChangeText={(notes) => set({ notes })}
         maxLength={500}
         multiline
         editable={!locked}
       />
-      <Overline>Stock</Overline>
+      <Overline>{t.form.stock}</Overline>
       <LabeledField
-        label="Quantity left (optional)"
+        label={t.form.quantity}
         value={values.quantity}
         onChangeText={(quantity) => set({ quantity })}
         keyboardType="decimal-pad"
-        placeholder="For example 30"
-        help="Counts down by itself as doses are recorded as taken."
+        placeholder={t.form.quantityPlaceholder}
+        help={t.form.quantityHelp}
         error={errors.quantity}
         maxLength={8}
         editable={!locked}
       />
       <DateField
-        label="Expiry"
+        label={t.form.expiry}
         value={values.expiryDate}
         onChange={(expiryDate) => set({ expiryDate })}
         onClear={() => set({ expiryDate: null })}
         disabled={locked}
       />
-      <Message tone="muted">{`Everyone in ${group.name} can see this medicine.`}</Message>
+      <Message tone="muted">{t.form.everyoneSees(group.name)}</Message>
       {savedNote && <Message tone="error">{savedNote}</Message>}
       {failure && <Message tone="error">{failure}</Message>}
     </>
   );
 
-  const last = !adding || step === STEPS.length - 1;
-  const header = adding ? STEPS[step] : { title, accent: 'medicine' };
+  const last = !adding || step === t.form.steps.length - 1;
+  const header = adding ? t.form.steps[step] : { title, accent: t.form.editAccent };
 
   return (
     <ModalFrame
       title={header.title}
       accent={header.accent}
-      subtitle={adding ? `Step ${step + 1} of ${STEPS.length}` : undefined}
+      subtitle={adding ? t.form.step(step + 1, t.form.steps.length) : undefined}
       onClose={close}
       footer={
         savedNote ? (
-          <Button label="Done" onPress={close} />
+          <Button label={t.common.done} onPress={close} />
         ) : last ? (
           <>
             <Button
-              label={busy === 'save' ? 'Saving medicine…' : failure ? 'Try again' : 'Save medicine'}
+              label={busy === 'save' ? t.form.savingMedicine : failure ? t.common.tryAgain : t.form.saveMedicine}
               busy={busy === 'save'}
               disabled={busy === 'stop' || photoBusy}
               onPress={save}
             />
             {adding && (
-              <Button label="Back" variant="link" compact disabled={locked} onPress={() => setStep(1)} />
+              <Button label={t.common.back} variant="link" compact disabled={locked} onPress={() => setStep(1)} />
             )}
           </>
         ) : (
           <>
-            <Button label="Continue" onPress={next} />
-            {step > 0 && <Button label="Back" variant="link" compact onPress={() => setStep(step - 1)} />}
+            <Button label={t.common.continue} onPress={next} />
+            {step > 0 && <Button label={t.common.back} variant="link" compact onPress={() => setStep(step - 1)} />}
           </>
         )
       }>
       {medicine && (
         <Card>
-          <Message>{`For ${ownerName}`}</Message>
-          <Message tone="muted">{`Added by ${adderName(medicine.addedBy, members)}`}</Message>
+          <Message>{t.form.forMember(ownerName)}</Message>
+          <Message tone="muted">{t.medicines.addedBy(adderName(medicine.addedBy, members))}</Message>
         </Card>
       )}
       <Rise key={step} style={{ gap: spacing.lg }}>
@@ -451,14 +510,14 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
         <>
           {confirmingStop && (
             <ConfirmAction
-              title={`Stop ${medicine.name}?`}
-              accent={`${medicine.name}?`}
-              message={`Stop future reminders for ${medicine.name}? Earlier records are kept. Unsaved changes are not saved.`}
-              cancelLabel="Keep medicine"
-              confirmLabel="Stop medicine"
-              busyLabel="Stopping…"
+              title={t.form.stopTitle(medicine.name)}
+              accent={t.form.stopAccent(medicine.name)}
+              message={t.form.stopMessage(medicine.name)}
+              cancelLabel={t.form.keep}
+              confirmLabel={t.form.stop}
+              busyLabel={t.form.stopping}
               busy={busy === 'stop'}
-              error={stopFailed ? "Couldn't stop the medicine. Try again." : undefined}
+              error={stopFailed ? t.form.stopFailed : undefined}
               onCancel={() => {
                 setConfirmingStop(false);
                 setStopFailed(false);
@@ -468,7 +527,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
           )}
           {!confirmingStop && (
             <Button
-              label="Stop medicine"
+              label={t.form.stop}
               variant="destructive"
               disabled={locked}
               onPress={() => setConfirmingStop(true)}
@@ -484,4 +543,5 @@ const styles = StyleSheet.create({
   art: { alignSelf: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
+  centre: { textAlign: 'center' },
 });

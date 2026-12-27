@@ -104,3 +104,14 @@ it('describes a nudge without exposing names or dose details', () => {
     ttl: 3600,
   });
 });
+
+it("writes each alert in the receiving phone's language, English by default", () => {
+  expect(toMessage({ ...missed(1), language: 'hi' })).toMatchObject({
+    title: 'छूटी हुई खुराक',
+    body: 'आपके ग्रुप की एक खुराक छूट गई है।',
+  });
+  expect(toMessage({ ...missed(1), kind: 'nudge', language: 'hi' })).toMatchObject({
+    title: 'खुराक की याद',
+  });
+  expect(toMessage({ ...missed(1), language: 'fr' })).toMatchObject({ title: 'Missed dose' });
+});

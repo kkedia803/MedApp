@@ -2,6 +2,8 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AccessibilityInfo, AppState, Linking, StyleSheet, View } from 'react-native';
 
+import { useSideBySide } from '@/components/use-large-text';
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Message } from '@/components/message';
@@ -11,7 +13,7 @@ import { SectionHeading } from '@/components/section-heading';
 import { useAuth } from '@/features/auth/auth-provider';
 import { isOpen } from '@/features/doses/dose-rules';
 import { watchGroupDoses } from '@/features/doses/live-doses';
-import { StatusBadge, statusLabel } from '@/features/doses/status-badge';
+import { StatusBadge } from '@/features/doses/status-badge';
 import { useNow } from '@/features/doses/use-doses';
 import { closeModal } from '@/features/groups/close-modal';
 import { SentTick } from '@/features/nudges/sent-tick';
@@ -25,7 +27,7 @@ import {
   recordWhatsApp,
   sendPushNudge,
 } from './nudge-api';
-import { WHATSAPP_TEXT, whatsAppLink } from './whatsapp';
+import { whatsAppLink } from './whatsapp';
 
 export function NudgeScreen() {
   const { doseId } = useLocalSearchParams<{ doseId: string }>();
@@ -38,6 +40,7 @@ export function NudgeScreen() {
 type Props = { doseId: string; viewerId: string; timezone: string };
 
 function Sheet({ doseId, viewerId, timezone }: Props) {
+  const t = useStrings();
   const load = useCallback(() => fetchNudgeData(doseId), [doseId]);
   const { data, failed, reload } = useLoad(load);
   const groupId = data?.dose.groupId;
@@ -63,25 +66,23 @@ function Sheet({ doseId, viewerId, timezone }: Props) {
 
   return (
     <ModalFrame
-      title={nudgeable ? `Nudge ${data.to.name}` : 'Nudge'}
+      title={nudgeable ? t.nudge.titleTo(data.to.name) : t.nudge.title}
       accent={nudgeable ? data.to.name : undefined}
-      subtitle="A kind reminder, with no medicine names"
+      subtitle={t.nudge.subtitle}
       onClose={() => closeModal('/today')}>
       {failed && (
         <>
-          <Message tone="error">{"Couldn't load this dose."}</Message>
-          <Button label="Try again" onPress={reload} />
+          <Message tone="error">{t.nudge.loadFailed}</Message>
+          <Button label={t.common.tryAgain} onPress={reload} />
         </>
       )}
-      {data === undefined && !failed && <Message>Checking dose…</Message>}
+      {data === undefined && !failed && <Message>{t.nudge.checking}</Message>}
       {data !== undefined && !nudgeable && (
         <>
           <Message>
-            {data
-              ? "This is your own dose, so there's nobody to nudge."
-              : 'This item is no longer available.'}
+            {data ? t.nudge.ownDose : t.common.gone}
           </Message>
-          <Button label="Back to Group" onPress={() => router.dismissTo('/group')} />
+          <Button label={t.common.backToGroup} onPress={() => router.dismissTo('/group')} />
         </>
       )}
       {nudgeable && <Channels data={data} timezone={timezone} reload={reload} />}
@@ -94,7 +95,9 @@ type ChannelsProps = { data: NudgeData; timezone: string; reload: () => Promise<
 type Note = { text: string; error?: boolean; retry?: boolean; sent?: boolean };
 
 function Channels({ data, timezone, reload }: ChannelsProps) {
+  const side = useSideBySide();
   const { dose, to, history } = data;
+  const t = useStrings();
   const now = useNow(5_000);
   const [sending, setSending] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -120,17 +123,17 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
       const outcome = await sendPushNudge(dose.id);
       if (outcome.result === 'sent') {
         setServerNext(Date.now() + PUSH_LIMIT_MS);
-        say({ text: `Nudge sent at ${time(Date.now())}.`, sent: true });
+        say({ text: t.nudge.sentAt(time(Date.now())), sent: true });
       } else if (outcome.result === 'limited') {
         setServerNext(outcome.nextAt);
       } else if (outcome.result === 'no-device') {
-        say({ text: `${to.name}'s phone can't get app nudges yet.` });
+        say({ text: t.nudge.noDevice(to.name) });
       } else {
-        say({ text: "This dose can't be nudged any more." });
+        say({ text: t.nudge.closed });
       }
       await reload();
     } catch {
-      say({ text: "Couldn't send the nudge.", error: true, retry: true });
+      say({ text: t.nudge.failed, error: true, retry: true });
     }
     setSending(false);
   }
@@ -141,7 +144,7 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
     try {
       await Linking.openURL(whatsAppLink(phone));
     } catch {
-      say({ text: "Couldn't open WhatsApp.", error: true });
+      say({ text: t.nudge.noWhatsApp, error: true });
       setOpening(false);
       return;
     }
@@ -149,7 +152,7 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
       await recordWhatsApp(dose.id, dose.userId);
       await reload();
     } catch {
-      say({ text: "Couldn't add this to the nudge history.", error: true });
+      say({ text: t.nudge.historyFailed, error: true });
     }
     setOpening(false);
   }
@@ -160,12 +163,12 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
   return (
     <>
       <Card>
-        <View style={styles.dose}>
+        <View style={[styles.dose, side.row]}>
           <PillArt shape={dose.shape} colour={dose.colour} />
-          <View style={styles.fill}>
+          <View style={[styles.fill, side.words]}>
             <Message>{`${dose.medicine} · ${formatTime(timeIn(to.timezone, dose.scheduledAt))}`}</Message>
             {to.timezone !== timezone && (
-              <Message tone="muted">{`${to.name}'s time, ${to.timezone}`}</Message>
+              <Message tone="muted">{t.nudge.theirTime(to.name, to.timezone)}</Message>
             )}
           </View>
           <StatusBadge status={dose.status} />
@@ -173,13 +176,13 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
       </Card>
       {open && (
         <Card>
-          <Message tone="muted">{`In the app, ${to.name} will see`}</Message>
-          <Message>Dose nudge</Message>
-          <Message>Someone in your group nudged you to check a dose.</Message>
+          <Message tone="muted">{t.nudge.willSee(to.name)}</Message>
+          <Message>{t.nudge.pushTitle}</Message>
+          <Message>{t.nudge.pushBody}</Message>
           {to.phone && (
             <>
-              <Message tone="muted">On WhatsApp, your draft says</Message>
-              <Message>{WHATSAPP_TEXT}</Message>
+              <Message tone="muted">{t.nudge.draft}</Message>
+              <Message>{t.nudge.whatsappText}</Message>
             </>
           )}
         </Card>
@@ -190,43 +193,43 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
 
       {!open && (
         <>
-          <Message>{`This dose is now ${statusLabel(dose.status).toLowerCase()}.`}</Message>
-          <Button label="Done" onPress={() => closeModal('/today')} />
+          <Message>{t.nudge.nowStatus(dose.status)}</Message>
+          <Button label={t.common.done} onPress={() => closeModal('/today')} />
         </>
       )}
       {open && (
         <>
           <Button
-            label={sending ? 'Sending nudge…' : note?.retry ? 'Try again' : 'Send app nudge'}
+            label={sending ? t.nudge.sending : note?.retry ? t.common.tryAgain : t.nudge.send}
             busy={sending}
             disabled={limited}
             onPress={push}
           />
-          {limited && <Message tone="muted">{`You can send another app nudge at ${next}.`}</Message>}
+          {limited && <Message tone="muted">{t.nudge.againAt(next)}</Message>}
           {to.phone ? (
             <>
               <Button
-                label="Open WhatsApp"
+                label={t.nudge.openWhatsApp}
                 variant="secondary"
                 busy={opening}
                 onPress={() => openWhatsApp(to.phone!)}
               />
-              <Message tone="muted">You review the message in WhatsApp and tap Send.</Message>
-              <Message tone="muted">Without WhatsApp, a web page opens instead.</Message>
+              <Message tone="muted">{t.nudge.review}</Message>
+              <Message tone="muted">{t.nudge.webPage}</Message>
             </>
           ) : (
-            <Message tone="muted">{`${to.name} hasn't added a WhatsApp number.`}</Message>
+            <Message tone="muted">{t.nudge.noPhone(to.name)}</Message>
           )}
         </>
       )}
 
-      <SectionHeading>Recent nudges</SectionHeading>
-      {history.length === 0 && <Message>No nudges for this dose yet.</Message>}
+      <SectionHeading>{t.nudge.recent}</SectionHeading>
+      {history.length === 0 && <Message>{t.nudge.none}</Message>}
       {history.map((nudge) => (
         <Message key={nudge.id} tone="muted">
           {[
-            nudge.from ?? 'A former member',
-            nudge.channel === 'push' ? 'App nudge' : 'Opened WhatsApp',
+            nudge.from ?? t.nudge.former,
+            nudge.channel === 'push' ? t.nudge.app : t.nudge.whatsapp,
             `${formatDate(todayIn(timezone, new Date(nudge.at)))}, ${time(nudge.at)}`,
           ].join(' · ')}
         </Message>

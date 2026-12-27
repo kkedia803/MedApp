@@ -99,6 +99,23 @@ export const typography = {
   overline: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, letterSpacing: 0.8 },
 } as const;
 
+// The bundled faces have no Devanagari letters. Hindi uses the phone's own font, with
+// taller lines for the marks above and below, no letter spacing (it breaks joined
+// letters) and no italic.
+const system = (fontWeight: '400' | '600' | '700', fontSize: number, lineHeight: number) =>
+  ({ fontWeight, fontSize, lineHeight }) as const;
+
+export const devanagariTypography = {
+  label: system('700', 17, 28),
+  body: system('400', 16, 27),
+  doseName: system('700', 18, 30),
+  section: system('600', 24, 38),
+  title: system('600', 34, 52),
+  heading: system('600', 28, 44),
+  caption: system('400', 14, 23),
+  overline: system('700', 14, 23),
+} as const;
+
 // Layout dimensions are in dp.
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radii = { control: 16, card: 24, sheet: 32, pill: 999 } as const;

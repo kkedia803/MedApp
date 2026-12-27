@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { GradientCard } from '@/components/gradient-card';
 import { Message } from '@/components/message';
@@ -16,6 +17,7 @@ import { useNow } from './use-doses';
 
 /** Someone's day in a line, and for another member a way to nudge about what they missed. */
 export function MemberSummary({ member, doses }: { member: Member; doses: Dose[] }) {
+  const t = useStrings();
   const { profile } = useAuth();
   const { typography } = useTheme();
   const now = useNow();
@@ -26,16 +28,16 @@ export function MemberSummary({ member, doses }: { member: Member; doses: Dose[]
 
   return (
     <>
-      <Message tone="muted" style={styles.centre}>{`${taken} of ${today.length} taken today`}</Message>
+      <Message tone="muted" style={styles.centre}>{t.dose.takenToday(taken, today.length)}</Message>
       {missed && (
         <GradientCard tone="coral">
-          <Message style={[typography.heading, { color: onCoral }]}>{`Missed ${missed.medicine}`}</Message>
+          <Message style={[typography.heading, { color: onCoral }]}>{t.dose.missedMedicine(missed.medicine)}</Message>
           <Message style={{ color: onCoral }}>
-            {`Due at ${formatTime(timeIn(member.timezone, missed.scheduledAt))}`}
+            {t.dose.dueAt(formatTime(timeIn(member.timezone, missed.scheduledAt)))}
           </Message>
           <Button
-            label="Nudge or WhatsApp"
-            accessibilityLabel={`Send ${member.name} a nudge`}
+            label={t.dose.nudgeOrWhatsApp}
+            accessibilityLabel={t.dose.sendNudgeTo(member.name)}
             variant="onHero"
             compact
             onPress={() =>

@@ -1,3 +1,4 @@
+import { useStrings } from '@/i18n';
 import { Message } from '@/components/message';
 import type { Member } from '@/features/groups/groups-api';
 import { formatDate, todayIn } from '@/features/medicines/date-time';
@@ -20,6 +21,7 @@ type Props = {
 
 /** One member's rows for today, on the date and clock where they are. */
 export function MemberDoses({ member, doses, viewer, queued, now, ...shared }: Props) {
+  const t = useStrings();
   const today = dosesToday(doses, member.userId, member.timezone, now);
 
   return (
@@ -29,7 +31,7 @@ export function MemberDoses({ member, doses, viewer, queued, now, ...shared }: P
           {`${formatDate(todayIn(member.timezone, new Date(now)))}, ${member.timezone}`}
         </Message>
       )}
-      {today.length === 0 && <Message>No doses today.</Message>}
+      {today.length === 0 && <Message>{t.dose.noneToday}</Message>}
       {today.map((dose) => (
         <DoseRow
           key={dose.id}

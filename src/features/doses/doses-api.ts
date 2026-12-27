@@ -11,6 +11,8 @@ export type Dose = DoseRecord &
   scheduledAt: number;
   medicine: string;
   doseText: string;
+  /** Recorded when needed: never scheduled, so never due or missed. */
+  asNeeded?: boolean;
 };
 
 /** Wide enough to hold "today", and the next midnight, in every time zone. */
@@ -22,7 +24,7 @@ export async function fetchDoses(groupId: string, now: number, userId?: string):
     const query = supabase
       .from('doses')
       .select(
-        'id, for_user_id, medicine_id, scheduled_at, status, revision, acted_by, acted_at, medicines(name, dose_text, shape, colour, food)',
+        'id, for_user_id, medicine_id, scheduled_at, status, revision, acted_by, acted_at, as_needed, medicines(name, dose_text, shape, colour, food)',
       )
       .eq('group_id', groupId)
       .gte('scheduled_at', new Date(now - WINDOW_MS).toISOString())
@@ -43,6 +45,20 @@ export async function fetchDoses(groupId: string, now: number, userId?: string):
     medicine: row.medicines.name,
     doseText: row.medicines.dose_text,
     ...(row.medicine_id && { medicineId: row.medicine_id }),
+    ...(row.as_needed && { asNeeded: true }),
     ...lookOf(row.medicines),
   }));
+}
+
+/**
+ * Records a dose of an as-needed medicine as taken now. `doseId` is chosen by the caller, so
+ * that repeating a call whose reply was lost records it once.
+ */
+export async function recordAsNeeded(doseId: string, medicineId: string): Promise<void> {
+  const { error } = await withTimeout((signal) =>
+    supabase
+      .rpc('record_as_needed_dose', { p_dose_id: doseId, p_medicine_id: medicineId })
+      .abortSignal(signal),
+  );
+  if (error) throw error;
 }

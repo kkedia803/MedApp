@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Message } from '@/components/message';
@@ -10,6 +11,7 @@ import { dismissPrompt, isPromptDismissed } from './store';
 
 /** Offered once on this device, the first time the user has a dose to come. */
 export function SetupPrompt() {
+  const t = useStrings();
   const { upcoming } = useReminders();
   const [dismissed, setDismissed] = useState(true);
 
@@ -35,15 +37,15 @@ export function SetupPrompt() {
 
   return (
     <Card>
-      <Message>Get reminded on this phone when your medicines are due.</Message>
+      <Message>{t.reminders.prompt}</Message>
       <Button
-        label="Set up reminders"
+        label={t.reminders.setUp}
         onPress={() => {
           dismiss();
           router.push('/reminders/setup');
         }}
       />
-      <Button label="Later" variant="link" compact onPress={dismiss} />
+      <Button label={t.reminders.later} variant="link" compact onPress={dismiss} />
     </Card>
   );
 }

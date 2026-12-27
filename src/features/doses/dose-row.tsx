@@ -2,6 +2,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, type HostInstance, StyleSheet, Text, View } from 'react-native';
 
+import { useSideBySide } from '@/components/use-large-text';
+import { strings, useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ConfirmAction } from '@/components/confirm-action';
@@ -10,7 +12,7 @@ import { Message } from '@/components/message';
 import { PillArt } from '@/components/pill-art';
 import type { Member } from '@/features/groups/groups-api';
 import { formatTime, timeIn } from '@/features/medicines/date-time';
-import { FOOD_NOTES } from '@/features/medicines/look';
+import { foodNote } from '@/features/medicines/look';
 import type { DoseRecord, MarkStatus } from '@/features/reminders/dose-api';
 import {
   cancelQueuedMark,
@@ -48,25 +50,14 @@ type Choice = { status: MarkStatus; revision: number };
 /** `retry` is offered only while the dose is as it was, at `revision`. */
 type Problem = { message: string; retry?: { run: () => void; revision: number } };
 
-const REFUSALS = {
-  mark: {
-    changed: 'Not saved: this dose was already changed.',
-    gone: 'This dose is no longer scheduled.',
-    'too-early': "It's too early to record this dose.",
-  },
-  undo: {
-    changed: 'Not undone: this record can no longer be undone.',
-    gone: 'This dose is no longer scheduled.',
-    'too-early': "It's too early to change this dose.",
-  },
-};
-
 /**
  * One dose: what it is, its status, and what the viewer can do about it. Marking
  * someone else's dose asks first. Only this row is locked while it saves.
  */
 export function DoseRow(props: Props) {
   const { owner, members, viewerId, now, onChanged, onQueueChanged, hero = false } = props;
+  const side = useSideBySide(hero ? '80%' : '70%');
+  const t = useStrings();
   const { colors, typography, spacing } = useTheme();
   /** What this row last saved, shown until a reload catches up. */
   const [saved, setSaved] = useState<DoseRecord | null>(null);
@@ -86,8 +77,8 @@ export function DoseRow(props: Props) {
 
   const clock = (at: number) => formatTime(timeIn(owner.timezone, at));
   const time = clock(dose.scheduledAt);
-  const context = `${own ? '' : `${owner.name}'s `}${dose.medicine} at ${time}`;
-  const actor = members.find((member) => member.userId === dose.actedBy)?.name ?? 'a former member';
+  const context = t.dose.context(own ? null : owner.name, dose.medicine, time);
+  const actor = members.find((member) => member.userId === dose.actedBy)?.name ?? t.common.formerMember;
 
   // Says what became of the dose, whoever changed it.
   const announced = useRef(`${dose.status} ${dose.revision}`);
@@ -95,8 +86,10 @@ export function DoseRow(props: Props) {
     const current = `${dose.status} ${dose.revision}`;
     if (announced.current === current) return;
     announced.current = current;
-    const by = isOpen(dose.status) ? '' : `, marked by ${actor}`;
-    AccessibilityInfo.announceForAccessibility(`${context}: ${statusLabel(dose.status)}${by}`);
+    const by = isOpen(dose.status) ? null : actor;
+    AccessibilityInfo.announceForAccessibility(
+      strings().dose.announceBy(context, statusLabel(dose.status), by),
+    );
   }, [dose.status, dose.revision, actor, context]);
 
   function focusRow() {
@@ -126,7 +119,7 @@ export function DoseRow(props: Props) {
     try {
       await change();
     } catch {
-      setProblem({ message: "Couldn't save this dose.", retry: { run: retry, revision } });
+      setProblem({ message: t.dose.saveFailed, retry: { run: retry, revision } });
     }
     setSaving(false);
     setAsked(null);
@@ -158,7 +151,7 @@ export function DoseRow(props: Props) {
         requestReminderSync();
         await onChanged();
       } else {
-        await refuse(REFUSALS.mark[outcome.result]);
+        await refuse(t.dose.refusedMark[outcome.result]);
       }
       focusRow();
     }, retry);
@@ -175,7 +168,7 @@ export function DoseRow(props: Props) {
           requestReminderSync();
           await onChanged();
         } else {
-          await refuse(REFUSALS.undo[outcome.result]);
+          await refuse(t.dose.refusedUndo[outcome.result]);
         }
         focusRow();
       },
@@ -196,7 +189,7 @@ export function DoseRow(props: Props) {
       await syncReminders();
       await onChanged();
       if ((await queuedFor(viewerId)).has(dose.id)) {
-        setProblem({ message: 'Still not sent. Check your connection.' });
+        setProblem({ message: t.dose.stillNotSent });
       }
     }, sendNow);
   }
@@ -210,7 +203,7 @@ export function DoseRow(props: Props) {
 
   const actions = { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm } as const;
   const onCard = hero ? { color: onHero } : undefined;
-  const food = dose.food && FOOD_NOTES[dose.food];
+  const food = foodNote(dose.food);
   const detail = `${dose.doseText}${food ? ` · ${food}` : ''}`;
   const note = (text: string) => (
     <Message tone="muted" style={onCard}>
@@ -220,16 +213,16 @@ export function DoseRow(props: Props) {
 
   const body = (
     <>
-      <View style={[styles.head, { gap: spacing.md }]}>
+      <View style={[styles.head, { gap: spacing.md }, side.row]}>
         {!hero && <PillArt shape={dose.shape} colour={dose.colour} />}
         <View
           ref={heading}
           accessible
           accessibilityLabel={`${hero ? `${statusLabel(dose.status)}, ` : ''}${time} · ${dose.medicine} · ${detail}`}
-          style={styles.words}>
+          style={[styles.words, side.words]}>
           {hero && (
             <Text style={[typography.overline, { color: onHero }]}>
-              {`${dose.status === 'missed' ? 'MISSED' : 'NEXT UP'} · ${time}`}
+              {dose.status === 'missed' ? t.dose.missedAt(time) : t.dose.nextUp(time)}
             </Text>
           )}
           <Text style={[hero ? typography.heading : typography.doseName, { color: hero ? onHero : colors.text }]}>
@@ -246,13 +239,13 @@ export function DoseRow(props: Props) {
 
       {!open && (
         <>
-          {note(`Marked by ${actor}${dose.actedAt === null ? '' : ` at ${clock(dose.actedAt)}`}`)}
+          {note(t.dose.markedBy(actor, dose.actedAt === null ? null : clock(dose.actedAt)))}
           {undo && (
             <>
-              {undo === 'own' && dose.actedAt !== null && note(`You can undo until ${clock(dose.actedAt + UNDO_MS)}.`)}
+              {undo === 'own' && dose.actedAt !== null && note(t.dose.undoUntil(clock(dose.actedAt + UNDO_MS)))}
               <Button
-                label={saving ? 'Saving…' : 'Undo'}
-                accessibilityLabel={`Undo ${statusLabel(dose.status)} for ${context}`}
+                label={saving ? t.common.saving : t.common.undo}
+                accessibilityLabel={t.dose.undoLabel(dose.status, context)}
                 variant="quiet"
                 compact
                 busy={saving}
@@ -266,20 +259,20 @@ export function DoseRow(props: Props) {
       {queuedAs && (
         <>
           <Message style={onCard}>
-            {`Not sent yet. MedApp will record it as ${queuedAs} when you're back online.`}
+            {t.dose.queued(queuedAs)}
           </Message>
           <View style={actions}>
             <Button
-              label={saving ? 'Saving…' : 'Send now'}
-              accessibilityLabel={`Send now for ${context}`}
+              label={saving ? t.common.saving : t.dose.sendNow}
+              accessibilityLabel={t.dose.sendNowLabel(context)}
               compact
               grow
               busy={saving}
               onPress={sendNow}
             />
             <Button
-              label="Undo"
-              accessibilityLabel={`Undo unsent ${statusLabel(queuedAs)} for ${context}`}
+              label={t.common.undo}
+              accessibilityLabel={t.dose.undoUnsentLabel(queuedAs, context)}
               variant="secondary"
               compact
               disabled={saving}
@@ -291,11 +284,11 @@ export function DoseRow(props: Props) {
 
       {open && !queuedAs && !confirming && (
         <>
-          {tooEarly && note(`You can record this from ${clock(dose.scheduledAt - EARLY_MS)}.`)}
+          {tooEarly && note(t.dose.tooEarly(clock(dose.scheduledAt - EARLY_MS)))}
           <View style={actions}>
             <Button
-              label={saving ? 'Saving…' : 'Taken'}
-              accessibilityLabel={`Mark ${context} as taken`}
+              label={saving ? t.common.saving : t.dose.taken}
+              accessibilityLabel={t.dose.takenLabel(context)}
               variant={hero ? 'onHero' : 'primary'}
               icon="check"
               compact={!hero}
@@ -305,8 +298,8 @@ export function DoseRow(props: Props) {
               onPress={() => choose('taken')}
             />
             <Button
-              label="Skip"
-              accessibilityLabel={`Mark ${context} as skipped`}
+              label={t.dose.skip}
+              accessibilityLabel={t.dose.skipLabel(context)}
               variant={hero ? 'ghost' : 'secondary'}
               compact={!hero}
               disabled={saving || tooEarly}
@@ -314,8 +307,8 @@ export function DoseRow(props: Props) {
             />
             {!own && (
               <Button
-                label="Nudge"
-                accessibilityLabel={`Nudge ${owner.name} about ${dose.medicine} at ${time}`}
+                label={t.dose.nudge}
+                accessibilityLabel={t.dose.nudgeAbout(owner.name, dose.medicine, time)}
                 variant="quiet"
                 compact
                 disabled={saving}
@@ -330,13 +323,13 @@ export function DoseRow(props: Props) {
 
       {confirming && (
         <ConfirmAction
-          title={`Record for ${owner.name}`}
+          title={t.dose.recordFor(owner.name)}
           accent={owner.name}
-          message={`Mark ${owner.name}'s ${time} ${dose.medicine} (${dose.doseText}) as ${confirming.status}?`}
-          cancelLabel="Cancel"
-          confirmLabel={`Mark ${confirming.status}`}
+          message={t.dose.confirm(owner.name, time, dose.medicine, dose.doseText, confirming.status)}
+          cancelLabel={t.common.cancel}
+          confirmLabel={t.dose.mark(confirming.status)}
           confirmVariant="primary"
-          busyLabel="Saving…"
+          busyLabel={t.common.saving}
           busy={saving}
           onCancel={cancel}
           onConfirm={() => mark(confirming)}
@@ -350,8 +343,8 @@ export function DoseRow(props: Props) {
           </Message>
           {problem.retry?.revision === dose.revision && (
             <Button
-              label="Try again"
-              accessibilityLabel={`Try again for ${context}`}
+              label={t.common.tryAgain}
+              accessibilityLabel={t.dose.tryAgainFor(context)}
               variant={hero ? 'ghost' : 'secondary'}
               compact
               disabled={saving}

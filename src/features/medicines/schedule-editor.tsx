@@ -1,6 +1,7 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip, ChipRow } from '@/components/chip';
@@ -8,7 +9,7 @@ import { Message } from '@/components/message';
 import { Overline } from '@/components/section-heading';
 import { useTheme } from '@/theme/use-theme';
 
-import { DAY_NAMES, formatTime, fromTime, toTime, uses24HourClock } from './date-time';
+import { formatTime, fromTime, toTime, uses24HourClock } from './date-time';
 import { emptyTime, type MedicineErrors, type TimeValues } from './medicine-values';
 
 type Props = {
@@ -18,10 +19,13 @@ type Props = {
   /** Whose clock these times follow. */
   timeZoneNote?: string;
   disabled: boolean;
+  /** Whether each time chooses days of the week. */
+  weekdays?: boolean;
 };
 
-/** Times of day, each with its own days of the week. */
-export function ScheduleEditor({ times, onChange, errors, timeZoneNote, disabled }: Props) {
+/** Times of day, each with its own days of the week when the medicine repeats weekly. */
+export function ScheduleEditor({ times, onChange, errors, timeZoneNote, disabled, weekdays = true }: Props) {
+  const t = useStrings();
   const { colors, typography, spacing } = useTheme();
   const several = times.length > 1;
 
@@ -32,17 +36,17 @@ export function ScheduleEditor({ times, onChange, errors, timeZoneNote, disabled
     <View style={{ gap: spacing.sm }}>
       {timeZoneNote && <Message tone="muted">{timeZoneNote}</Message>}
       {times.map((row, index) => {
-        const name = several ? `Time ${index + 1}` : 'Time';
+        const name = several ? t.schedule.timeNumber(index + 1) : t.schedule.time;
         // Tells TalkBack which time a repeated control belongs to.
-        const which = several ? `, time ${index + 1}` : '';
-        const shown = row.time ? formatTime(row.time) : 'Choose time';
+        const which = several ? t.schedule.which(index + 1) : '';
+        const shown = row.time ? formatTime(row.time) : t.schedule.choose;
         const error = errors?.[row.key];
         return (
           <Card key={row.key}>
             <Overline>{name}</Overline>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${name}, ${row.time ? shown : 'not chosen'}. Change`}
+              accessibilityLabel={t.schedule.label(name, row.time ? shown : null)}
               accessibilityState={{ disabled }}
               disabled={disabled}
               onPress={() =>
@@ -60,56 +64,60 @@ export function ScheduleEditor({ times, onChange, errors, timeZoneNote, disabled
             </Pressable>
             {error?.time && <Message tone="error">{error.time}</Message>}
 
-            <ChipRow>
-              <Chip
-                label="Every day"
-                accessibilityLabel={`Every day${which}`}
-                checked={row.everyDay}
-                disabled={disabled}
-                grow
-                onPress={() => change(row.key, { everyDay: true })}
-              />
-              <Chip
-                label="Select days"
-                accessibilityLabel={`Select days${which}`}
-                checked={!row.everyDay}
-                disabled={disabled}
-                grow
-                onPress={() => change(row.key, { everyDay: false })}
-              />
-            </ChipRow>
-            {!row.everyDay && (
+            {weekdays && (
+              <>
               <ChipRow>
-                {DAY_NAMES.map((day, offset) => {
-                  const number = offset + 1;
-                  const checked = row.days.includes(number);
-                  return (
-                    <Chip
-                      key={day}
-                      role="checkbox"
-                      round
-                      label={day.slice(0, 2)}
-                      accessibilityLabel={`${day}${which}`}
-                      checked={checked}
-                      disabled={disabled}
-                      onPress={() =>
-                        change(row.key, {
-                          days: checked
-                            ? row.days.filter((each) => each !== number)
-                            : [...row.days, number].sort((a, b) => a - b),
-                        })
-                      }
-                    />
-                  );
-                })}
+                <Chip
+                  label={t.schedule.everyDay}
+                  accessibilityLabel={`${t.schedule.everyDay}${which}`}
+                  checked={row.everyDay}
+                  disabled={disabled}
+                  grow
+                  onPress={() => change(row.key, { everyDay: true })}
+                />
+                <Chip
+                  label={t.schedule.selectDays}
+                  accessibilityLabel={`${t.schedule.selectDays}${which}`}
+                  checked={!row.everyDay}
+                  disabled={disabled}
+                  grow
+                  onPress={() => change(row.key, { everyDay: false })}
+                />
               </ChipRow>
+              {!row.everyDay && (
+                <ChipRow>
+                  {t.dates.days.map((day, offset) => {
+                    const number = offset + 1;
+                    const checked = row.days.includes(number);
+                    return (
+                      <Chip
+                        key={day}
+                        role="checkbox"
+                        round
+                        label={t.dates.daysTwo[offset]}
+                        accessibilityLabel={`${day}${which}`}
+                        checked={checked}
+                        disabled={disabled}
+                        onPress={() =>
+                          change(row.key, {
+                            days: checked
+                              ? row.days.filter((each) => each !== number)
+                              : [...row.days, number].sort((a, b) => a - b),
+                          })
+                        }
+                      />
+                    );
+                  })}
+                </ChipRow>
+              )}
+              {error?.days && <Message tone="error">{error.days}</Message>}
+              </>
             )}
-            {error?.days && <Message tone="error">{error.days}</Message>}
 
             {several && (
               <Button
-                label="Remove time"
-                accessibilityLabel={`Remove time ${index + 1}`}
+                label={t.schedule.removeTime}
+                accessibilityLabel={t.schedule.removeTimeNumber(index + 1)}
                 variant="destructive"
                 compact
                 disabled={disabled}
@@ -120,7 +128,7 @@ export function ScheduleEditor({ times, onChange, errors, timeZoneNote, disabled
         );
       })}
       <Button
-        label="Add time"
+        label={t.schedule.addTime}
         icon="add"
         variant="secondary"
         // The database takes at most this many.

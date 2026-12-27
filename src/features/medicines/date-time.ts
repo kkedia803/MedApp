@@ -1,32 +1,10 @@
 import { getCalendars } from 'expo-localization';
 
+import type { RepeatKind } from './repeat';
+import { strings } from '@/i18n';
+
 // Dates are "YYYY-MM-DD" and times "HH:MM": wall-clock values with no time zone.
 // A Date is only used to talk to the Android pickers, in the phone's own zone.
-
-export const DAY_NAMES = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-] as const;
-
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -94,37 +72,54 @@ export const uses24HourClock = () => getCalendars()[0]?.uses24hourClock ?? false
 
 export function formatDate(value: string): string {
   const [year, month, day] = value.split('-').map(Number);
-  return `${day} ${MONTH_NAMES[month - 1].slice(0, 3)} ${year}`;
+  return `${day} ${strings().dates.monthsShort[month - 1]} ${year}`;
 }
 
 /** "Saturday, 12 December" */
 export function formatDay(value: string): string {
   const date = fromDate(value);
-  return `${DAY_NAMES[(date.getDay() + 6) % 7]}, ${date.getDate()} ${MONTH_NAMES[date.getMonth()]}`;
+  const { days, months } = strings().dates;
+  return `${days[(date.getDay() + 6) % 7]}, ${date.getDate()} ${months[date.getMonth()]}`;
 }
 
 export function formatTime(value: string, use24Hour = uses24HourClock()): string {
   if (use24Hour) return value;
   const [hours, minutes] = value.split(':').map(Number);
-  return `${hours % 12 || 12}:${pad(minutes)} ${hours < 12 ? 'AM' : 'PM'}`;
+  return strings().dates.clock(hours, pad(minutes));
 }
 
 const list = (items: string[]) =>
-  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+  items.length < 2
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} ${strings().dates.and} ${items.at(-1)}`;
+
+/** How a medicine repeats; left out, on chosen days of the week. */
+type Repeat = { repeatKind?: RepeatKind; repeatEvery?: number | null; startDate?: string };
 
 /** "Daily at 8:00 AM and 8:00 PM · Mon, Thu at 1:00 PM" */
 export function describeSchedules(
   schedules: { time: string; days: number[] }[],
   use24Hour = uses24HourClock(),
+  { repeatKind = 'weekly', repeatEvery, startDate }: Repeat = {},
 ): string {
+  const { schedule, dates } = strings();
+  if (repeatKind === 'as_needed') return schedule.asNeeded;
+  if (repeatKind !== 'weekly') {
+    if (schedules.length === 0) return schedule.noTimes;
+    const when =
+      repeatKind === 'interval'
+        ? schedule.everyDays(repeatEvery ?? 0)
+        : schedule.monthlyOn(Number(startDate?.slice(8)));
+    return schedule.at(when, list(schedules.map(({ time }) => formatTime(time, use24Hour))));
+  }
   const times = new Map<string, string[]>();
   for (const { time, days } of schedules) {
     const when =
       days.length === 0 || days.length === 7
-        ? 'Daily'
-        : days.map((day) => DAY_NAMES[day - 1].slice(0, 3)).join(', ');
+        ? schedule.daily
+        : days.map((day) => dates.daysShort[day - 1]).join(', ');
     times.set(when, [...(times.get(when) ?? []), formatTime(time, use24Hour)]);
   }
-  if (times.size === 0) return 'No times set';
-  return [...times].map(([when, at]) => `${when} at ${list(at)}`).join(' · ');
+  if (times.size === 0) return schedule.noTimes;
+  return [...times].map(([when, at]) => schedule.at(when, list(at))).join(' · ');
 }

@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { AccessibilityInfo, type HostInstance, StyleSheet, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
 
 import { IconButton } from './icon-button';
@@ -24,6 +25,7 @@ type Props = {
 
 /** A modal page: a back button, then a heading that the screen reader starts on. */
 export function ModalFrame({ title, accent, subtitle, onClose, children, footer, portrait }: Props) {
+  const t = useStrings();
   const { spacing } = useTheme();
   const heading = useRef<HostInstance>(null);
 
@@ -37,7 +39,7 @@ export function ModalFrame({ title, accent, subtitle, onClose, children, footer,
   return (
     <Screen footer={footer}>
       <View style={[styles.header, { gap: spacing.md }]}>
-        <IconButton icon="arrow_back" label="Close" onPress={onClose} />
+        <IconButton icon="arrow_back" label={t.common.close} onPress={onClose} />
         {!portrait && (
           <View style={styles.titles}>
             <Title ref={heading} size="heading" accent={accent}>

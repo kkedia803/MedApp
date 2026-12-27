@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
@@ -14,17 +15,17 @@ import { newValues } from './medicine-values';
 import { useLoad } from './use-load';
 import { useModalGroup } from './use-modal-group';
 
-const TITLE = 'Add medicine';
 const close = () => closeModal('/medicines');
 
 export function AddMedicineScreen() {
+  const t = useStrings();
   const { groupId, memberId } = useLocalSearchParams<{ groupId?: string; memberId?: string }>();
   const { group, pending } = useModalGroup(groupId);
 
   if (!group) {
     return (
-      <ModalFrame title={TITLE} onClose={close}>
-        {pending ?? <Message>Create or join a group to add medicines.</Message>}
+      <ModalFrame title={t.medicines.add} onClose={close}>
+        {pending ?? <Message>{t.form.createToAdd}</Message>}
       </ModalFrame>
     );
   }
@@ -32,6 +33,7 @@ export function AddMedicineScreen() {
 }
 
 function Add({ group, memberId }: { group: Group; memberId?: string }) {
+  const t = useStrings();
   const load = useCallback(() => fetchMembers(group.id), [group.id]);
   const { data: members, failed, reload } = useLoad(load);
 
@@ -41,14 +43,14 @@ function Add({ group, memberId }: { group: Group; memberId?: string }) {
 
   if (!members) {
     return (
-      <ModalFrame title={TITLE} onClose={close}>
+      <ModalFrame title={t.medicines.add} onClose={close}>
         {failed ? (
           <>
-            <Message tone="error">{"Couldn't load the group's members."}</Message>
-            <Button label="Try again" onPress={reload} />
+            <Message tone="error">{t.form.loadMembersFailed}</Message>
+            <Button label={t.common.tryAgain} onPress={reload} />
           </>
         ) : (
-          <Message>Loading members…</Message>
+          <Message>{t.form.loadingMembers}</Message>
         )}
       </ModalFrame>
     );
@@ -59,6 +61,7 @@ function Add({ group, memberId }: { group: Group; memberId?: string }) {
 type NewProps = { group: Group; members: Member[]; memberId?: string };
 
 function NewMedicine({ group, members, memberId }: NewProps) {
+  const t = useStrings();
   const { profile } = useAuth();
   // Fixed when the form opens: the member in context, otherwise yourself.
   const [initial] = useState(() => {
@@ -69,5 +72,5 @@ function NewMedicine({ group, members, memberId }: NewProps) {
     return newValues(owner?.userId ?? '', todayIn(owner?.timezone ?? profile?.timezone ?? 'UTC'));
   });
 
-  return <MedicineForm title={TITLE} group={group} members={members} initial={initial} />;
+  return <MedicineForm title={t.medicines.add} group={group} members={members} initial={initial} />;
 }

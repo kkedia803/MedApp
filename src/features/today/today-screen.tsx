@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useSideBySide } from '@/components/use-large-text';
+import { useStrings } from '@/i18n';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -13,6 +15,7 @@ import { PillArt } from '@/components/pill-art';
 import { Overline } from '@/components/section-heading';
 import { Title } from '@/components/title';
 import { useAuth } from '@/features/auth/auth-provider';
+import { AsNeededList, asNeededToday } from '@/features/doses/as-needed';
 import { DoseRow } from '@/features/doses/dose-row';
 import { dosesToday } from '@/features/doses/dose-rules';
 import type { Dose } from '@/features/doses/doses-api';
@@ -20,6 +23,8 @@ import { useDoses, useNow } from '@/features/doses/use-doses';
 import { GroupTab } from '@/features/groups/group-tab';
 import type { Group, Member } from '@/features/groups/groups-api';
 import { formatDay, formatTime, timeIn, todayIn } from '@/features/medicines/date-time';
+import { useGroupMedicines } from '@/features/medicines/use-group-medicines';
+import { useReloadOn } from '@/features/medicines/use-reload-on';
 import { SetupPrompt } from '@/features/reminders/setup-prompt';
 import { useTheme } from '@/theme/use-theme';
 
@@ -32,6 +37,7 @@ type Viewer = { id: string; name: string; timezone: string };
 
 /** The viewer's day, and anyone in the family who has missed something. */
 export function TodayScreen() {
+  const t = useStrings();
   const { profile } = useAuth();
   const { spacing } = useTheme();
   const now = useNow();
@@ -42,18 +48,18 @@ export function TodayScreen() {
 
   return (
     <GroupTab
-      title="Today"
-      empty="Create or join a group to see today's doses."
+      title={t.tabs.today}
+      empty={t.today.empty}
       header={
         <View style={[styles.header, { gap: spacing.md }]}>
           <Avatar id={viewer.id} name={viewer.name} size={52} />
           <View style={styles.fill}>
-            <Message tone="muted">{`Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'},`}</Message>
+            <Message tone="muted">{t.today.greeting(hour)}</Message>
             <Title size="section">{viewer.name}</Title>
           </View>
           <IconButton
             icon="notifications"
-            label="Reminder settings"
+            label={t.today.reminderSettings}
             onPress={() => router.push('/reminders/setup')}
           />
         </View>
@@ -64,6 +70,8 @@ export function TodayScreen() {
 }
 
 function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
+  const side = useSideBySide();
+  const t = useStrings();
   const { data, failed, paused, queued, refresh, refreshQueue, reconnect } = useDoses(
     group.id,
     viewer.id,
@@ -72,6 +80,14 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
   const { colors, spacing, typography } = useTheme();
   const changeKey = data?.doses.map((dose) => `${dose.id} ${dose.status}`).join() ?? '';
   const week = useWeek(group.id, viewer.id, viewer.timezone, changeKey, now);
+  const {
+    data: loaded,
+    failed: medicinesFailed,
+    reload: reloadMedicines,
+  } = useGroupMedicines(group.id);
+  // The doses reload on resume and on live changes: the medicines go with them.
+  useReloadOn(data?.loadedAt, reloadMedicines);
+  const medicines = loaded?.medicines ?? [];
 
   const me = data?.members.find((member) => member.userId === viewer.id);
   const today = (member: Member) => dosesToday(data!.doses, member.userId, member.timezone, now);
@@ -82,7 +98,13 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
       .filter((dose) => dose.status === 'missed')
       .map((dose) => ({ member, dose })),
   );
-  const nothingToday = data?.members.every((member) => today(member).length === 0);
+  const whenNeeded = me ? asNeededToday(medicines, me, now) : [];
+  // Not said until the medicines are known: one may be taken only when needed.
+  const nothingToday =
+    loaded !== undefined &&
+    !medicinesFailed &&
+    whenNeeded.length === 0 &&
+    data?.members.every((member) => today(member).length === 0);
 
   const next =
     mine.find((dose) => dose.status === 'pending') ?? mine.find((dose) => dose.status === 'missed');
@@ -110,7 +132,7 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
     const name = partOfDay(timeIn(viewer.timezone, dose.scheduledAt));
     if (name !== part) {
       part = name;
-      rows.push(<Overline key={`part ${name}`}>{name}</Overline>);
+      rows.push(<Overline key={`part ${name}`}>{t.today.parts[name]}</Overline>);
     }
     rows.push(row(dose, false));
   }
@@ -125,9 +147,9 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
       {paused && data && (
         <Card style={{ borderColor: colors.onPending }}>
           <Message tone="error">
-            {`Updates paused. Last updated ${formatTime(timeIn(viewer.timezone, data.loadedAt))}.`}
+            {t.today.paused(formatTime(timeIn(viewer.timezone, data.loadedAt)))}
           </Message>
-          <Button label="Reconnect" variant="quiet" compact onPress={reconnect} />
+          <Button label={t.today.reconnect} variant="quiet" compact onPress={reconnect} />
         </Card>
       )}
       {week && <WeekStrip days={week} />}
@@ -136,58 +158,79 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
         (failed ? (
           <EmptyState
             art="warning"
-            title="That didn't load"
-            accent="load"
+            title={t.common.didNotLoad}
+            accent={t.common.didNotLoadAccent}
             tone="error"
-            message="Couldn't load today's doses.">
-            <Button label="Try again" accessibilityLabel="Try loading doses again" onPress={refresh} />
+            message={t.today.loadFailed}>
+            <Button label={t.common.tryAgain} accessibilityLabel={t.today.loadAgain} onPress={refresh} />
           </EmptyState>
         ) : (
           <Loading />
         ))}
 
       {data && nothingToday && (
-        <EmptyState art="box" title="A quiet day" accent="day" message="No doses scheduled today.">
-          <Button label="View medicines" onPress={() => router.navigate('/medicines')} />
+        <EmptyState art="box" title={t.today.quietTitle} accent={t.today.quietAccent} message={t.today.quiet}>
+          <Button label={t.today.viewMedicines} onPress={() => router.navigate('/medicines')} />
         </EmptyState>
       )}
 
       {data && !nothingToday && (
         <Rise order={1} style={{ gap: spacing.md }}>
-          <Title size="section" accent="day">
-            Your day
+          <Title size="section" accent={t.today.yourDayAccent}>
+            {t.today.yourDay}
           </Title>
-          {mine.length > 0 ? <DayRing doses={mine} /> : <Message>No doses for you today.</Message>}
+          {mine.length > 0 ? <DayRing doses={mine} /> : <Message>{t.today.noneForYou}</Message>}
           {rows}
         </Rise>
       )}
 
+      {medicinesFailed && (
+        <>
+          <Message tone="error">{t.medicines.loadFailed}</Message>
+          <Button label={t.common.tryAgain} variant="secondary" onPress={reloadMedicines} />
+        </>
+      )}
+      {data && me && whenNeeded.length > 0 && (
+        <View style={{ gap: spacing.sm }}>
+          <Overline>{t.asNeeded.heading}</Overline>
+          <AsNeededList
+            medicines={whenNeeded}
+            owner={me}
+            members={data.members}
+            viewerId={viewer.id}
+            doses={data.doses}
+            now={now}
+            onChanged={refresh}
+          />
+        </View>
+      )}
+
       {data && missed.length > 0 && (
         <Rise order={2} style={{ gap: spacing.sm }}>
-          <Overline>Family</Overline>
+          <Overline>{t.tabs.family}</Overline>
           {missed.map(({ member, dose }) => {
             const time = formatTime(timeIn(member.timezone, dose.scheduledAt));
             return (
-              <Card key={dose.id} style={[styles.missed, { backgroundColor: colors.missedSurface }]}>
+              <Card key={dose.id} style={[styles.missed, { backgroundColor: colors.missedSurface }, side.row]}>
                 <PillArt shape={dose.shape} colour={dose.colour} size={40} />
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${member.name} missed ${dose.medicine} at ${time}. View their doses and medicines`}
+                  accessibilityLabel={t.today.missedLabel(member.name, dose.medicine, time)}
                   onPress={() =>
                     router.push({
                       pathname: '/member/[memberId]',
                       params: { memberId: member.userId, groupId: group.id },
                     })
                   }
-                  style={styles.fill}>
+                  style={[styles.fill, side.words]}>
                   <Text style={[typography.doseName, { color: colors.text }]}>{dose.medicine}</Text>
                   <Message tone="error" style={typography.caption}>
-                    {`${member.name} · ${time} · missed`}
+                    {t.today.missedLine(member.name, time)}
                   </Message>
                 </Pressable>
                 <Button
-                  label="Nudge"
-                  accessibilityLabel={`Nudge ${member.name} about ${dose.medicine} at ${time}`}
+                  label={t.dose.nudge}
+                  accessibilityLabel={t.dose.nudgeAbout(member.name, dose.medicine, time)}
                   variant="danger"
                   compact
                   onPress={() =>
@@ -204,6 +247,7 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
 }
 
 function Loading() {
+  const t = useStrings();
   const { colors, spacing } = useTheme();
   const block = (height: number, round = 24) => (
     <View style={{ height, borderRadius: round, backgroundColor: colors.soft }} />
@@ -217,7 +261,7 @@ function Loading() {
         {block(72)}
       </Shimmer>
       <Message tone="muted" style={styles.centre}>
-        {"Loading today's doses…"}
+        {t.today.loading}
       </Message>
     </Fragment>
   );

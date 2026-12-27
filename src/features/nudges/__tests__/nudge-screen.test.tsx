@@ -1,9 +1,10 @@
+import { en } from '@/i18n/en';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
 import { fetchNudgeData, type NudgeData, recordWhatsApp, sendPushNudge } from '../nudge-api';
 import { NudgeScreen } from '../nudge-screen';
-import { WHATSAPP_TEXT, whatsAppLink } from '../whatsapp';
+import { whatsAppLink } from '../whatsapp';
 
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
@@ -69,7 +70,7 @@ it('shows what each message will say before it is sent', async () => {
 
   expect(await screen.findByText('Dose nudge')).toBeOnTheScreen();
   expect(screen.getByText('Someone in your group nudged you to check a dose.')).toBeOnTheScreen();
-  expect(screen.getByText(WHATSAPP_TEXT)).toBeOnTheScreen();
+  expect(screen.getByText(en.nudge.whatsappText)).toBeOnTheScreen();
   expect(screen.queryByText('Please check MedApp.')).toBeNull();
 });
 

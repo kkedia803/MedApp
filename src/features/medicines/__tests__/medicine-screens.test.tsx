@@ -8,6 +8,7 @@ import { Alert, BackHandler } from 'react-native';
 import { fetchDoses } from '@/features/doses/doses-api';
 import { fetchGroups, fetchMembers, type Member } from '@/features/groups/groups-api';
 import { syncReminders } from '@/features/reminders/engine';
+import { notifyDosesChanged } from '@/features/reminders/events';
 
 import { todayIn } from '../date-time';
 import {
@@ -129,6 +130,16 @@ async function pick(date: Date) {
 }
 const at = (hours: number, minutes = 0) => new Date(2026, 0, 1, hours, minutes);
 
+async function openAdd(query = '') {
+  const router = await open('/medicines');
+  await screen.findByText('Example drops · 1 drop');
+  await act(async () => {
+    jest.requireActual('expo-router').router.push(`/medicine/add${query}`);
+  });
+  await screen.findByLabelText('Medicine name');
+  return router;
+}
+
 describe('medicines tab', () => {
   it('lists yours first, then another member’s, with schedule and who added them', async () => {
     await open('/medicines');
@@ -223,16 +234,6 @@ describe('medicines tab', () => {
 });
 
 describe('adding a medicine', () => {
-  async function openAdd(query = '') {
-    const router = await open('/medicines');
-    await screen.findByText('Example drops · 1 drop');
-    await act(async () => {
-      jest.requireActual('expo-router').router.push(`/medicine/add${query}`);
-    });
-    await screen.findByLabelText('Medicine name');
-    return router;
-  }
-
   async function fill() {
     await type('Medicine name', 'Night tablet');
     await type('Dose', '2 tablets');
@@ -342,6 +343,8 @@ describe('adding a medicine', () => {
     expect(addMedicine).toHaveBeenCalledWith('new-id', 'fern', 'ari', {
       quantity: null,
       expiryDate: null,
+      repeatKind: 'weekly',
+      repeatEvery: null,
       name: 'Night tablet',
       doseText: '2 tablets',
       notes: 'With water',
@@ -473,6 +476,8 @@ describe('editing a medicine', () => {
       endDate: null,
       quantity: null,
       expiryDate: null,
+      repeatKind: 'weekly',
+      repeatEvery: null,
       schedules: [{ id: 's1', time: '10:15', days: [] }],
     });
     expect(addMedicine).not.toHaveBeenCalled();
@@ -944,5 +949,83 @@ describe('the photo', () => {
         "Saved. Couldn't remove the photo, so people in your group can still see it. Try again by editing the medicine.",
       ),
     ).toBeTruthy();
+  });
+});
+
+describe('other ways to repeat', () => {
+  it('adds a medicine taken every 3 days, from a first day', async () => {
+    await openAdd();
+    await type('Medicine name', 'Weekly injection');
+    await type('Dose', '1 pen');
+    await press('Continue');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Every few days' }));
+    await pressLabel('More days between doses');
+    expect(screen.getByText('Every 3 days')).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Select days' })).toBeNull();
+    expect(screen.getByLabelText(/^First day, /)).toBeTruthy();
+    await pressLabel('Time, not chosen. Change');
+    await pick(at(9));
+    await press('Continue');
+    expect(screen.getByText('Every 3 days at 9:00 AM')).toBeTruthy();
+    await press('Save medicine');
+
+    expect(jest.mocked(addMedicine).mock.lastCall![3]).toMatchObject({
+      repeatKind: 'interval',
+      repeatEvery: 3,
+      schedules: [{ id: null, time: '09:00', days: [] }],
+    });
+  });
+
+  it('adds a medicine taken only when needed, without asking for a time', async () => {
+    await openAdd();
+    await type('Medicine name', 'Pain relief');
+    await type('Dose', '1 tablet');
+    await press('Continue');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Only when needed' }));
+    expect(screen.queryByText('Add time')).toBeNull();
+    await press('Continue');
+    await press('Save medicine');
+
+    expect(jest.mocked(addMedicine).mock.lastCall![3]).toMatchObject({
+      repeatKind: 'as_needed',
+      repeatEvery: null,
+      schedules: [],
+    });
+  });
+});
+
+describe('what the second review found', () => {
+  it('marks whose medicines are running low', async () => {
+    jest.mocked(fetchMedicines).mockResolvedValue([{ ...tablet, quantity: 1 }]);
+
+    await renderRouter('./app', { initialUrl: '/medicines' });
+
+    expect(await screen.findByText('Ari !')).toBeTruthy();
+  });
+
+  it('says when Today cannot load the medicines, and loads them on a retry', async () => {
+    jest.mocked(fetchMedicines).mockRejectedValue(new Error('offline'));
+    await renderRouter('./app', { initialUrl: '/today' });
+    expect(await screen.findByText("Couldn't load medicines.")).toBeTruthy();
+
+    jest.mocked(fetchMedicines).mockResolvedValue([
+      { ...tablet, forUserId: 'rin', name: 'Pain relief', repeatKind: 'as_needed', schedules: [] },
+    ]);
+    await fireEvent.press(screen.getByText('Try again'));
+
+    expect(await screen.findByText('Take now')).toBeTruthy();
+  });
+
+  it('reloads the medicines on Today when the doses are loaded again', async () => {
+    await renderRouter('./app', { initialUrl: '/today' });
+    await waitFor(() => expect(fetchMedicines).toHaveBeenCalled());
+    const before = jest.mocked(fetchMedicines).mock.calls.length;
+
+    await act(async () => {
+      jest.advanceTimersByTime(1_000);
+      notifyDosesChanged();
+    });
+
+    await waitFor(() => expect(jest.mocked(fetchMedicines).mock.calls.length).toBeGreaterThan(before));
   });
 });

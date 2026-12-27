@@ -1,4 +1,5 @@
 import type { ProfileInput } from './profile-api';
+import { strings } from '@/i18n';
 
 export type ProfileFormValues = { displayName: string; timezone: string; phone: string };
 export type ProfileErrors = Partial<Record<keyof ProfileFormValues, string>>;
@@ -13,16 +14,17 @@ export function validateProfile(
   const errors: ProfileErrors = {};
 
   const name = values.displayName.trim();
-  if (!name) errors.displayName = 'Enter the name your group will see.';
+  const words = strings().profile;
+  if (!name) errors.displayName = words.enterName;
   // Spread counts characters as the database does (an emoji is one, not two).
-  else if ([...name].length > NAME_MAX) errors.displayName = `Use ${NAME_MAX} characters or fewer.`;
+  else if ([...name].length > NAME_MAX) errors.displayName = words.nameTooLong(NAME_MAX);
 
-  if (!values.timezone) errors.timezone = 'Choose your time zone.';
+  if (!values.timezone) errors.timezone = words.chooseZone;
 
   // People type spaces, dashes and brackets; wa.me links need digits only.
   const phone = values.phone.replace(/[\s\-().]/g, '');
   if (phone && !PHONE.test(phone)) {
-    errors.phone = 'Start with + and your country code, for example +1 202 555 0123.';
+    errors.phone = words.badPhone;
   }
 
   if (Object.keys(errors).length > 0) return { errors };

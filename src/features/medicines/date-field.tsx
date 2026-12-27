@@ -2,6 +2,7 @@ import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { useTheme } from '@/theme/use-theme';
@@ -22,14 +23,15 @@ type Props = {
 
 /** A date chosen from the Android calendar. */
 export function DateField({ label, value, onChange, onClear, earliest, error, disabled }: Props) {
+  const t = useStrings();
   const { colors, typography, spacing, radii } = useTheme();
-  const shown = value ? formatDate(value) : 'None';
+  const shown = value ? formatDate(value) : t.dateField.none;
 
   return (
     <View style={{ gap: spacing.xs }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${label}, ${shown}. Change`}
+        accessibilityLabel={t.dateField.label(label, shown)}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={() => {
@@ -67,7 +69,7 @@ export function DateField({ label, value, onChange, onClear, earliest, error, di
       </Pressable>
       {value && onClear && (
         <Button
-          label={`Clear ${label.toLowerCase()} date`}
+          label={t.dateField.clear(label)}
           variant="link"
           compact
           disabled={disabled}

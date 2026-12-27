@@ -3,17 +3,24 @@ import {
   fetchDoseState,
   fetchReminderDoses,
   type MarkStatus,
-  type Refusal,
   setDoseStatus,
   type StatusReply,
 } from './dose-api';
+import { redrawWidget } from '@/features/widget/draw';
+import * as widget from '@/features/widget/store';
+import { toSnapshot } from '@/features/widget/view';
+
 import { notifyDosesChanged } from './events';
 import * as notifications from './notifications';
 import { doseIdOf, identifierFor, IMMINENT_MS, planReminders } from './plan';
 import { type ActionTap, readTap } from './response';
 import { MISSED_AFTER_MS, snoozeUntil } from './rules';
 import * as store from './store';
-import type { ReminderData } from './types';
+import { expiryFireAt } from './stock-alerts';
+import { forgetUnfiredStockAlerts, syncStockAlerts } from './stock-sync';
+import type { ReminderData, ReminderDose } from './types';
+import { strings } from '@/i18n';
+import { loadLanguage } from '@/i18n/choice';
 
 // Everything that changes reminders runs one at a time, so that a sync cannot
 // reschedule a dose while a tap on it is being handled.
@@ -28,19 +35,8 @@ function serially<T>(task: () => Promise<T>): Promise<T> {
 /** Queued marks older than this are dropped. */
 const QUEUE_KEEP_MS = 7 * 24 * 60 * 60_000;
 
-export const OFFLINE_NOTICE = "Not sent yet. MedApp will record it when you're back online.";
-
-export const STALE_NOTICE =
-  "Not recorded: a dose marked over 7 days ago couldn't be sent. Open MedApp.";
-
 const alreadyRecorded = (at: number | null) =>
-  at === null ? 'Already recorded.' : `Already recorded at ${notifications.formatReminderTime(at)}.`;
-
-const REFUSED: Record<Refusal, string> = {
-  changed: 'Not recorded: this dose was changed or already recorded. Open MedApp.',
-  gone: 'Not recorded: this dose is no longer scheduled. Open MedApp.',
-  'too-early': "Not recorded: it's too early to record this dose. Open MedApp.",
-};
+  strings().notifications.already(at === null ? null : notifications.formatReminderTime(at));
 
 async function forget(doseId: string): Promise<void> {
   await notifications.cancel(identifierFor(doseId));
@@ -71,9 +67,9 @@ async function flush(userId: string, known: Map<string, ReminderData> = new Map(
     const data = known.get(item.doseId) ?? { ...item, scheduledAt: 0, medicine: '' };
     if (reply === null) {
       // Addressed to whoever is signed in, or the next sync would take it away.
-      await notifications.showNow('notice', { ...data, userId }, STALE_NOTICE);
+      await notifications.showNow('notice', { ...data, userId }, strings().notifications.stale);
     } else if (reply.result !== 'recorded') {
-      await notifications.showNow('notice', data, REFUSED[reply.result]);
+      await notifications.showNow('notice', data, strings().notifications.refused[reply.result]);
     } else if (reply.record.actedBy !== userId) {
       await notifications.showNow('notice', data, alreadyRecorded(reply.record.actedAt));
     } else {
@@ -93,11 +89,12 @@ async function taken({ data }: ActionTap): Promise<void> {
     ]);
   }
   await silence(doseId);
+  await changeWidget(userId, doseId).catch(() => {});
 
   const user = await currentUser();
   if (user.kind === 'user') await flush(user.id, new Map([[doseId, data]]));
   if ((await store.readQueue()).some((item) => item.doseId === doseId)) {
-    await notifications.showNow('notice', data, OFFLINE_NOTICE);
+    await notifications.showNow('notice', data, strings().notifications.offline);
   }
 }
 
@@ -117,7 +114,7 @@ async function snooze({ data }: ActionTap): Promise<void> {
     await notifications.showNow(
       'snoozed',
       data,
-      `Reminder moved to ${notifications.formatReminderTime(until)}.`,
+      strings().notifications.movedTo(notifications.formatReminderTime(until)),
     );
     const canSnoozeAgain = snoozeUntil(until, scheduledAt, count + 1) !== null;
     // Scheduled before asking the server, which may be slow or unreachable.
@@ -131,8 +128,8 @@ async function snooze({ data }: ActionTap): Promise<void> {
       'notice',
       data,
       state === 'recorded'
-        ? 'This dose was already recorded.'
-        : 'This dose is no longer scheduled. Open MedApp.',
+        ? strings().notifications.wasRecorded
+        : strings().notifications.noLonger,
     );
   }
 }
@@ -150,6 +147,8 @@ export function handleResponse(response: unknown): Promise<void> {
   if (!run) return Promise.resolve();
 
   return serially(async () => {
+    // The app may have been closed: its language is not known yet.
+    await loadLanguage();
     if (await store.wasHandled(tap.key)) return;
     const user = await currentUser();
     // A reminder left over from someone who has signed out of this phone.
@@ -193,6 +192,7 @@ export function markDose(dose: SeenDose, status: MarkStatus, userId: string): Pr
     if (reply.result === 'recorded' || reply.result === 'retry') {
       // Only tidying: the next sync does it again if this fails.
       await silence(doseId).catch(() => {});
+      await changeWidget(userId, doseId).catch(() => {});
     }
     return reply.result === 'retry' ? { result: 'queued' } : reply;
   });
@@ -220,6 +220,7 @@ export function cancelQueuedMark(dose: SeenDose, userId: string | null): Promise
     if (!(await store.readQueue()).some((item) => item.doseId === dose.id)) return;
     await store.unqueue(dose.id);
     await notifications.dismiss(identifierFor(dose.id));
+    if (userId) await changeWidget(userId, dose.id, dose).catch(() => {});
     // The tap cancelled the reminder. Put it back here: offline, a sync cannot.
     if (!userId || (await store.areRemindersOff(userId))) return;
     const { id: doseId, revision, scheduledAt, medicine } = dose;
@@ -234,7 +235,47 @@ export function cancelQueuedMark(dose: SeenDose, userId: string | null): Promise
   });
 }
 
+/** Keeps the widget's copy of the coming doses, and redraws it. */
+async function updateWidget(userId: string, doses: ReminderDose[]): Promise<void> {
+  const queued = new Set((await store.readQueue()).map((item) => item.doseId));
+  const snapshot = toSnapshot(userId, doses, queued, await widget.areNamesShown(), Date.now());
+  await widget.writeSnapshot(snapshot);
+  await redrawWidget(userId);
+}
+
+/** Takes one dose off the widget, or puts it back, without asking the server. */
+async function changeWidget(userId: string, doseId: string, back?: SeenDose): Promise<void> {
+  const snapshot = await widget.readSnapshot();
+  if (snapshot?.userId !== userId) return;
+  const doses = snapshot.doses.filter((dose) => dose.id !== doseId);
+  if (back) {
+    const { id, scheduledAt, medicine } = back;
+    const name = (await widget.areNamesShown()) ? { name: medicine } : {};
+    doses.push({ id, scheduledAt, ...name });
+  }
+  await widget.writeSnapshot({ userId, doses });
+  await redrawWidget(userId);
+}
+
+/** Names on the widget, or not. Turning them off takes effect at once, even offline. */
+export function setWidgetNames(userId: string, shown: boolean): Promise<void> {
+  return serially(async () => {
+    await widget.setNamesShown(shown);
+    const snapshot = await widget.readSnapshot();
+    if (!shown && snapshot) {
+      await widget.writeSnapshot({
+        ...snapshot,
+        doses: snapshot.doses.map(({ id, scheduledAt }) => ({ id, scheduledAt })),
+      });
+      await redrawWidget(userId);
+    }
+  });
+}
+
 async function clear(): Promise<void> {
+  // First: a home screen is the place others can see.
+  await widget.clearWidgetStore();
+  await redrawWidget(null).catch(() => {});
   await notifications.cancelEverything();
   await store.clearReminderState();
 }
@@ -265,7 +306,10 @@ async function silenceAll(): Promise<void> {
 export function setReminders(userId: string, on: boolean): Promise<void> {
   return serially(async () => {
     await store.setRemindersOff(userId, !on);
-    if (!on) await silenceAll();
+    if (!on) {
+      await silenceAll();
+      await forgetUnfiredStockAlerts(userId);
+    }
   });
 }
 
@@ -292,10 +336,16 @@ export function syncReminders(): Promise<SyncResult | null> {
     if (user.kind === 'signed-out') await clear();
     if (user.kind !== 'user') return null;
 
+    await loadLanguage();
     await notifications.setUpNotifications();
     await flush(user.id);
     if (await store.areRemindersOff(user.id)) {
       await silenceAll();
+      await forgetUnfiredStockAlerts(user.id);
+      // The widget does not depend on reminders.
+      await fetchReminderDoses(user.id, Date.now())
+        .then((doses) => updateWidget(user.id, doses))
+        .catch(() => {});
       return { upcoming: false };
     }
 
@@ -332,6 +382,24 @@ export function syncReminders(): Promise<SyncResult | null> {
     await store.writeSnoozes(
       Object.fromEntries(Object.entries(snoozes).filter(([doseId]) => ids.has(doseId))),
     );
+    await updateWidget(user.id, doses).catch(() => {});
+    // Stock and expiry are extra: failing must not fail the reminders, and changes nothing.
+    await syncStockAlerts(user.id).catch(() => {});
     return { upcoming: doses.some((dose) => dose.status === 'pending' && dose.scheduledAt > now) };
+  });
+}
+
+/**
+ * Waiting alerts carry their words: writes them again, in place, so that this needs no
+ * server. Call it once the new language is in use. One already due is left to be delivered.
+ */
+export function rewriteWaitingAlerts(): Promise<void> {
+  return serially(async () => {
+    for (const { identifier, groupId } of await notifications.scheduledStockAlerts()) {
+      const fireAt = expiryFireAt(identifier);
+      if (fireAt !== null && fireAt > Date.now() + IMMINENT_MS) {
+        await notifications.scheduleStockAlert('expiry', identifier, groupId, fireAt);
+      }
+    }
   });
 }

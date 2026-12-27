@@ -1,6 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 
+import { fetchAlertMedicines } from '@/features/medicines/medicines-api';
+import { setLanguage, strings } from '@/i18n';
+
 import { currentUser, fetchDoseState, fetchReminderDoses, setDoseStatus } from '../dose-api';
 import {
   cancelQueuedMark,
@@ -8,12 +11,13 @@ import {
   forgetReminders,
   handleResponse,
   markDose,
-  OFFLINE_NOTICE,
+  rewriteWaitingAlerts,
   setReminders,
-  STALE_NOTICE,
   syncReminders,
   undoDose,
 } from '../engine';
+import { readSnapshot } from '@/features/widget/store';
+import { en } from '@/i18n/en';
 import { onDosesChanged } from '../events';
 import { showWhileOpen } from '../notifications';
 import { identifierFor } from '../plan';
@@ -23,6 +27,9 @@ import type { ReminderData, ReminderDose } from '../types';
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+jest.mock('@/features/medicines/medicines-api', () => ({
+  fetchAlertMedicines: jest.fn(async () => []),
+}));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ uses24hourClock: true }] }));
 jest.mock('../dose-api', () => ({
   currentUser: jest.fn(),
@@ -144,7 +151,7 @@ describe('Taken', () => {
     expect(await readQueue()).toEqual([
       { doseId: 'one', userId: 'rin', revision: 3, status: 'taken', tappedAt: start },
     ]);
-    expect(body()).toBe(OFFLINE_NOTICE);
+    expect(body()).toBe(en.notifications.offline);
 
     jest.mocked(setDoseStatus).mockResolvedValue(recorded);
     await syncReminders();
@@ -165,7 +172,7 @@ describe('Taken', () => {
     await syncReminders();
 
     expect(scheduled.size).toBe(0);
-    expect(body()).toBe(OFFLINE_NOTICE);
+    expect(body()).toBe(en.notifications.offline);
   });
 
   it('keeps the tap when who is signed in cannot be told', async () => {
@@ -175,7 +182,7 @@ describe('Taken', () => {
 
     expect(setDoseStatus).not.toHaveBeenCalled();
     expect(await readQueue()).toHaveLength(1);
-    expect(body()).toBe(OFFLINE_NOTICE);
+    expect(body()).toBe(en.notifications.offline);
   });
 
   it.each([
@@ -215,7 +222,7 @@ describe('Taken', () => {
 
       expect(setDoseStatus).not.toHaveBeenCalled();
       expect(await readQueue()).toEqual([]);
-      expect(body()).toBe(STALE_NOTICE);
+      expect(body()).toBe(en.notifications.stale);
     },
   );
 
@@ -642,5 +649,131 @@ describe('reminders turned off', () => {
     expect(scheduled.size).toBe(0);
     expect(await areRemindersOff('gone')).toBe(false);
     expect((await readQueue()).map((each) => each.userId)).toEqual(['ari']);
+  });
+});
+
+describe('stock and expiry alerts', () => {
+  const running = {
+    id: 'm', groupId: 'fern', forUserId: 'rin', addedBy: 'rin', name: 'Morning tablet',
+    doseText: '1 tablet', notes: null, startDate: '2029-01-01', endDate: null, active: true,
+    expiryDate: '2030-03-01', quantity: 2, photoKey: null,
+    schedules: [{ id: 's', time: '08:00', days: [] }],
+  };
+  const stock = (from: Map<string, Request>) =>
+    [...from].filter(([id]) => id.startsWith('stock-')).map(([, request]) => request.content);
+
+  beforeEach(() => jest.mocked(fetchAlertMedicines).mockReset().mockResolvedValue([running]));
+
+  it('come with a sync, naming no medicine, once', async () => {
+    await syncReminders();
+
+    expect(stock(shown)).toEqual([
+      { title: 'Medicine running low', body: 'Open MedApp to check which one.', data: { kind: 'stock', groupId: 'fern' } },
+    ]);
+    expect(JSON.stringify([...stock(shown), ...stock(scheduled)])).not.toContain('Morning tablet');
+    expect(stock(scheduled)).toHaveLength(3);
+    shown.clear();
+    await syncReminders();
+    expect(stock(shown)).toEqual([]);
+  });
+
+  it('are not counted as said while notifications are not allowed', async () => {
+    const permission = jest.mocked(Notifications.getPermissionsAsync);
+    permission.mockResolvedValueOnce({ granted: false } as never);
+    await syncReminders();
+    expect(stock(shown)).toEqual([]);
+
+    await syncReminders();
+
+    expect(stock(shown)).toHaveLength(1);
+    expect(stock(scheduled)).toHaveLength(3);
+  });
+
+  it('are written again in a new language without the server', async () => {
+    await syncReminders();
+    jest.mocked(fetchAlertMedicines).mockRejectedValue(new Error('offline'));
+    setLanguage('hi');
+
+    await rewriteWaitingAlerts();
+
+    expect(stock(scheduled)).toHaveLength(3);
+    expect(stock(scheduled)[0]).toMatchObject({
+      title: strings().notifications.expiryTitle,
+      data: { kind: 'stock', groupId: 'fern' },
+    });
+    setLanguage('en');
+  });
+
+  it('stop when reminders are turned off, and are planned again after', async () => {
+    await syncReminders();
+
+    await setReminders('rin', false);
+    expect(stock(scheduled)).toEqual([]);
+    await setReminders('rin', true);
+    await syncReminders();
+    expect(stock(scheduled)).toHaveLength(3);
+  });
+
+  it('keep what is there when medicines cannot be loaded', async () => {
+    await syncReminders();
+    jest.mocked(fetchAlertMedicines).mockRejectedValue(new Error('offline'));
+
+    expect(await syncReminders()).toEqual({ upcoming: true });
+    expect(stock(scheduled)).toHaveLength(3);
+  });
+
+  it('go on sign out', async () => {
+    await syncReminders();
+
+    await clearReminders();
+
+    expect(stock(scheduled)).toEqual([]);
+    expect(await AsyncStorage.getItem('medapp.reminders.stockAlerts')).toBeNull();
+  });
+});
+
+describe('the home screen widget', () => {
+  const stored = async () => (await readSnapshot())?.doses.map(({ id }) => id);
+
+  it('is given the coming doses, without names', async () => {
+    await syncReminders();
+
+    expect(await stored()).toEqual(['one']);
+    expect(JSON.stringify(await readSnapshot())).not.toContain(dose.medicine);
+  });
+
+  it('is kept up to date with reminders off', async () => {
+    await setReminders('rin', false);
+    await syncReminders();
+
+    expect(await stored()).toEqual(['one']);
+  });
+
+  it('loses a dose as soon as it is marked, and gets it back when withdrawn', async () => {
+    await syncReminders();
+    jest.mocked(setDoseStatus).mockResolvedValue({ result: 'retry' });
+    const seen = { id: 'one', revision: 0, scheduledAt: dose.scheduledAt, medicine: dose.medicine };
+
+    await markDose(seen, 'taken', 'rin');
+    expect(await stored()).toEqual([]);
+
+    await cancelQueuedMark(seen, 'rin');
+    expect(await stored()).toEqual(['one']);
+  });
+
+  it('loses a dose tapped as taken on its reminder', async () => {
+    await syncReminders();
+
+    await handleResponse(tap('taken'));
+
+    expect(await stored()).toEqual([]);
+  });
+
+  it('is emptied on sign out', async () => {
+    await syncReminders();
+
+    await clearReminders();
+
+    expect(await readSnapshot()).toBeNull();
   });
 });

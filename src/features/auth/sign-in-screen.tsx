@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { Float, Rise } from '@/components/motion';
@@ -13,6 +14,7 @@ import { useTheme } from '@/theme/use-theme';
 import { isGoogleSignInConfigured, signInWithGoogle } from './google-sign-in';
 
 export function SignInScreen() {
+  const t = useStrings();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const configured = isGoogleSignInConfigured();
@@ -42,27 +44,27 @@ export function SignInScreen() {
         <>
           {!configured && (
             <Message tone="error" style={white}>
-              {"Google sign-in isn't set up yet"}
+              {t.signIn.notSetUp}
             </Message>
           )}
           {!configured && __DEV__ && (
             <Message style={white}>
-              Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env (see docs/SETUP.md), then restart Metro.
+              {t.signIn.setUpHint}
             </Message>
           )}
           {failed && (
             <Message tone="error" style={white}>
-              {"Couldn't sign in. Try again."}
+              {t.signIn.failed}
             </Message>
           )}
           <Button
-            label={busy ? 'Signing in…' : 'Continue with Google'}
+            label={busy ? t.signIn.busy : t.signIn.google}
             variant="onHero"
             busy={busy}
             disabled={!configured}
             onPress={onPress}
           />
-          <Message style={[typography.caption, white]}>Your family group is invite-only</Message>
+          <Message style={[typography.caption, white]}>{t.signIn.inviteOnly}</Message>
         </>
       }>
       <StatusBar style="light" />
@@ -72,10 +74,10 @@ export function SignInScreen() {
         </Float>
       </View>
       <Rise style={{ gap: spacing.md }}>
-        <Title accent="together." color={onHero} style={styles.title}>
-          Never miss a dose, together.
+        <Title accent={t.signIn.headlineAccent} color={onHero} style={styles.title}>
+          {t.signIn.headline}
         </Title>
-        <Message style={white}>{"Keep track of your family's medicines."}</Message>
+        <Message style={white}>{t.signIn.subline}</Message>
       </Rise>
     </Screen>
   );

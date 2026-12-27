@@ -4,6 +4,7 @@ import { type AndroidSymbol, SymbolView } from 'expo-symbols';
 import { useEffect } from 'react';
 import type { ColorValue } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { TabBar } from '@/components/tab-bar';
 import { usePendingInvite } from '@/features/groups/pending-invite';
 import { useTheme } from '@/theme/use-theme';
@@ -25,6 +26,7 @@ function icon(name: AndroidSymbol) {
 export const unstable_settings = { anchor: 'today' };
 
 export default function TabsLayout() {
+  const t = useStrings();
   const { colors } = useTheme();
   const { code, clear } = usePendingInvite();
 
@@ -39,13 +41,13 @@ export default function TabsLayout() {
     <Tabs
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
-      <Tabs.Screen name="today" options={{ title: 'Today', tabBarIcon: icon('calendar_today') }} />
+      <Tabs.Screen name="today" options={{ title: t.tabs.today, tabBarIcon: icon('calendar_today') }} />
       <Tabs.Screen
         name="medicines"
-        options={{ title: 'Medicines', tabBarIcon: icon('medication') }}
+        options={{ title: t.tabs.medicines, tabBarIcon: icon('medication') }}
       />
-      <Tabs.Screen name="group" options={{ title: 'Family', tabBarIcon: icon('group') }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon('settings') }} />
+      <Tabs.Screen name="group" options={{ title: t.tabs.family, tabBarIcon: icon('group') }} />
+      <Tabs.Screen name="settings" options={{ title: t.tabs.settings, tabBarIcon: icon('settings') }} />
     </Tabs>
   );
 }

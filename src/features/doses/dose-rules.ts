@@ -22,12 +22,52 @@ export function undoKind(dose: Dose, viewerId: string, now: number): 'own' | 'co
   return dose.actedAt !== null && now - dose.actedAt < UNDO_MS ? 'own' : null;
 }
 
-/** One member's doses for the current day where they are, earliest first. */
+/**
+ * One member's scheduled doses for the current day where they are, earliest first. Doses
+ * recorded when needed are not part of the day's count.
+ */
 export function dosesToday(doses: Dose[], userId: string, timeZone: string, now: number): Dose[] {
   const today = todayIn(timeZone, new Date(now));
   return doses
     .filter(
-      (dose) => dose.userId === userId && todayIn(timeZone, new Date(dose.scheduledAt)) === today,
+      (dose) =>
+        dose.userId === userId && !dose.asNeeded && todayIn(timeZone, new Date(dose.scheduledAt)) === today,
     )
     .sort((a, b) => a.scheduledAt - b.scheduledAt || a.medicine.localeCompare(b.medicine));
+}
+
+/** The records of one as-needed medicine for the current day where its owner is, newest first. */
+export function takenWhenNeeded(
+  doses: Dose[],
+  medicineId: string,
+  timeZone: string,
+  now: number,
+): Dose[] {
+  const today = todayIn(timeZone, new Date(now));
+  return doses
+    .filter(
+      (dose) =>
+        dose.asNeeded &&
+        dose.medicineId === medicineId &&
+        dose.status === 'taken' &&
+        todayIn(timeZone, new Date(dose.scheduledAt)) === today,
+    )
+    .sort((a, b) => b.scheduledAt - a.scheduledAt);
+}
+
+/**
+ * When a medicine was last taken, if that was within `withinMs`. Whatever the day, and
+ * whether it was then scheduled or taken when needed: it is what a second dose is near to.
+ */
+export function takenWithin(
+  doses: Dose[],
+  medicineId: string,
+  now: number,
+  withinMs: number,
+): number | undefined {
+  const times = doses
+    .filter((dose) => dose.medicineId === medicineId && dose.status === 'taken')
+    .map((dose) => dose.actedAt ?? dose.scheduledAt)
+    .filter((at) => now - at < withinMs);
+  return times.length ? Math.max(...times) : undefined;
 }

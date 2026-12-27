@@ -7,6 +7,7 @@ import { GradientCard } from '@/components/gradient-card';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
 import { Orb } from '@/components/orb';
+import { language, useStrings } from '@/i18n';
 import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
@@ -16,7 +17,7 @@ import { useGroups } from './groups-provider';
 import { inviteMessage } from './invite-link';
 
 const formatExpiry = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, {
+  new Date(iso).toLocaleString(language() === 'hi' ? 'hi-IN' : undefined, {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -25,6 +26,7 @@ const formatExpiry = (iso: string) =>
   });
 
 export function InviteScreen() {
+  const t = useStrings();
   const { activeGroup, reload } = useGroups();
   const { typography } = useTheme();
   const [invite, setInvite] = useState<(Invite & { groupId: string }) | null>(null);
@@ -35,9 +37,9 @@ export function InviteScreen() {
 
   if (!activeGroup) {
     return (
-      <ModalFrame title="Invite" onClose={closeModal}>
-        <Message>This item is no longer available.</Message>
-        <Button label="Back to Group" onPress={closeModal} />
+      <ModalFrame title={t.invite.title} onClose={closeModal}>
+        <Message>{t.common.gone}</Message>
+        <Button label={t.common.backToGroup} onPress={closeModal} />
       </ModalFrame>
     );
   }
@@ -71,10 +73,10 @@ export function InviteScreen() {
     if (!stillValid(shown)) return;
     try {
       await Clipboard.setStringAsync(shown.code);
-      setNotice({ text: 'Code copied', tone: 'muted' });
-      AccessibilityInfo.announceForAccessibility('Code copied');
+      setNotice({ text: t.invite.copied, tone: 'muted' });
+      AccessibilityInfo.announceForAccessibility(t.invite.copied);
     } catch {
-      setNotice({ text: "Couldn't copy the code.", tone: 'error' });
+      setNotice({ text: t.invite.copyFailed, tone: 'error' });
     }
   }
 
@@ -84,46 +86,46 @@ export function InviteScreen() {
     try {
       await Share.share({ message: inviteMessage(group.name, shown.code) });
     } catch {
-      setNotice({ text: "Couldn't open sharing. You can copy the code instead.", tone: 'error' });
+      setNotice({ text: t.invite.shareFailed, tone: 'error' });
     }
   }
 
   return (
-    <ModalFrame title={`Invite to ${group.name}`} accent={group.name} onClose={closeModal}>
+    <ModalFrame title={t.invite.to(group.name)} accent={group.name} onClose={closeModal}>
       {current ? (
         <>
           <GradientCard style={{ alignItems: 'center' }}>
-            <Message style={{ color: onHero }}>Invite code</Message>
+            <Message style={{ color: onHero }}>{t.invite.code}</Message>
             <Text selectable style={[typography.title, { color: onHero, textAlign: 'center' }]}>
               {current.code}
             </Text>
-            <Message style={{ color: onHero }}>{`Valid until ${formatExpiry(current.expiresAt)}`}</Message>
+            <Message style={{ color: onHero }}>{t.invite.validUntil(formatExpiry(current.expiresAt))}</Message>
             <Message style={{ color: onHero }}>
               {current.maxUses === 1
-                ? 'Works for one person.'
-                : `Uses left: ${current.maxUses - current.uses}`}
+                ? t.invite.onePerson
+                : t.invite.usesLeft(current.maxUses - current.uses)}
             </Message>
           </GradientCard>
           {notice && <Message tone={notice.tone}>{notice.text}</Message>}
-          <Button label="Share invite link" onPress={() => share(current)} />
-          <Button label="Copy code" variant="secondary" onPress={() => copy(current)} />
+          <Button label={t.invite.share} onPress={() => share(current)} />
+          <Button label={t.invite.copy} variant="secondary" onPress={() => copy(current)} />
         </>
       ) : (
         <>
           <Orb icon="person_add" />
           <Message>
-            {expired ? 'This invite has expired.' : 'Create an invite for someone in your family.'}
+            {expired ? t.invite.expired : t.invite.intro}
           </Message>
-          {failed && <Message tone="error">{"Couldn't create an invite."}</Message>}
+          {failed && <Message tone="error">{t.invite.failed}</Message>}
           <Button
             label={
               busy
-                ? 'Creating invite…'
+                ? t.invite.creating
                 : failed
-                  ? 'Try again'
+                  ? t.common.tryAgain
                   : expired
-                    ? 'Create new invite'
-                    : 'Create invite'
+                    ? t.invite.createNew
+                    : t.invite.create
             }
             busy={busy}
             onPress={create}

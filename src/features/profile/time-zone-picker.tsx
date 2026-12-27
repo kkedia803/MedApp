@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { LabeledField } from '@/components/labeled-field';
 import { Message } from '@/components/message';
@@ -33,6 +34,7 @@ type Props = {
 };
 
 export function TimeZonePicker({ value, onChange, error, disabled }: Props) {
+  const t = useStrings();
   const { colors, typography, spacing, radii, minTouchTarget } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -54,7 +56,7 @@ export function TimeZonePicker({ value, onChange, error, disabled }: Props) {
       <Pressable
         ref={trigger}
         accessibilityRole="button"
-        accessibilityLabel={`Time zone, ${value || 'not chosen'}. Change`}
+        accessibilityLabel={t.profile.timeZoneLabel(value)}
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={() => setOpen(true)}
@@ -67,9 +69,9 @@ export function TimeZonePicker({ value, onChange, error, disabled }: Props) {
           borderColor: error ? colors.dangerText : colors.border,
         }}>
         <Message tone="muted" style={typography.caption}>
-          Time zone
+          {t.profile.timeZone}
         </Message>
-        <Message style={typography.doseName}>{value || 'Choose time zone'}</Message>
+        <Message style={typography.doseName}>{value || t.profile.chooseTimeZone}</Message>
       </Pressable>
       {error && <Message tone="error">{error}</Message>}
 
@@ -83,11 +85,11 @@ export function TimeZonePicker({ value, onChange, error, disabled }: Props) {
             styles.fill,
             { backgroundColor: colors.background, padding: spacing.lg, gap: spacing.md },
           ]}>
-          <Title ref={heading}>Choose time zone</Title>
-          <Button label="Close" variant="secondary" onPress={close} />
+          <Title ref={heading}>{t.profile.chooseTimeZone}</Title>
+          <Button label={t.common.close} variant="secondary" onPress={close} />
           <LabeledField
-            label="Search time zones"
-            placeholder="City or region"
+            label={t.profile.searchTimeZones}
+            placeholder={t.profile.cityOrRegion}
             autoCorrect={false}
             value={query}
             onChangeText={setQuery}
@@ -96,7 +98,7 @@ export function TimeZonePicker({ value, onChange, error, disabled }: Props) {
             data={searchTimeZones(query)}
             keyExtractor={(zone) => zone}
             keyboardShouldPersistTaps="handled"
-            ListEmptyComponent={<Message tone="muted">No matching time zone.</Message>}
+            ListEmptyComponent={<Message tone="muted">{t.profile.noTimeZone}</Message>}
             renderItem={({ item }) => (
               <Pressable
                 accessibilityRole="button"

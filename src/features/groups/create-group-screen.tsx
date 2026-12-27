@@ -2,6 +2,7 @@ import { router, usePreventRemove } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { LabeledField } from '@/components/labeled-field';
 import { Message } from '@/components/message';
@@ -13,6 +14,7 @@ import { createGroup } from './groups-api';
 import { useGroups } from './groups-provider';
 
 export function CreateGroupScreen() {
+  const t = useStrings();
   const { select, reload } = useGroups();
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string>();
@@ -21,9 +23,9 @@ export function CreateGroupScreen() {
   const [created, setCreated] = useState(false);
 
   usePreventRemove(name.trim() !== '' && !created, ({ repeat }) => {
-    Alert.alert('Discard your changes?', undefined, [
-      { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: repeat },
+    Alert.alert(t.common.discardTitle, undefined, [
+      { text: t.common.keepEditing, style: 'cancel' },
+      { text: t.common.discard, style: 'destructive', onPress: repeat },
     ]);
   });
 
@@ -35,7 +37,7 @@ export function CreateGroupScreen() {
   async function submit() {
     setFailed(false);
     if (!name.trim()) {
-      setNameError('Enter a group name.');
+      setNameError(t.group.enterName);
       return;
     }
     setBusy(true);
@@ -54,13 +56,13 @@ export function CreateGroupScreen() {
 
   return (
     <ModalFrame
-      title="Create group"
-      accent="group"
-      subtitle="Everyone in it can see each other's medicines."
+      title={t.group.createTitle}
+      accent={t.group.createAccent}
+      subtitle={t.group.createSubtitle}
       onClose={closeModal}>
       <Orb icon="group_add" />
       <LabeledField
-        label="Group name"
+        label={t.group.name}
         value={name}
         onChangeText={(text) => {
           setName(text);
@@ -70,9 +72,9 @@ export function CreateGroupScreen() {
         maxLength={60}
         editable={!busy}
       />
-      {failed && <Message tone="error">{"Couldn't create the group."}</Message>}
+      {failed && <Message tone="error">{t.group.createFailed}</Message>}
       <Button
-        label={busy ? 'Creating group…' : failed ? 'Try again' : 'Create group'}
+        label={busy ? t.group.creating : failed ? t.common.tryAgain : t.group.create}
         busy={busy}
         onPress={submit}
       />

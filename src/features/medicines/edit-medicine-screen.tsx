@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 
+import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
@@ -13,7 +14,6 @@ import { fetchMedicine, type Medicine } from './medicines-api';
 import { useLoad } from './use-load';
 import { useModalGroup } from './use-modal-group';
 
-const TITLE = 'Edit medicine';
 const close = () => closeModal('/medicines');
 
 export function EditMedicineScreen() {
@@ -22,6 +22,7 @@ export function EditMedicineScreen() {
 }
 
 function Edit({ medicineId }: { medicineId: string }) {
+  const t = useStrings();
   // Loaded once: reloading would overwrite what is being typed.
   const load = useCallback(async () => {
     const medicine = await fetchMedicine(medicineId);
@@ -36,38 +37,40 @@ function Edit({ medicineId }: { medicineId: string }) {
 
   if (data) return <Loaded medicine={data.medicine} members={data.members} />;
   return (
-    <ModalFrame title={TITLE} onClose={close}>
+    <ModalFrame title={t.form.editTitle} onClose={close}>
       {data === null ? (
         <Unavailable />
       ) : failed ? (
         <>
-          <Message tone="error">{"Couldn't load this medicine."}</Message>
-          <Button label="Try again" onPress={reload} />
+          <Message tone="error">{t.form.loadFailed}</Message>
+          <Button label={t.common.tryAgain} onPress={reload} />
         </>
       ) : (
-        <Message>Loading medicine…</Message>
+        <Message>{t.form.loading}</Message>
       )}
     </ModalFrame>
   );
 }
 
-function Unavailable({ message = 'This medicine is no longer available.' }) {
+function Unavailable({ message }: { message?: string }) {
+  const t = useStrings();
   return (
     <>
-      <Message>{message}</Message>
-      <Button label="Back to medicines" onPress={close} />
+      <Message>{message ?? t.form.unavailable}</Message>
+      <Button label={t.form.backToMedicines} onPress={close} />
     </>
   );
 }
 
 function Loaded({ medicine, members }: { medicine: Medicine; members: Member[] }) {
+  const t = useStrings();
   const { group, pending } = useModalGroup(medicine.groupId);
 
   if (!group || !medicine.active) {
     return (
-      <ModalFrame title={TITLE} onClose={close}>
+      <ModalFrame title={t.form.editTitle} onClose={close}>
         {pending ??
-          (group ? <Unavailable message="This medicine has been stopped." /> : <Unavailable />)}
+          (group ? <Unavailable message={t.form.stoppedAlready} /> : <Unavailable />)}
       </ModalFrame>
     );
   }
@@ -75,6 +78,7 @@ function Loaded({ medicine, members }: { medicine: Medicine; members: Member[] }
 }
 
 function Stored(props: { group: Group; medicine: Medicine; members: Member[] }) {
+  const t = useStrings();
   const [initial] = useState(() => storedValues(props.medicine));
-  return <MedicineForm title={TITLE} initial={initial} {...props} />;
+  return <MedicineForm title={t.form.editTitle} initial={initial} {...props} />;
 }

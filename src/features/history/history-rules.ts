@@ -37,7 +37,8 @@ export function streaks(days: HistoryDay[], now: number): { current: number; bes
   /** The run that reaches today; null until a missed dose ends it. */
   let current: number | null = null;
   for (const day of days) {
-    const statuses = day.doses.map((dose) => statusAt(dose, now));
+    // What was taken when needed says nothing about keeping to a schedule.
+    const statuses = day.doses.filter((dose) => !dose.asNeeded).map((dose) => statusAt(dose, now));
     if (statuses.includes('missed')) {
       current ??= run;
       run = 0;

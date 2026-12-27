@@ -1,9 +1,11 @@
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, AndroidNotificationVisibility } from 'expo-notifications';
 
+import { strings } from '@/i18n';
 import { formatTime, toTime } from '@/features/medicines/date-time';
 
 import { identifierFor, type Planned, type Presented } from './plan';
+import type { AlertKind } from './stock-alerts';
 import type { NotificationKind, ReminderData } from './types';
 
 // The only file that schedules or shows notifications.
@@ -13,14 +15,12 @@ export const SNOOZE_ACTION = 'snooze';
 
 const CHANNEL = 'dose-reminders';
 const QUIET_CHANNEL = 'reminder-updates';
+const STOCK_CHANNEL = 'stock-alerts';
 // Category ids must not contain ":" or "-".
 const CATEGORY = 'dose_reminder';
 const CATEGORY_NO_SNOOZE = 'dose_reminder_final';
-const TITLE = 'Medicine reminder';
 
 const background = { opensAppToForeground: false };
-const takenAction = { identifier: TAKEN_ACTION, buttonTitle: 'Taken', options: background };
-const snoozeAction = { identifier: SNOOZE_ACTION, buttonTitle: 'Snooze 10 min', options: background };
 
 export const formatReminderTime = (at: number) => formatTime(toTime(new Date(at)));
 
@@ -44,14 +44,22 @@ export function showWhileOpen(): void {
 /** Channels and action buttons. Safe to repeat; Android keeps the user's channel settings. */
 export async function setUpNotifications(): Promise<void> {
   const lockscreenVisibility = AndroidNotificationVisibility.PRIVATE;
+  const words = strings().notifications;
+  const takenAction = { identifier: TAKEN_ACTION, buttonTitle: words.taken, options: background };
+  const snoozeAction = { identifier: SNOOZE_ACTION, buttonTitle: words.snooze, options: background };
   await Notifications.setNotificationChannelAsync(CHANNEL, {
-    name: 'Medicine reminders',
+    name: words.reminderChannel,
     importance: AndroidImportance.HIGH,
     lockscreenVisibility,
   });
   await Notifications.setNotificationChannelAsync(QUIET_CHANNEL, {
-    name: 'Reminder updates',
+    name: words.quietChannel,
     importance: AndroidImportance.LOW,
+    lockscreenVisibility,
+  });
+  await Notifications.setNotificationChannelAsync(STOCK_CHANNEL, {
+    name: words.stockChannel,
+    importance: AndroidImportance.DEFAULT,
     lockscreenVisibility,
   });
   await Notifications.setNotificationCategoryAsync(CATEGORY, [takenAction, snoozeAction]);
@@ -65,7 +73,7 @@ function content(
   category?: string,
 ): Notifications.NotificationContentInput {
   return {
-    title: TITLE,
+    title: strings().notifications.title,
     body,
     data: { ...data, kind },
     categoryIdentifier: category,
@@ -75,7 +83,7 @@ function content(
 }
 
 const reminderBody = (data: ReminderData) =>
-  `${data.medicine} · ${formatReminderTime(data.scheduledAt)}.`;
+  strings().notifications.body(data.medicine, formatReminderTime(data.scheduledAt));
 
 export async function scheduleReminder(
   data: ReminderData,
@@ -130,10 +138,50 @@ export async function showWithoutSnooze(data: ReminderData): Promise<void> {
     content: content(
       'reminder',
       data,
-      `${reminderBody(data)} Snooze is no longer available.`,
+      `${reminderBody(data)} ${strings().notifications.noMoreSnooze}`,
       CATEGORY_NO_SNOOZE,
     ),
     trigger: { channelId: QUIET_CHANNEL },
+  });
+}
+
+/** A low-stock or expiry alert, at `fireAt` or at once. It names no medicine and no person. */
+export async function scheduleStockAlert(
+  kind: AlertKind,
+  identifier: string,
+  groupId: string,
+  fireAt?: number,
+): Promise<void> {
+  const words = strings().notifications;
+  const text =
+    kind === 'low'
+      ? { title: words.lowTitle, body: words.lowBody }
+      : { title: words.expiryTitle, body: words.expiryBody };
+  await Notifications.scheduleNotificationAsync({
+    identifier,
+    content: { ...text, data: { kind: 'stock', groupId } },
+    trigger:
+      fireAt === undefined
+        ? { channelId: STOCK_CHANNEL }
+        : {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: fireAt,
+            channelId: STOCK_CHANNEL,
+          },
+  });
+}
+
+/** Whether Android will show a notification from this app. */
+export const areAllowed = async () => (await Notifications.getPermissionsAsync()).granted;
+
+/** The waiting low-stock and expiry alerts, and the group each one opens. */
+export async function scheduledStockAlerts(): Promise<{ identifier: string; groupId: string }[]> {
+  const requests = await Notifications.getAllScheduledNotificationsAsync();
+  return requests.flatMap(({ identifier, content }) => {
+    const data = content?.data as { kind?: unknown; groupId?: unknown } | null | undefined;
+    return data?.kind === 'stock' && typeof data.groupId === 'string'
+      ? [{ identifier, groupId: data.groupId }]
+      : [];
   });
 }
 
