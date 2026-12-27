@@ -130,3 +130,16 @@ Nothing here is deployed, built by EAS or published.
 - [x] #55 [claude] after: #53. Large-text layouts. **You:** check on a phone with the largest font.
 - [x] #56 [claude] after: #51, #53. Android widget, names hidden by default. **You:** check on a phone.
 - [ ] #57 [claude] after: #50-#56. Version 1.4.0, Android build, review, docs, PR.
+
+## 11. Daylight redesign, app 1.5.0 (docs/PLAN.md, "Daylight redesign")
+Branch `claude/zen-ramanujan-ho6khc`. No server or migration change. Nothing is built by EAS or published.
+
+- [x] #58 [claude] Sky tokens and scenery; Reanimated; version 1.5.0. Done: contrast test per sky.
+- [x] #59 [claude] after: #58. Two places (Me, Family); Medicines and Settings leave the tabs. Done: routing tests.
+- [x] #60 [claude] after: #59. Me and another person's screen, sun path, day sheet, history page. Done: Jest.
+- [x] #61 [claude] after: #59. My medicines panel with stock bars. Done: Jest.
+- [x] #62 [claude] after: #59. Family: who needs help. Done: Jest.
+- [x] #63 [claude] after: #58. Forms, settings, sign-in, nudge and widget in the new look; time tiles. Done: Jest.
+- [x] #64 [claude] after: #60-#62. Motion, reduce motion, large text, Hindi strings. Done: Jest; arm64 debug build.
+- [ ] #65 [you] after: #64. Build APK 1.5.0 and check it on phones (docs/SETUP.md, "Releasing 1.5.0").
+  Done: smooth on a cheap phone, TalkBack, largest font and Hindi read well.

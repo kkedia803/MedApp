@@ -8,16 +8,46 @@
 - **Show meaning in three ways.** Each dose status has a distinct icon, a written label and a colour pair. Use WCAG AA contrast of at least 4.5:1 for all text. Screen readers get one spoken status, with the decorative icon hidden.
 - **Keep people oriented.** Keep the active group's name on shared screens and the person's name on every editing or sending surface. Preserve typed fields on failure. A failed read gets a retry state, never a message claiming there are no doses.
 
+## Daylight (app 1.5.0)
+
+The current look and navigation, chosen 2026-12-27. It replaces the 2026-12-13 look in
+`docs/design/motion/` and `docs/design/claude-design/`, and where the screen map and wireframes below
+disagree with this section, this section wins. The states, copy and accessibility rules below still apply.
+
+**Two places.** **Me** and **Family**, two tabs resting on the front hill. Nothing else is a tab.
+
+| Screen | What it is |
+| --- | --- |
+| `/today` (Me) | Greeting and a gear (Settings). Today as an arc of the sun, a dot per dose, "n of m taken" under it. The one dose to act on in the middle: Taken, then "Not now" (remind in 10 minutes, or skip) or Undo. A labelled handle: **My medicines** (tap or swipe up). |
+| `/member/[id]` | The same screen for someone else. A missed dose leads with **Remind {name}**. Marking or skipping asks by name first. |
+| `/group` (Family) | Faces with one line each, then the person who needs help: Remind and Open their day. |
+| `/day/[id]` | A sheet with every dose of the day, When needed, the week and a link to history. |
+| `/medicines` | A panel over Me: each medicine with a bar for what is left, low stock and expiry in words too, and Add medicine. |
+| `/history/[id]`, `/settings` | Pages with a back arrow. |
+
+**Sky.** Dawn (05:00), day (11:00), dusk (17:00) and night (20:00), each with a light and a dark set
+(`src/theme/sky.ts`). On a person's screen it follows the time of the dose shown, on their clock;
+elsewhere the phone's clock. The sky's ink, not the phone's mode, decides the colours of what sits on it;
+sheets follow the phone's mode. **Never put dark text on the front hill.**
+
+`useTheme()` answers for whatever is behind the component (`src/theme/sky-context.ts`): bare sky, a card
+on the sky, or an ordinary surface. Put new cards in `OnCard` (or use `Card`).
+
+**Components** are in `src/components/sky/`. Instrument Serif for titles and medicine names, Plus Jakarta
+Sans for the rest, one weight per file. Buttons and chips are solid, not gradients.
+
+**Motion** (Reanimated): the pill flies to its dot when taken, the sun moves on, the next pill rises;
+clouds drift, stars twinkle, the picture floats. Loops stop when the screen is not in front. With
+"Remove animations" nothing moves and everything is in its final place at once: never show content only
+through an animation.
+
+**Large text** (font scale above 1.3): the sun path becomes a count button, the handle a plain button,
+clouds and stars go, the page scrolls. On a short phone the picture and name shrink.
+
+`src/theme/__tests__/theme.test.ts` checks every sky's ink against its sky, cards and hills; add new
+colour pairs there.
+
 ## Visual system
-
-The approved look (2026-12-13) is in `docs/design/motion/` and `docs/design/claude-design/`. Tokens are
-in `src/theme/tokens.ts`; resolve the device appearance with `getTheme('light' | 'dark')`.
-
-Indigo and violet on a lavender wash (deep navy in dark mode), white rounded cards with hairline edges,
-pill buttons with a violet gradient. Instrument Serif for page titles and section headings, Plus Jakarta
-Sans for everything else. Each font file is one weight: use the families in `typography`, not `fontWeight`.
-`src/theme/__tests__/theme.test.ts` checks text contrast (4.5:1) and control borders (3:1) in both modes;
-add new colour pairs there.
 
 For destructive confirmations such as **Delete my account**, use a danger fill with onDanger for its
 label and icon, and dangerText for a destructive text action or a field error.
