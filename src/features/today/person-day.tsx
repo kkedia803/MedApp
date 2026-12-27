@@ -124,10 +124,21 @@ export function PersonDay({ group, viewer, memberId, showGroup = false, person =
   const artRef = useRef<HostInstance>(null);
   const pathRef = useRef<HostInstance>(null);
   const measured = useRef<{ art?: Point; path?: Point }>({});
-  const stopFlight = useCallback(() => setFlight(null), []);
+  const stopFlight = useCallback(() => {
+    setFlight(null);
+    setLanding(undefined);
+  }, []);
 
-  // Leaving the screen ends what was on its way.
-  useFocusEffect(useCallback(() => () => setFlight(null), []));
+  // Leaving the screen ends what was on its way, and what was said about the last tap.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        stopFlight();
+        setRefused(undefined);
+      },
+      [stopFlight],
+    ),
+  );
 
   /** Where the picture and the arc are now, while they are still there. */
   function measure() {
@@ -151,6 +162,7 @@ export function PersonDay({ group, viewer, memberId, showGroup = false, person =
     const dot = arcPoint(arcSpot(index, today.length), width);
     setLanding(dose.id);
     setFlight({
+      doseId: dose.id,
       from: art,
       to: { x: path.x + dot.x, y: path.y + dot.y },
       size: artSize,
@@ -212,6 +224,21 @@ export function PersonDay({ group, viewer, memberId, showGroup = false, person =
     <UndoLink key={undoable.id} dose={undoable} {...shared} />
   );
 
+  const path =
+    today.length > 0 ? (
+      <SunPath
+        doses={pathDoses}
+        focus={focus?.id}
+        count={count}
+        label={t.today.ringLabel(taken, today.length)}
+        onOpen={openDay}
+        moving={moving}
+        landing={landing}
+      />
+    ) : (
+      <View style={{ height: PATH_HEIGHT }} />
+    );
+
   return (
     <View ref={rootRef} collapsable={false} style={styles.fill}>
       <SkyView
@@ -246,22 +273,12 @@ export function PersonDay({ group, viewer, memberId, showGroup = false, person =
 
           {!large && (
             <View ref={pathRef} collapsable={false} style={styles.path}>
-              {today.length > 0 ? (
-                <SunPath
-                  doses={pathDoses}
-                  focus={focus?.id}
-                  count={count}
-                  label={t.today.ringLabel(taken, today.length)}
-                  onOpen={openDay}
-                  moving={moving}
-                  landing={landing}
-                />
+              {/* The offer to set up reminders takes the path's place until it is answered. */}
+              {isMe && !person ? (
+                <SetupPrompt instead={path} />
               ) : (
-                <View style={{ height: PATH_HEIGHT }} />
+                path
               )}
-              <View style={styles.prompt}>
-                {isMe && <SetupPrompt />}
-              </View>
             </View>
           )}
 
@@ -269,7 +286,7 @@ export function PersonDay({ group, viewer, memberId, showGroup = false, person =
             style={styles.fill}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.content}>
-            {large && isMe && <SetupPrompt />}
+            {large && isMe && !person && <SetupPrompt />}
             {large && today.length > 0 && (
               <Button label={count} variant="secondary" icon="chevron_right" onPress={openDay} />
             )}
@@ -330,6 +347,7 @@ export function PersonDay({ group, viewer, memberId, showGroup = false, person =
                 moving={moving}
                 artRef={artRef}
                 undo={undo}
+                holding={flight !== null && flight.doseId !== hero.dose.id}
               />
             )}
             {shared && data && hero.kind === 'as-needed' && (
@@ -506,8 +524,7 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 22,
   },
-  path: { marginTop: 8 },
-  prompt: { position: 'absolute', left: 22, right: 22, top: 4 },
+  path: { marginTop: 8, minHeight: PATH_HEIGHT },
   content: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 22, gap: 8 },
   loading: { alignItems: 'center', gap: 16, marginBottom: 12 },
 });

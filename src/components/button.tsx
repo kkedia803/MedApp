@@ -74,7 +74,7 @@ export function Button({
           gap: spacing.sm,
           borderRadius: radii.pill,
           backgroundColor: inactive ? colors.soft : looks.fill,
-          borderColor: inactive ? 'transparent' : (looks.border ?? 'transparent'),
+          borderColor: inactive ? colors.border : (looks.border ?? 'transparent'),
           transform: [{ scale: pressed ? 0.97 : 1 }],
         },
         grow && styles.grow,

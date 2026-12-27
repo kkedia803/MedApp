@@ -30,7 +30,7 @@ export function ModalFrame({ title, accent, subtitle, onClose, children, footer,
   const heading = useFocusOnOpen();
 
   return (
-    <Screen footer={footer}>
+    <Screen footer={footer} sun={!top}>
       <View style={[styles.header, { gap: spacing.md }]}>
         <IconButton icon="arrow_back" label={t.common.close} onPress={onClose} />
       </View>

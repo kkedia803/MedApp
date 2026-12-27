@@ -14,7 +14,7 @@ import { PillArt } from '@/components/pill-art';
 import { type Look, SWATCHES } from '@/features/medicines/look';
 
 export type Point = { x: number; y: number };
-export type FlightPlan = Look & { from: Point; to: Point; size: number };
+export type FlightPlan = Look & { doseId: string; from: Point; to: Point; size: number };
 
 const CROUCH_MS = 170;
 const FLY_MS = 800;

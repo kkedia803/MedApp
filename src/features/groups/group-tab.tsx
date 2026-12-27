@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/empty-state';
 import { Message } from '@/components/message';
 import { Screen } from '@/components/screen';
 import { useTabsRoom } from '@/components/sky/hill-tabs';
+import { useScreenFocused } from '@/components/use-screen-focused';
 import { Title } from '@/components/title';
 
 import type { Group } from './groups-api';
@@ -29,6 +30,7 @@ export function GroupTab({ title, accent, empty, noGroup, children }: Props) {
   const t = useStrings();
   // The two tabs rest over the foot of the screen.
   const tabsRoom = useTabsRoom();
+  const focused = useScreenFocused();
 
   useFocusEffect(
     useCallback(() => {
@@ -37,7 +39,7 @@ export function GroupTab({ title, accent, empty, noGroup, children }: Props) {
   );
 
   return (
-    <Screen edges={['top', 'left', 'right']} footer={<View style={{ height: tabsRoom }} />}>
+    <Screen active={focused} edges={['top', 'left', 'right']} footer={<View style={{ height: tabsRoom }} />}>
       <Title accent={accent}>{title}</Title>
       {activeGroup ? (
         <>

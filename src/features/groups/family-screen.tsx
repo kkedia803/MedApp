@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
@@ -253,6 +253,8 @@ function Face({ member, you, doses, medicines, now, selected, help, onPress }: F
 function Help({ member, doses, moving, onOpen }: { member: Member; doses: Dose[]; moving: boolean; onOpen: () => void }) {
   const t = useStrings();
   const { typography } = useTheme();
+  // A short phone keeps both buttons in view.
+  const short = useWindowDimensions().height < 720;
   const dose = doses.find((each) => each.status === 'missed')!;
   const time = formatTime(timeIn(member.timezone, dose.scheduledAt));
 
@@ -260,10 +262,10 @@ function Help({ member, doses, moving, onOpen }: { member: Member; doses: Dose[]
     <View style={styles.help}>
       <Drift moving={moving}>
         <Pressable accessibilityRole="button" accessibilityLabel={t.family.openDay(member.name)} onPress={onOpen}>
-          <Avatar id={member.userId} name={member.name} size={140} />
+          <Avatar id={member.userId} name={member.name} size={short ? 80 : 140} />
         </Pressable>
       </Drift>
-      <Title style={[typography.hero, styles.centre]}>{member.name}</Title>
+      <Title style={[short ? typography.title : typography.hero, styles.centre]}>{member.name}</Title>
       <Message style={styles.centre}>{t.family.missedAt(dose.medicine, time)}</Message>
       <View style={styles.actions}>
         <Button

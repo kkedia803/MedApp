@@ -481,7 +481,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
       subtitle={adding ? t.form.step(step + 1, t.form.steps.length) : undefined}
       onClose={close}
       top={
-        adding && (
+        adding ? (
           <View style={[styles.stepper, { gap: spacing.sm }]} importantForAccessibility="no-hide-descendants">
             {t.form.steps.map((each, index) => (
               <View
@@ -490,7 +490,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
               />
             ))}
           </View>
-        )
+        ) : undefined
       }
       footer={
         savedNote ? (

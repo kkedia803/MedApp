@@ -34,7 +34,7 @@ import { useTheme } from '@/theme/use-theme';
 /** The picture: smaller on a short phone or with large text. */
 export function useArtSize() {
   const { height } = useWindowDimensions();
-  return useLargeText() ? 120 : height < 720 ? 130 : 180;
+  return useLargeText() ? 120 : height < 720 ? 96 : 180;
 }
 
 export type ArtRef = RefObject<HostInstance | null>;
@@ -65,8 +65,10 @@ export function HeroArt({ dose, photoUri, arrival, delay, moving, artRef }: ArtP
 /** The big serif line under the picture, or on its own. */
 export function HeroTitle({ children, accent }: { children: string; accent?: string }) {
   const { typography } = useTheme();
+  // A short phone keeps the button and the link under it in view.
+  const short = useWindowDimensions().height < 720;
   return (
-    <Title accent={accent} style={[typography.hero, styles.centre]}>
+    <Title accent={accent} style={[short ? typography.title : typography.hero, styles.centre]}>
       {children}
     </Title>
   );
@@ -158,6 +160,8 @@ type HeroDoseProps = DoseActionInput & {
   onPressRecord: () => void;
   /** Shown as the quiet link when this dose has nothing of its own to offer there. */
   undo?: ReactNode;
+  /** While the last pill is still flying, and this dose's buttons are not yet in view. */
+  holding: boolean;
 };
 
 /** The dose the screen is about, with the one main thing to do about it. Key it by dose. */
@@ -303,7 +307,11 @@ export function HeroDose(props: HeroDoseProps) {
         )}
       </Animated.View>
 
-      <Animated.View entering={say(1)} style={styles.actions}>
+      {/* A second tap meant for the dose before must not record this one unseen. */}
+      <Animated.View
+        entering={say(1)}
+        pointerEvents={props.holding ? 'none' : 'auto'}
+        style={styles.actions}>
         {queuedAs && (
           <Card>
             <Message>{t.dose.queued(queuedAs)}</Message>

@@ -15,6 +15,10 @@ type Props = {
   phase?: SkyPhase;
   /** Buttons that stay at the bottom while the page scrolls. */
   footer?: ReactNode;
+  /** Off where the top of the page is taken, as by a form's steps. */
+  sun?: boolean;
+  /** False while another screen is in front: the clouds then rest. */
+  active?: boolean;
 };
 
 /** How much of the bottom is left to the hills when nothing is pinned there. */
@@ -26,9 +30,9 @@ const CLOUDS = [
 ];
 
 /** A page under the sky: the sun top right, low hills, and scrolling above the keyboard. */
-export function Screen({ children, centered = false, edges, phase, footer }: Props) {
+export function Screen({ children, centered = false, edges, phase, footer, sun = true, active }: Props) {
   return (
-    <SkyView phase={phase} hills={70} sun={{ x: 344, y: 66 }} clouds={CLOUDS}>
+    <SkyView phase={phase} active={active} hills={70} sun={sun ? { x: 344, y: 66 } : undefined} clouds={CLOUDS}>
       <SafeAreaView edges={edges} style={styles.fill}>
         <KeyboardAvoidingView behavior="padding" style={styles.fill}>
           <Body centered={centered} footer={footer}>

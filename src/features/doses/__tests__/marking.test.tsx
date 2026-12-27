@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { AccessibilityInfo, BackHandler } from 'react-native';
 
 import { fetchGroups, fetchMembers, type Member } from '@/features/groups/groups-api';
-import { readQueue } from '@/features/reminders/store';
+import { dismissPrompt, readQueue } from '@/features/reminders/store';
 
 // The real routes, data loading and reminder engine, signed in as Rin, with only
 // Supabase replaced by a small stand-in for the doses table and set_dose_status.
@@ -676,7 +676,9 @@ describe("someone else's dose", () => {
 });
 
 describe('Me', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // The offer to set up reminders has been answered.
+    await dismissPrompt();
     mockDb.doses = [
       dose('Morning', 'rin', '2030-01-01T08:00:00Z'),
       dose('Noon', 'rin', '2030-01-01T09:45:00Z'),
@@ -838,4 +840,15 @@ describe("another person's screen", () => {
 
     expect(router.getPathname()).toBe('/dose/Evening/nudge');
   });
+});
+
+it('offers to set up reminders where the sun path goes, until it is answered', async () => {
+  mockDb.doses = [dose('Noon', 'rin', '2030-01-01T09:30:00Z')];
+  await today();
+
+  expect(await find('Get reminded on this phone when your medicines are due.')).toBeTruthy();
+  expect(screen.queryByLabelText('0 of 1 doses taken today')).toBeNull();
+  await press('Later');
+
+  expect(screen.getByLabelText('0 of 1 doses taken today')).toBeTruthy();
 });
