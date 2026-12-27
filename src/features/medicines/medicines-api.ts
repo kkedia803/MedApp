@@ -30,6 +30,8 @@ export type Medicine = Look & {
   repeatKind?: RepeatKind;
   /** Days between doses, for `interval`. */
   repeatEvery?: number | null;
+  /** The local date of each scheduled dose lately taken or skipped, once per dose. */
+  recorded?: string[];
   /** The times of any kind; `days` is empty unless weekly, and there are none when needed. */
   schedules: Schedule[];
 };
@@ -50,7 +52,12 @@ export type MedicineInput = Look & {
 };
 
 const COLUMNS =
-  'id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active, shape, colour, food, expiry_date, quantity, photo_key, repeat_kind, repeat_every, schedules(id, time_of_day, days_of_week), repeat_times(id, time_of_day)';
+  'id, group_id, for_user_id, added_by, name, dose_text, notes, start_date, end_date, active, shape, colour, food, expiry_date, quantity, photo_key, repeat_kind, repeat_every, schedules(id, time_of_day, days_of_week), repeat_times(id, time_of_day), doses(local_date, as_needed)';
+
+/** Today, wherever the owner is, lies within this. */
+const RECORDED_MS = 48 * 60 * 60_000;
+const recordedSince = () => new Date(Date.now() - RECORDED_MS).toISOString();
+const RECORDED = ['taken', 'skipped'];
 
 type Row = {
   id: string;
@@ -73,6 +80,7 @@ type Row = {
   repeat_every?: number | null;
   schedules: { id: string; time_of_day: string; days_of_week: number[] }[];
   repeat_times?: { id: string; time_of_day: string }[];
+  doses?: { local_date: string | null; as_needed: boolean }[];
 };
 
 function toMedicine(row: Row): Medicine {
@@ -93,6 +101,9 @@ function toMedicine(row: Row): Medicine {
     ...lookOf(row),
     repeatKind: (row.repeat_kind ?? 'weekly') as RepeatKind,
     repeatEvery: row.repeat_every ?? null,
+    recorded: (row.doses ?? []).flatMap((dose) =>
+      dose.local_date && !dose.as_needed ? [dose.local_date] : [],
+    ),
     schedules: [
       ...row.schedules,
       ...(row.repeat_times ?? []).map((time) => ({ ...time, days_of_week: [] })),
@@ -112,6 +123,8 @@ export async function fetchMedicines(groupId: string): Promise<Medicine[]> {
     .from('medicines')
     .select(COLUMNS)
     .eq('group_id', groupId)
+    .in('doses.status', RECORDED)
+    .gte('doses.scheduled_at', recordedSince())
     .order('name');
   if (error) throw error;
   return data.map(toMedicine);
@@ -125,6 +138,8 @@ export async function fetchAlertMedicines(userId: string): Promise<Medicine[]> {
       .select(COLUMNS)
       .eq('active', true)
       .or(`for_user_id.eq.${userId},added_by.eq.${userId}`)
+      .in('doses.status', RECORDED)
+      .gte('doses.scheduled_at', recordedSince())
       .abortSignal(signal),
   );
   if (error) throw error;
@@ -133,7 +148,13 @@ export async function fetchAlertMedicines(userId: string): Promise<Medicine[]> {
 
 /** Null when there is no such medicine, or it is not the caller's to see. */
 export async function fetchMedicine(id: string): Promise<Medicine | null> {
-  const { data, error } = await supabase.from('medicines').select(COLUMNS).eq('id', id).maybeSingle();
+  const { data, error } = await supabase
+    .from('medicines')
+    .select(COLUMNS)
+    .eq('id', id)
+    .in('doses.status', RECORDED)
+    .gte('doses.scheduled_at', recordedSince())
+    .maybeSingle();
   if (error) {
     // 22P02: a link with something that is not an id.
     if (error.code === '22P02') return null;

@@ -17,7 +17,7 @@ const from = jest.mocked(supabase.from) as unknown as jest.Mock;
 /** A query builder whose every method returns itself and which resolves to `result`. */
 function query(result: unknown) {
   const builder: Record<string, jest.Mock> & { then?: unknown } = {};
-  for (const method of ['select', 'update', 'eq', 'order', 'maybeSingle']) {
+  for (const method of ['select', 'update', 'eq', 'in', 'gte', 'order', 'maybeSingle']) {
     builder[method] = jest.fn(() => builder);
   }
   builder.then = (resolve: (value: unknown) => unknown) => resolve(result);

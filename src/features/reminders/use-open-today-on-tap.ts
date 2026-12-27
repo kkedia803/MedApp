@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
 import { useGroups } from '@/features/groups/groups-provider';
-import { isStockAlert, readAlert } from '@/features/push/alert';
+import { isStockAlert, readAlert, stockAlertGroup } from '@/features/push/alert';
 
 import { readTap } from './response';
 
@@ -29,7 +29,8 @@ export function useOpenTodayOnTap(ready: boolean): void {
       // Android keeps the last tap; without this it would open Today again.
       Notifications.clearLastNotificationResponse();
       // Shows nothing of a group the person is not in.
-      if (alert) select(alert.groupId);
+      const group = alert?.groupId ?? stockAlertGroup(response);
+      if (group) select(group);
       router.dismissTo(stock ? '/medicines' : '/today');
     }
 

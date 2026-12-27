@@ -85,6 +85,16 @@ function GroupMedicines({ group }: { group: Group }) {
     (dose) => dose.medicineId !== undefined && activeIds.has(dose.medicineId),
   );
   const due = new Set(today.map((dose) => dose.medicineId));
+  // Running low or near expiry: marked, as a low-stock alert names nobody.
+  const needsLook = (member: Member) =>
+    medicines.some(
+      (medicine) =>
+        medicine.forUserId === member.userId &&
+        medicine.active &&
+        stockNotes(medicine, todayIn(member.timezone, new Date(now))).some(
+          (note) => note.tone !== 'normal',
+        ),
+    );
 
   return (
     <>
@@ -94,8 +104,12 @@ function GroupMedicines({ group }: { group: Group }) {
           {sorted.map((member) => (
             <Chip
               key={member.userId}
-              label={isMe(member.userId) ? t.common.you : member.name}
-              accessibilityLabel={t.medicines.showMember(member.name)}
+              label={`${isMe(member.userId) ? t.common.you : member.name}${needsLook(member) ? ' !' : ''}`}
+              accessibilityLabel={
+                needsLook(member)
+                  ? t.medicines.showMemberLook(member.name)
+                  : t.medicines.showMember(member.name)
+              }
               checked={member.userId === owner.userId}
               onPress={() => setFilter(member.userId)}
             />

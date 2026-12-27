@@ -142,7 +142,7 @@ export function SettingsScreen() {
 
       {profile && <WidgetSetting userId={profile.id} />}
 
-      {profile && <LanguageSetting userId={profile.id} />}
+      {profile && <LanguageSetting />}
 
       <Overline>{t.settings.account}</Overline>
       <ListGroup>

@@ -1,4 +1,4 @@
-import { isStockAlert, readAlert } from '../alert';
+import { isStockAlert, readAlert, stockAlertGroup } from '../alert';
 
 const response = (content: object) => ({
   actionIdentifier: 'default',
@@ -30,4 +30,12 @@ it('knows a tapped low-stock or expiry alert', () => {
 
   expect(isStockAlert(response)).toBe(true);
   expect(readAlert(response)).toBeNull();
+});
+
+it('reads the group a low-stock alert is about', () => {
+  const tapped = (data: object) => ({ notification: { request: { content: { data } } } });
+
+  expect(stockAlertGroup(tapped({ kind: 'stock', groupId: 'fern' }))).toBe('fern');
+  expect(stockAlertGroup(tapped({ kind: 'stock' }))).toBeNull();
+  expect(stockAlertGroup(tapped({ kind: 'missed', groupId: 'fern' }))).toBeNull();
 });

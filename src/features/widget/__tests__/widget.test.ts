@@ -69,7 +69,7 @@ it('keeps a dose as due for half an hour, then moves on', () => {
   expect(widgetView(snapshot(), 'user-1', NOW + HOUR).heading).toBe('Due now');
   expect(widgetView(snapshot(), 'user-1', NOW + HOUR + DUE_MS).lines[2]).toBe('1 medicine');
   expect(widgetView(snapshot(), 'user-1', NOW + 6 * HOUR)).toEqual({
-    heading: 'No doses coming up',
+    heading: 'No doses in the next 7 days',
     lines: ['Open MedApp'],
   });
 });

@@ -201,6 +201,7 @@ export const hi: Strings = {
     loadFailed: 'दवाइयाँ लोड नहीं हो सकीं।',
     loading: 'दवाइयाँ लोड हो रही हैं…',
     showMember: (name) => `${name} की दवाइयाँ दिखाएँ`,
+    showMemberLook: (name) => `${name} की दवाइयाँ दिखाएँ, कम स्टॉक या एक्सपायरी देखें`,
     nothingTitle: 'अभी यहाँ कुछ नहीं',
     nothingAccent: 'कुछ नहीं',
     noneMine: 'आपकी अभी कोई दवा नहीं है।',
@@ -582,7 +583,7 @@ export const hi: Strings = {
   },
   widget: {
     open: 'MedApp खोलें',
-    nothing: 'आगे कोई खुराक नहीं',
+    nothing: 'अगले 7 दिनों में कोई खुराक नहीं',
     next: 'अगली खुराक',
     due: 'अभी लेनी है',
     count: (medicines) => `${medicines} ${medicines === 1 ? 'दवा' : 'दवाइयाँ'}`,

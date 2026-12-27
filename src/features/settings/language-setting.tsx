@@ -11,7 +11,7 @@ const CHOICES: LanguageChoice[] = ['phone', 'en', 'hi'];
 /** Each language is named in itself, so it can be found from either. */
 const OWN_NAMES = { en: 'English', hi: 'हिन्दी' };
 
-export function LanguageSetting({ userId }: { userId: string }) {
+export function LanguageSetting() {
   const t = useStrings();
   const [choice, setChoice] = useState<LanguageChoice>();
 
@@ -23,9 +23,8 @@ export function LanguageSetting({ userId }: { userId: string }) {
 
   async function choose(next: LanguageChoice) {
     setChoice(next);
-    // Queued ahead of the sync that the change of language starts.
-    rewriteWaitingAlerts(userId).catch(() => {});
     await setLanguageChoice(next).catch(() => {});
+    rewriteWaitingAlerts().catch(() => {});
   }
 
   return (

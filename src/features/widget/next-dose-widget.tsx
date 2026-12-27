@@ -27,7 +27,7 @@ function Card({ view, mode }: { view: WidgetView; mode: 'light' | 'dark' }) {
         borderRadius: radii.card,
         backgroundColor: colors.surface,
       }}>
-      <TextWidget text={view.heading} maxLines={1} style={{ fontSize: 13, fontWeight: '700', color: colors.accent }} />
+      <TextWidget text={view.heading} maxLines={2} style={{ fontSize: 13, fontWeight: '700', color: colors.accent }} />
       <TextWidget
         text={main}
         maxLines={2}

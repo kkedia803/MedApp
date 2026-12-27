@@ -16,7 +16,7 @@ import { doseIdOf, identifierFor, IMMINENT_MS, planReminders } from './plan';
 import { type ActionTap, readTap } from './response';
 import { MISSED_AFTER_MS, snoozeUntil } from './rules';
 import * as store from './store';
-import { STOCK_PREFIX } from './stock-alerts';
+import { expiryFireAt } from './stock-alerts';
 import { forgetUnfiredStockAlerts, syncStockAlerts } from './stock-sync';
 import type { ReminderData, ReminderDose } from './types';
 import { strings } from '@/i18n';
@@ -389,12 +389,17 @@ export function syncReminders(): Promise<SyncResult | null> {
   });
 }
 
-/** Waiting alerts carry their words: drop them, and the next sync writes them again. */
-export function rewriteWaitingAlerts(userId: string): Promise<void> {
+/**
+ * Waiting alerts carry their words: writes them again, in place, so that this needs no
+ * server. Call it once the new language is in use. One already due is left to be delivered.
+ */
+export function rewriteWaitingAlerts(): Promise<void> {
   return serially(async () => {
-    for (const identifier of await notifications.scheduledIdentifiers()) {
-      if (identifier.startsWith(STOCK_PREFIX)) await notifications.cancel(identifier);
+    for (const { identifier, groupId } of await notifications.scheduledStockAlerts()) {
+      const fireAt = expiryFireAt(identifier);
+      if (fireAt !== null && fireAt > Date.now() + IMMINENT_MS) {
+        await notifications.scheduleStockAlert('expiry', identifier, groupId, fireAt);
+      }
     }
-    await forgetUnfiredStockAlerts(userId);
   });
 }

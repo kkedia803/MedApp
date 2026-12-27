@@ -149,6 +149,7 @@ export async function showWithoutSnooze(data: ReminderData): Promise<void> {
 export async function scheduleStockAlert(
   kind: AlertKind,
   identifier: string,
+  groupId: string,
   fireAt?: number,
 ): Promise<void> {
   const words = strings().notifications;
@@ -158,7 +159,7 @@ export async function scheduleStockAlert(
       : { title: words.expiryTitle, body: words.expiryBody };
   await Notifications.scheduleNotificationAsync({
     identifier,
-    content: { ...text, data: { kind: 'stock' } },
+    content: { ...text, data: { kind: 'stock', groupId } },
     trigger:
       fireAt === undefined
         ? { channelId: STOCK_CHANNEL }
@@ -167,6 +168,20 @@ export async function scheduleStockAlert(
             date: fireAt,
             channelId: STOCK_CHANNEL,
           },
+  });
+}
+
+/** Whether Android will show a notification from this app. */
+export const areAllowed = async () => (await Notifications.getPermissionsAsync()).granted;
+
+/** The waiting low-stock and expiry alerts, and the group each one opens. */
+export async function scheduledStockAlerts(): Promise<{ identifier: string; groupId: string }[]> {
+  const requests = await Notifications.getAllScheduledNotificationsAsync();
+  return requests.flatMap(({ identifier, content }) => {
+    const data = content?.data as { kind?: unknown; groupId?: unknown } | null | undefined;
+    return data?.kind === 'stock' && typeof data.groupId === 'string'
+      ? [{ identifier, groupId: data.groupId }]
+      : [];
   });
 }
 

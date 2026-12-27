@@ -216,6 +216,7 @@ export const en = {
     loadFailed: "Couldn't load medicines.",
     loading: 'Loading medicines…',
     showMember: (name: string) => `Show ${name}'s medicines`,
+    showMemberLook: (name: string) => `Show ${name}'s medicines, low stock or expiry to check`,
     nothingTitle: 'Nothing here yet',
     nothingAccent: 'yet',
     noneMine: 'You have no medicines yet.',
@@ -602,7 +603,7 @@ export const en = {
   },
   widget: {
     open: 'Open MedApp',
-    nothing: 'No doses coming up',
+    nothing: 'No doses in the next 7 days',
     next: 'Next dose',
     due: 'Due now',
     count: (medicines: number) => `${medicines} medicine${s(medicines)}`,

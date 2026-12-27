@@ -20,6 +20,12 @@ function dataOf(response: unknown): { kind?: unknown; groupId?: unknown } | null
 /** A tap on a low-stock or expiry alert. */
 export const isStockAlert = (response: unknown) => dataOf(response)?.kind === 'stock';
 
+/** The group a tapped low-stock or expiry alert is about, if it says. */
+export function stockAlertGroup(response: unknown): string | null {
+  const data = dataOf(response);
+  return data?.kind === 'stock' && typeof data.groupId === 'string' ? data.groupId : null;
+}
+
 /** The group of a tapped alert or nudge, or null for any other notification. */
 export function readAlert(response: unknown): { groupId: string } | null {
   const data = dataOf(response);

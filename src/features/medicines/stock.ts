@@ -38,7 +38,7 @@ export const formatQuantity = (quantity: number) => String(Math.round(quantity *
 
 /** What the estimates need of a medicine. */
 export type StockMedicine = Pick<Medicine, 'doseText' | 'schedules'> &
-  Partial<Pick<Medicine, 'repeatKind' | 'repeatEvery' | 'startDate' | 'endDate'>>;
+  Partial<Pick<Medicine, 'repeatKind' | 'repeatEvery' | 'startDate' | 'endDate' | 'recorded'>>;
 
 /** Low stock is said once this much is left: days, or doses of an as-needed medicine. */
 export const LOW_DAYS = 7;
@@ -80,8 +80,13 @@ export function daysLeft(
   const first = startDate > today ? daysBetween(today, startDate) : 0;
   for (let day = first; day < MAX_DAYS; day++) {
     if (!isDueOn(repeat, addDays(today, day))) continue;
-    if (left < perDay) return day;
-    left -= perDay;
+    // Today's doses already taken or skipped need nothing more.
+    const need =
+      day === 0
+        ? Math.max(0, perDay - (medicine.recorded?.filter((date) => date === today).length ?? 0) * amount)
+        : perDay;
+    if (left < need) return day;
+    left -= need;
   }
   return MAX_DAYS;
 }

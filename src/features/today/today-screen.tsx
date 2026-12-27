@@ -24,6 +24,7 @@ import { GroupTab } from '@/features/groups/group-tab';
 import type { Group, Member } from '@/features/groups/groups-api';
 import { formatDay, formatTime, timeIn, todayIn } from '@/features/medicines/date-time';
 import { useGroupMedicines } from '@/features/medicines/use-group-medicines';
+import { useReloadOn } from '@/features/medicines/use-reload-on';
 import { SetupPrompt } from '@/features/reminders/setup-prompt';
 import { useTheme } from '@/theme/use-theme';
 
@@ -79,7 +80,14 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
   const { colors, spacing, typography } = useTheme();
   const changeKey = data?.doses.map((dose) => `${dose.id} ${dose.status}`).join() ?? '';
   const week = useWeek(group.id, viewer.id, viewer.timezone, changeKey, now);
-  const medicines = useGroupMedicines(group.id).data?.medicines ?? [];
+  const {
+    data: loaded,
+    failed: medicinesFailed,
+    reload: reloadMedicines,
+  } = useGroupMedicines(group.id);
+  // The doses reload on resume and on live changes: the medicines go with them.
+  useReloadOn(data?.loadedAt, reloadMedicines);
+  const medicines = loaded?.medicines ?? [];
 
   const me = data?.members.find((member) => member.userId === viewer.id);
   const today = (member: Member) => dosesToday(data!.doses, member.userId, member.timezone, now);
@@ -91,8 +99,12 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
       .map((dose) => ({ member, dose })),
   );
   const whenNeeded = me ? asNeededToday(medicines, me, now) : [];
+  // Not said until the medicines are known: one may be taken only when needed.
   const nothingToday =
-    whenNeeded.length === 0 && data?.members.every((member) => today(member).length === 0);
+    loaded !== undefined &&
+    !medicinesFailed &&
+    whenNeeded.length === 0 &&
+    data?.members.every((member) => today(member).length === 0);
 
   const next =
     mine.find((dose) => dose.status === 'pending') ?? mine.find((dose) => dose.status === 'missed');
@@ -172,6 +184,12 @@ function GroupDoses({ group, viewer }: { group: Group; viewer: Viewer }) {
         </Rise>
       )}
 
+      {medicinesFailed && (
+        <>
+          <Message tone="error">{t.medicines.loadFailed}</Message>
+          <Button label={t.common.tryAgain} variant="secondary" onPress={reloadMedicines} />
+        </>
+      )}
       {data && me && whenNeeded.length > 0 && (
         <View style={{ gap: spacing.sm }}>
           <Overline>{t.asNeeded.heading}</Overline>

@@ -2,7 +2,6 @@
 // Alerts say that there is something to look at, never which medicine or whose.
 
 import type { Medicine } from '@/features/medicines/medicines-api';
-import { daysBetween } from '@/features/medicines/repeat';
 import { doseAmount, stockLevel } from '@/features/medicines/stock';
 
 export type AlertKind = 'low' | 'expiry';
@@ -20,6 +19,8 @@ export type StockPlan = {
   /** Every expiry alert that should be waiting, soonest first. */
   schedule: { identifier: string; fireAt: number }[];
   cancel: string[];
+  /** The group to open from an alert: by kind for those shown, by identifier for those waiting. */
+  groups: Record<string, string>;
   said: Record<string, Said>;
 };
 
@@ -40,6 +41,14 @@ const localDate = (at: Date) => `${at.getFullYear()}-${pad(at.getMonth() + 1)}-$
 function markTime(date: string, before: number): Date {
   const [year, month, day] = date.split('-').map(Number);
   return new Date(year, month - 1, day - before, HOUR);
+}
+
+/** When a waiting expiry alert is due; null for any other identifier. */
+export function expiryFireAt(identifier: string): number | null {
+  const prefix = stockIdentifier('expiry', '');
+  const date = identifier.slice(prefix.length);
+  if (!identifier.startsWith(prefix) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  return markTime(date, 0).getTime();
 }
 
 type Input = {
@@ -71,6 +80,9 @@ export function planStockAlerts({ now, medicines, said, scheduled }: Input): Sto
   const waiting = new Map<string, number>();
   const next: Record<string, Said> = {};
   const upcoming: { id: string; mark: number; fireAt: number; identifier: string }[] = [];
+  // Due, but perhaps not delivered yet: without exact alarms Android holds them back.
+  const due = new Set<string>();
+  const groups: Record<string, string> = {};
 
   for (const medicine of medicines) {
     if (!medicine.active) continue;
@@ -78,11 +90,15 @@ export function planStockAlerts({ now, medicines, said, scheduled }: Input): Sto
     const entry: Said = {};
     const { stock, alert } = stockSaid(medicine, previous?.stock, today);
     if (stock) entry.stock = stock;
-    if (alert) show.add('low');
+    if (alert) {
+      show.add('low');
+      groups.low ??= medicine.groupId;
+    }
 
     const date = medicine.expiryDate;
-    // A course that ends before the medicine expires needs no warning.
-    if (date && (medicine.endDate === null || daysBetween(today, medicine.endDate) >= 0)) {
+    // A course that has ended, or ends before the medicine expires, needs no warning.
+    const { endDate } = medicine;
+    if (date && (endDate === null || (endDate >= today && endDate >= date))) {
       const before = previous?.expiry?.date === date ? previous.expiry.at : {};
       const at: Record<string, number> = {};
       const passed: number[] = [];
@@ -98,12 +114,18 @@ export function planStockAlerts({ now, medicines, said, scheduled }: Input): Sto
           });
         } else {
           passed.push(mark);
-          if (before[mark] !== undefined) at[mark] = before[mark];
+          if (before[mark] !== undefined) {
+            at[mark] = before[mark];
+            due.add(stockIdentifier('expiry', localDate(fire)));
+          }
         }
       }
       // Only the latest mark that has gone by is worth saying, and only once.
       const latest = passed.at(-1);
-      if (latest !== undefined && at[latest] === undefined) show.add('expiry');
+      if (latest !== undefined && at[latest] === undefined) {
+        show.add('expiry');
+        groups.expiry ??= medicine.groupId;
+      }
       for (const mark of passed) at[mark] ??= now;
       entry.expiry = { date, at };
     }
@@ -114,13 +136,17 @@ export function planStockAlerts({ now, medicines, said, scheduled }: Input): Sto
   for (const { id, mark, fireAt, identifier } of upcoming) {
     if (!waiting.has(identifier) && waiting.size >= MAX_SCHEDULED) continue;
     waiting.set(identifier, fireAt);
+    groups[identifier] ??= medicines.find((medicine) => medicine.id === id)!.groupId;
     next[id].expiry!.at[mark] = fireAt;
   }
 
   return {
     show: [...show],
     schedule: [...waiting].map(([identifier, fireAt]) => ({ identifier, fireAt })),
-    cancel: scheduled.filter((each) => each.startsWith(STOCK_PREFIX) && !waiting.has(each)),
+    cancel: scheduled.filter(
+      (each) => each.startsWith(STOCK_PREFIX) && !waiting.has(each) && !due.has(each),
+    ),
+    groups,
     said: next,
   };
 }

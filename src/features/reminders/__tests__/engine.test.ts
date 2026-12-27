@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 
 import { fetchAlertMedicines } from '@/features/medicines/medicines-api';
+import { setLanguage, strings } from '@/i18n';
 
 import { currentUser, fetchDoseState, fetchReminderDoses, setDoseStatus } from '../dose-api';
 import {
@@ -10,6 +11,7 @@ import {
   forgetReminders,
   handleResponse,
   markDose,
+  rewriteWaitingAlerts,
   setReminders,
   syncReminders,
   undoDose,
@@ -666,13 +668,40 @@ describe('stock and expiry alerts', () => {
     await syncReminders();
 
     expect(stock(shown)).toEqual([
-      { title: 'Medicine running low', body: 'Open MedApp to check which one.', data: { kind: 'stock' } },
+      { title: 'Medicine running low', body: 'Open MedApp to check which one.', data: { kind: 'stock', groupId: 'fern' } },
     ]);
     expect(JSON.stringify([...stock(shown), ...stock(scheduled)])).not.toContain('Morning tablet');
     expect(stock(scheduled)).toHaveLength(3);
     shown.clear();
     await syncReminders();
     expect(stock(shown)).toEqual([]);
+  });
+
+  it('are not counted as said while notifications are not allowed', async () => {
+    const permission = jest.mocked(Notifications.getPermissionsAsync);
+    permission.mockResolvedValueOnce({ granted: false } as never);
+    await syncReminders();
+    expect(stock(shown)).toEqual([]);
+
+    await syncReminders();
+
+    expect(stock(shown)).toHaveLength(1);
+    expect(stock(scheduled)).toHaveLength(3);
+  });
+
+  it('are written again in a new language without the server', async () => {
+    await syncReminders();
+    jest.mocked(fetchAlertMedicines).mockRejectedValue(new Error('offline'));
+    setLanguage('hi');
+
+    await rewriteWaitingAlerts();
+
+    expect(stock(scheduled)).toHaveLength(3);
+    expect(stock(scheduled)[0]).toMatchObject({
+      title: strings().notifications.expiryTitle,
+      data: { kind: 'stock', groupId: 'fern' },
+    });
+    setLanguage('en');
   });
 
   it('stop when reminders are turned off, and are planned again after', async () => {

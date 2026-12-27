@@ -122,3 +122,30 @@ describe('expiry', () => {
     expect(plan([expiring], first.said, at(25)).show).toEqual([]);
   });
 });
+
+describe('alarms and courses', () => {
+  const expiring = { ...tablet, expiryDate: '2030-01-31' };
+
+  it('keeps an alarm that is due and not yet delivered', () => {
+    const first = plan([expiring], {}, at(1, 8));
+    const late = plan([expiring], first.said, new Date(2030, 0, 24, 10, 3).getTime(), [
+      'stock-expiry-2030-01-24',
+    ]);
+
+    expect(late.cancel).toEqual([]);
+    expect(late.show).toEqual([]);
+  });
+
+  it('says nothing about a medicine whose course ends before it expires', () => {
+    const result = plan([{ ...expiring, endDate: '2030-01-05' }]);
+
+    expect(result.show).toEqual([]);
+    expect(result.schedule).toEqual([]);
+  });
+
+  it('notes which group each alert opens', () => {
+    const result = plan([{ ...expiring, quantity: 1 }], {}, at(1, 8));
+
+    expect(result.groups).toMatchObject({ low: 'fern', 'stock-expiry-2030-01-01': 'fern' });
+  });
+});

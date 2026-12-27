@@ -81,6 +81,7 @@ jest.mock('@/features/groups/groups-api', () => ({
   previewInvite: jest.fn(),
   joinGroup: jest.fn(),
 }));
+jest.mock('@/features/medicines/medicines-api', () => ({ fetchMedicines: jest.fn(async () => []) }));
 jest.mock('@/features/doses/doses-api', () => ({ fetchDoses: jest.fn(async () => []) }));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ timeZone: 'Asia/Kolkata' }] }));
 

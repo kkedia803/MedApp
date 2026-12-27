@@ -178,3 +178,18 @@ describe('counted repeats', () => {
     expect(stockLevel({ ...course, endDate: '2026-11-30' }, '2026-12-01')).toBeNull();
   });
 });
+
+describe('days left on a dose day', () => {
+  const monthly = {
+    doseText: '1 tablet',
+    repeatKind: 'monthly' as const,
+    startDate: '2030-01-10',
+    schedules: [{ id: 's', time: '08:00', days: [] }],
+  };
+
+  it('does not count again a dose already taken today', () => {
+    expect(daysLeft(1, monthly, '2030-01-10')).toBe(31);
+    expect(daysLeft(1, { ...monthly, recorded: ['2030-01-10'] }, '2030-01-10')).toBe(59);
+    expect(daysLeft(1, { ...monthly, recorded: ['2030-01-09'] }, '2030-01-10')).toBe(31);
+  });
+});

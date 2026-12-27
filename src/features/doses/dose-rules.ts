@@ -54,3 +54,20 @@ export function takenWhenNeeded(
     )
     .sort((a, b) => b.scheduledAt - a.scheduledAt);
 }
+
+/**
+ * When a medicine was last taken, if that was within `withinMs`. Whatever the day, and
+ * whether it was then scheduled or taken when needed: it is what a second dose is near to.
+ */
+export function takenWithin(
+  doses: Dose[],
+  medicineId: string,
+  now: number,
+  withinMs: number,
+): number | undefined {
+  const times = doses
+    .filter((dose) => dose.medicineId === medicineId && dose.status === 'taken')
+    .map((dose) => dose.actedAt ?? dose.scheduledAt)
+    .filter((at) => now - at < withinMs);
+  return times.length ? Math.max(...times) : undefined;
+}

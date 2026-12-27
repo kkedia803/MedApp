@@ -8,6 +8,7 @@ import { Alert, BackHandler } from 'react-native';
 import { fetchDoses } from '@/features/doses/doses-api';
 import { fetchGroups, fetchMembers, type Member } from '@/features/groups/groups-api';
 import { syncReminders } from '@/features/reminders/engine';
+import { notifyDosesChanged } from '@/features/reminders/events';
 
 import { todayIn } from '../date-time';
 import {
@@ -990,5 +991,41 @@ describe('other ways to repeat', () => {
       repeatEvery: null,
       schedules: [],
     });
+  });
+});
+
+describe('what the second review found', () => {
+  it('marks whose medicines are running low', async () => {
+    jest.mocked(fetchMedicines).mockResolvedValue([{ ...tablet, quantity: 1 }]);
+
+    await renderRouter('./app', { initialUrl: '/medicines' });
+
+    expect(await screen.findByText('Ari !')).toBeTruthy();
+  });
+
+  it('says when Today cannot load the medicines, and loads them on a retry', async () => {
+    jest.mocked(fetchMedicines).mockRejectedValue(new Error('offline'));
+    await renderRouter('./app', { initialUrl: '/today' });
+    expect(await screen.findByText("Couldn't load medicines.")).toBeTruthy();
+
+    jest.mocked(fetchMedicines).mockResolvedValue([
+      { ...tablet, forUserId: 'rin', name: 'Pain relief', repeatKind: 'as_needed', schedules: [] },
+    ]);
+    await fireEvent.press(screen.getByText('Try again'));
+
+    expect(await screen.findByText('Take now')).toBeTruthy();
+  });
+
+  it('reloads the medicines on Today when the doses are loaded again', async () => {
+    await renderRouter('./app', { initialUrl: '/today' });
+    await waitFor(() => expect(fetchMedicines).toHaveBeenCalled());
+    const before = jest.mocked(fetchMedicines).mock.calls.length;
+
+    await act(async () => {
+      jest.advanceTimersByTime(1_000);
+      notifyDosesChanged();
+    });
+
+    await waitFor(() => expect(jest.mocked(fetchMedicines).mock.calls.length).toBeGreaterThan(before));
   });
 });

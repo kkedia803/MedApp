@@ -14,11 +14,15 @@ import { undoDose } from '@/features/reminders/engine';
 import { requestReminderSync } from '@/features/reminders/events';
 import { useTheme } from '@/theme/use-theme';
 
-import { takenWhenNeeded, undoKind } from './dose-rules';
+import { takenWhenNeeded, takenWithin, undoKind } from './dose-rules';
 import { type Dose, recordAsNeeded } from './doses-api';
 
 /** A second one this soon is asked about first. */
 export const SOON_MS = 4 * 60 * 60_000;
+/** How long a tap after a lost reply counts as the same dose. */
+export const RETRY_MS = 2 * 60_000;
+/** The time of a tap; `now` is only brought up to date every few seconds. */
+const tapTime = () => Date.now();
 
 /** A member's medicines that are taken only when needed, today. */
 export function asNeededToday(medicines: Medicine[], member: Member, now: number): Medicine[] {
@@ -64,13 +68,13 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string>();
-  // The same id until it is known to be recorded.
-  const pendingId = useRef<string>(undefined);
+  // A record whose reply was lost: its id is used again only for a short while.
+  const pending = useRef<{ id: string; at: number }>(undefined);
 
   const own = owner.userId === viewerId;
   const taken = takenWhenNeeded(doses, medicine.id, owner.timezone, now);
   const last = taken[0];
-  const recent = last && now - last.scheduledAt < SOON_MS;
+  const recentAt = takenWithin(doses, medicine.id, now, SOON_MS);
   const undo = last && undoKind(last, viewerId, now);
   const clock = (at: number) => formatTime(timeIn(owner.timezone, at));
   const context = t.asNeeded.context(own ? null : owner.name, medicine.name);
@@ -90,10 +94,18 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
   async function record() {
     setBusy(true);
     setProblem(undefined);
-    pendingId.current ??= newMedicineId();
+    const earlier = pending.current;
+    // Not once that dose shows, or later on: then this tap is another dose.
+    if (
+      !earlier ||
+      tapTime() - earlier.at > RETRY_MS ||
+      doses.some((dose) => dose.id === earlier.id)
+    ) {
+      pending.current = { id: newMedicineId(), at: tapTime() };
+    }
     try {
-      await recordAsNeeded(pendingId.current, medicine.id);
-      pendingId.current = undefined;
+      await recordAsNeeded(pending.current!.id, medicine.id);
+      pending.current = undefined;
       AccessibilityInfo.announceForAccessibility(t.asNeeded.announceTaken(context));
       requestReminderSync();
       await onChanged();
@@ -101,6 +113,8 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
       const message = problemText((error as { code?: string }).code);
       setProblem(message);
       AccessibilityInfo.announceForAccessibility(`${context}. ${message}`);
+      // It may have been recorded all the same: show it.
+      await onChanged();
     }
     setBusy(false);
     setAsking(false);
@@ -139,8 +153,8 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
           title={own ? t.asNeeded.againTitle : t.dose.recordFor(owner.name)}
           accent={own ? t.asNeeded.againAccent : owner.name}
           message={
-            recent
-              ? t.asNeeded.againMessage(medicine.name, clock(last.scheduledAt))
+            recentAt !== undefined
+              ? t.asNeeded.againMessage(medicine.name, clock(recentAt))
               : t.asNeeded.forMessage(owner.name, medicine.name, medicine.doseText)
           }
           cancelLabel={t.common.cancel}
@@ -158,7 +172,7 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
           icon="check"
           compact
           busy={busy}
-          onPress={() => (own && !recent ? record() : setAsking(true))}
+          onPress={() => (own && recentAt === undefined ? record() : setAsking(true))}
         />
       )}
       {undo && !asking && (
