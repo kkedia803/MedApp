@@ -1,8 +1,6 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
 type Props = {
@@ -29,7 +27,7 @@ export function Chip({
   round = false,
   grow = false,
 }: Props) {
-  const { colors, gradients, typography, spacing, radii, minTouchTarget } = useTheme();
+  const { colors, typography, spacing, radii, minTouchTarget } = useTheme();
 
   return (
     <Pressable
@@ -45,20 +43,12 @@ export function Chip({
           minWidth: minTouchTarget,
           paddingHorizontal: round ? spacing.sm : spacing.lg,
           borderRadius: radii.pill,
-          backgroundColor: colors.surface,
-          borderColor: checked ? colors.primary : colors.hairline,
+          backgroundColor: checked ? colors.button : colors.surface,
+          borderColor: checked ? colors.button : colors.hairline,
         },
         grow && styles.grow,
       ]}>
-      {checked && (
-        <LinearGradient
-          colors={gradients.action}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0.6 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: radii.pill }]}
-        />
-      )}
-      <Text style={[typography.label, styles.label, { color: checked ? onHero : colors.mutedText }]}>
+      <Text style={[typography.label, styles.label, { color: checked ? colors.onButton : colors.mutedText }]}>
         {label}
       </Text>
     </Pressable>

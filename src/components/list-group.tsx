@@ -2,12 +2,21 @@ import { SymbolView } from 'expo-symbols';
 import { Children, Fragment, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { OnCard } from '@/theme/sky-context';
 import { useTheme } from '@/theme/use-theme';
 
 import { Message } from './message';
 
 /** A set of rows on one rounded surface, with a thin line between them. */
 export function ListGroup({ children }: { children: ReactNode }) {
+  return (
+    <OnCard>
+      <Rows>{children}</Rows>
+    </OnCard>
+  );
+}
+
+function Rows({ children }: { children: ReactNode }) {
   const { colors, radii } = useTheme();
   const rows = Children.toArray(children).filter(Boolean);
 

@@ -134,6 +134,34 @@ async function snooze({ data }: ActionTap): Promise<void> {
   }
 }
 
+/**
+ * Whether the app may offer "remind me in 10 minutes" for your own dose: reminders are
+ * on and allowed, the dose is due, and the notification's limits allow another snooze.
+ */
+export async function canSnoozeDose(dose: SeenDose, userId: string): Promise<boolean> {
+  const now = Date.now();
+  // Before it is due, ten minutes from now would bring the reminder forward.
+  if (now < dose.scheduledAt || (await store.areRemindersOff(userId))) return false;
+  if (!(await notifications.areAllowed())) return false;
+  const previous = (await store.readSnoozes())[dose.id];
+  if (previous && previous.until > now) return false;
+  return snoozeUntil(now, dose.scheduledAt, previous?.count ?? 0) !== null;
+}
+
+/**
+ * The same as the notification's Snooze, from the app. Returns when the reminder will
+ * come again, or null when it cannot.
+ */
+export function snoozeDose(dose: SeenDose, userId: string): Promise<number | null> {
+  return serially(async () => {
+    if (!(await canSnoozeDose(dose, userId))) return null;
+    const { id: doseId, revision, scheduledAt, medicine } = dose;
+    const data = { doseId, userId, revision, scheduledAt, medicine };
+    await snooze({ data } as ActionTap);
+    return (await store.readSnoozes())[doseId]?.until ?? null;
+  });
+}
+
 /** Handles a Taken or Snooze tap, once. Other responses are ignored. */
 export function handleResponse(response: unknown): Promise<void> {
   const tap = readTap(response);

@@ -123,3 +123,35 @@ export function describeSchedules(
   if (times.size === 0) return schedule.noTimes;
   return [...times].map(([when, at]) => schedule.at(when, list(at))).join(' · ');
 }
+
+/**
+ * The short form for a list: "8:00 AM and 8:00 PM" for every day, else
+ * "Mon, Thu · 6:00 PM" or "Every 3 days · 2:00 PM".
+ */
+export function shortSchedule(
+  schedules: { time: string; days: number[] }[],
+  repeat: Repeat = {},
+  use24Hour = uses24HourClock(),
+): string {
+  const { repeatKind = 'weekly', repeatEvery, startDate } = repeat;
+  const { schedule, dates } = strings();
+  if (repeatKind === 'as_needed') return schedule.asNeeded;
+  if (schedules.length === 0) return schedule.noTimes;
+  const at = (times: string[]) => list(times.map((time) => formatTime(time, use24Hour)));
+  if (repeatKind !== 'weekly') {
+    const when =
+      repeatKind === 'interval'
+        ? schedule.everyDays(repeatEvery ?? 0)
+        : schedule.monthlyOn(Number(startDate?.slice(8)));
+    return `${when} · ${at(schedules.map(({ time }) => time))}`;
+  }
+  const times = new Map<string, string[]>();
+  for (const { time, days } of schedules) {
+    const when =
+      days.length === 0 || days.length === 7
+        ? ''
+        : days.map((day) => dates.daysShort[day - 1]).join(', ');
+    times.set(when, [...(times.get(when) ?? []), time]);
+  }
+  return [...times].map(([when, each]) => (when ? `${when} · ${at(each)}` : at(each))).join(' · ');
+}

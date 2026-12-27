@@ -5,13 +5,17 @@
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
 
 import { getTheme } from '@/theme';
+import { skies } from '@/theme/sky';
 
 import type { WidgetView } from './view';
 
 export const WIDGET_NAME = 'NextDose';
 
 function Card({ view, mode }: { view: WidgetView; mode: 'light' | 'dark' }) {
-  const { colors, radii, spacing } = getTheme(mode);
+  const { spacing } = getTheme(mode);
+  // The day sky, which keeps its own ink whatever the hour the widget is drawn.
+  const sky = skies[mode].day;
+  const ink = sky.ink === 'white' ? '#ffffff' : '#17143a';
   const [main, ...rest] = view.lines;
 
   return (
@@ -24,15 +28,19 @@ function Card({ view, mode }: { view: WidgetView; mode: 'light' | 'dark' }) {
         flexDirection: 'column',
         justifyContent: 'center',
         padding: spacing.md,
-        borderRadius: radii.card,
-        backgroundColor: colors.surface,
+        borderRadius: 28,
+        backgroundGradient: {
+          from: sky.gradient[0] as `#${string}`,
+          to: sky.gradient[sky.gradient.length - 1] as `#${string}`,
+          orientation: 'TOP_BOTTOM',
+        },
       }}>
-      <TextWidget text={view.heading} maxLines={2} style={{ fontSize: 13, fontWeight: '700', color: colors.accent }} />
+      <TextWidget text={view.heading} maxLines={2} style={{ fontSize: 13, fontWeight: '700', color: ink }} />
       <TextWidget
         text={main}
         maxLines={2}
         truncate="END"
-        style={{ fontSize: rest.length ? 24 : 15, fontWeight: '700', color: colors.text }}
+        style={{ fontSize: rest.length ? 24 : 15, fontWeight: '700', color: ink }}
       />
       {rest.map((line, index) => (
         <TextWidget
@@ -40,7 +48,7 @@ function Card({ view, mode }: { view: WidgetView; mode: 'light' | 'dark' }) {
           text={line}
           maxLines={1}
           truncate="END"
-          style={{ fontSize: 13, color: colors.mutedText }}
+          style={{ fontSize: 13, color: ink }}
         />
       ))}
     </FlexWidget>

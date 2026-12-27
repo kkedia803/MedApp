@@ -1,24 +1,27 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { strings, useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Message } from '@/components/message';
-import { Overline } from '@/components/section-heading';
-import { useAuth } from '@/features/auth/auth-provider';
+import { useLargeText } from '@/components/use-large-text';
+import { useAsNeeded, type AsNeededInput } from '@/features/doses/as-needed';
 import type { Member } from '@/features/groups/groups-api';
+import { strings, useStrings } from '@/i18n';
+import { skyInks } from '@/theme/sky';
+import { useSkySurface } from '@/theme/sky-context';
 import { useTheme } from '@/theme/use-theme';
 
-import { describeSchedules, formatDate, todayIn } from './date-time';
+import { formatDate, shortSchedule, todayIn } from './date-time';
 import { foodNote } from './look';
 import { MedicineArt } from './medicine-art';
 import type { Medicine } from './medicines-api';
-import { stockNotes } from './stock';
-import { StockNotes } from './stock-notes';
-import { useMedicinePhotos } from './use-medicine-photos';
+import { daysLeft, doseAmount, stockLevel, stockNotes } from './stock';
+import { StockBar } from './stock-bar';
+
+/** The bar is full at this many days, or doses of an as-needed medicine, left. */
+export const FULL_BAR = 30;
 
 /** The adder's name, or a fallback once they are no longer in the group. */
 export function adderName(addedBy: string | null, members: Member[]): string {
@@ -28,116 +31,216 @@ export function adderName(addedBy: string | null, members: Member[]): string {
 export const openMedicine = (medicineId: string) =>
   router.push({ pathname: '/medicine/[medicineId]/edit', params: { medicineId } });
 
-type Props = {
-  medicines: Medicine[];
+/** How much of the bar to fill; null when there is nothing to draw. */
+export function stockShare(medicine: Medicine, today: string): number | null {
+  const { quantity, active } = medicine;
+  if (quantity === null || !active) return null;
+  const left =
+    medicine.repeatKind === 'as_needed'
+      ? Math.floor(Math.round(quantity * 100) / Math.round(doseAmount(medicine.doseText) * 100))
+      : daysLeft(quantity, medicine, today);
+  return left === null ? null : Math.min(left / FULL_BAR, 1);
+}
+
+type RowProps = {
+  medicine: Medicine;
   owner: Member;
   members: Member[];
-  /** Current medicines already shown elsewhere. */
-  hidden?: Set<string | undefined>;
-  heading?: string;
+  photoUri?: string;
+  moving: boolean;
+  /** Its place in the list, so that bars grow one after another. */
+  index: number;
 };
 
-/** One member's medicines, with the stopped ones folded away underneath. */
-export function MedicineList({ medicines, owner, members, hidden, heading }: Props) {
+/** What a row says about a medicine, and how to read it out. */
+function useWords({ medicine, owner, members }: Pick<RowProps, 'medicine' | 'owner' | 'members'>) {
   const t = useStrings();
-  const [showStopped, setShowStopped] = useState(false);
-  const current = medicines.filter((medicine) => medicine.active && !hidden?.has(medicine.id));
-  const stopped = medicines.filter((medicine) => !medicine.active);
-  const photos = useMedicinePhotos(medicines);
-  const row = (medicine: Medicine) => (
-    <MedicineRow
-      key={medicine.id}
-      medicine={medicine}
-      owner={owner}
-      members={members}
-      photoUri={photos[medicine.id]}
-    />
+  const today = todayIn(owner.timezone);
+  const notes = stockNotes(medicine, today);
+  // The quantity has its own place, beside the bar.
+  const quantity = medicine.quantity === null ? undefined : notes[0];
+  const rest = quantity ? notes.slice(1) : notes;
+  const schedule = shortSchedule(medicine.schedules, medicine);
+  const extra = [
+    !medicine.active && t.medicines.stopped,
+    medicine.startDate > today && t.medicines.starts(formatDate(medicine.startDate)),
+    medicine.endDate &&
+      (medicine.endDate < today ? t.medicines.ended : t.medicines.ends)(formatDate(medicine.endDate)),
+    medicine.addedBy !== medicine.forUserId &&
+      t.medicines.addedBy(adderName(medicine.addedBy, members)),
+  ].filter(Boolean) as string[];
+  const level = stockLevel(medicine, today);
+  return {
+    quantity,
+    rest,
+    schedule,
+    extra,
+    low: level === 'low' || level === 'out',
+    share: stockShare(medicine, today),
+    hint: [medicine.doseText, schedule, foodNote(medicine.food), ...notes.map((note) => note.text)]
+      .filter(Boolean)
+      .join(', '),
+  };
+}
+
+function Bar({ words, moving, index }: { words: ReturnType<typeof useWords>; moving: boolean; index: number }) {
+  return words.share === null ? null : (
+    <StockBar fill={words.share} low={words.low} moving={moving} delay={index * 60} />
+  );
+}
+
+/** When it is taken on the left, how much is left on the right. */
+function Lines({ words }: { words: ReturnType<typeof useWords> }) {
+  const { colors, typography } = useTheme();
+  const inks = skyInks[useSkySurface()?.ink ?? 'dark'];
+  const large = useLargeText();
+  const { quantity, rest, schedule, extra, low } = words;
+  const urgent = (text: string) => (
+    <View key={text} style={styles.urgent}>
+      <SymbolView
+        name={{ android: 'warning' }}
+        size={16}
+        tintColor={inks.lowInk}
+        importantForAccessibility="no-hide-descendants"
+      />
+      <Text style={[typography.caption, styles.bold, { color: inks.lowInk }]}>{text}</Text>
+    </View>
   );
 
   return (
     <>
-      {heading && current.length > 0 && <Overline>{heading}</Overline>}
-      {current.map(row)}
-      {stopped.length > 0 && (
-        <>
-          <Button
-            label={showStopped ? t.medicines.hideStopped(stopped.length) : t.medicines.showStopped(stopped.length)}
-            accessibilityLabel={(showStopped ? t.medicines.hideStoppedFor : t.medicines.showStoppedFor)(
-              owner.name,
-              stopped.length,
-            )}
-            variant="quiet"
-            compact
-            onPress={() => setShowStopped((shown) => !shown)}
-          />
-          {showStopped && stopped.map(row)}
-        </>
+      <View style={[styles.split, large && styles.wrap]}>
+        <Message style={[typography.caption, styles.fill]}>{schedule}</Message>
+        {quantity &&
+          (low || quantity.tone !== 'normal' ? (
+            urgent(quantity.text)
+          ) : (
+            <Text style={[typography.caption, { color: colors.text }]}>{quantity.text}</Text>
+          ))}
+      </View>
+      {rest.map((note) =>
+        note.tone === 'normal' ? (
+          <Message key={note.text} style={typography.caption}>
+            {note.text}
+          </Message>
+        ) : (
+          urgent(note.text)
+        ),
       )}
+      {extra.map((line) => (
+        <Message key={line} style={typography.caption}>
+          {line}
+        </Message>
+      ))}
     </>
   );
 }
 
-type RowProps = { medicine: Medicine; owner: Member; members: Member[]; photoUri?: string };
-
-function MedicineRow({ medicine, owner, members, photoUri }: RowProps) {
+/** One medicine. Tapping one that is still taken opens it for editing. */
+export function MedicineRow(props: RowProps) {
+  const { medicine, owner, photoUri, moving, index } = props;
   const t = useStrings();
-  const { profile } = useAuth();
-  const { colors, typography, spacing } = useTheme();
-  const today = todayIn(owner.timezone);
-  const stock = stockNotes(medicine, today);
-  const food = foodNote(medicine.food);
-  const schedule = describeSchedules(medicine.schedules, undefined, medicine);
-  const small = (text: string) => (
-    <Message tone="muted" style={typography.caption}>
-      {text}
-    </Message>
-  );
+  const { colors, typography } = useTheme();
+  const words = useWords(props);
+  const large = useLargeText();
 
-  const card = (
-    <Card style={[styles.row, { gap: spacing.md }]}>
-      <MedicineArt shape={medicine.shape} colour={medicine.colour} photoUri={photoUri} />
-      <View style={styles.fill}>
-        <Text style={[typography.doseName, { color: colors.text }]}>
-          {`${medicine.name} · ${medicine.doseText}`}
-        </Text>
-        {!medicine.active && small(t.medicines.stopped)}
-        {small(schedule)}
-        {food && small(food)}
-        <StockNotes medicine={medicine} today={today} />
-        {owner.timezone !== profile?.timezone && small(t.medicines.timesIn(owner.timezone))}
-        {medicine.startDate > today && small(t.medicines.starts(formatDate(medicine.startDate)))}
-        {medicine.endDate &&
-          small((medicine.endDate < today ? t.medicines.ended : t.medicines.ends)(formatDate(medicine.endDate)))}
-        {medicine.notes && small(medicine.notes)}
-        {medicine.addedBy !== medicine.forUserId &&
-          small(t.medicines.addedBy(adderName(medicine.addedBy, members)))}
+  const body = (
+    <View style={[styles.row, large && styles.wrap]}>
+      <MedicineArt
+        shape={medicine.shape}
+        colour={medicine.colour}
+        photoUri={photoUri}
+        size={66}
+      />
+      <View style={[styles.words, large && styles.wide]}>
+        <Text style={[typography.rowName, { color: colors.text }]}>{medicine.name}</Text>
+        <Bar words={words} moving={moving} index={index} />
+        <Lines words={words} />
       </View>
-      {medicine.active && (
-        <SymbolView
-          name={{ android: 'chevron_right' }}
-          size={24}
-          tintColor={colors.mutedText}
-          importantForAccessibility="no-hide-descendants"
-        />
-      )}
-    </Card>
+    </View>
   );
 
-  if (!medicine.active) return card;
+  if (!medicine.active) return <Card>{body}</Card>;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t.medicines.editLabel(medicine.name, owner.name)}
-      accessibilityHint={[medicine.doseText, schedule, food, ...stock.map((note) => note.text)]
-        .filter(Boolean)
-        .join(', ')}
-      onPress={() => openMedicine(medicine.id)}>
-      {card}
+      accessibilityHint={words.hint}
+      onPress={() => openMedicine(medicine.id)}
+      style={styles.tappable}>
+      {body}
     </Pressable>
   );
 }
 
+/** A medicine taken only when needed: its row, with Take now on it. */
+export function AsNeededRow(props: RowProps & Omit<AsNeededInput, 'medicine' | 'owner' | 'members'>) {
+  const { medicine, owner, photoUri, moving, index } = props;
+  const t = useStrings();
+  const { colors, typography, spacing } = useTheme();
+  const words = useWords(props);
+  const actions = useAsNeeded(props);
+  const { busy, last, undo, context, summary, problem, asking } = actions;
+
+  return (
+    <Card style={{ gap: spacing.sm }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t.medicines.editLabel(medicine.name, owner.name)}
+        accessibilityHint={words.hint}
+        onPress={() => openMedicine(medicine.id)}
+        style={styles.row}>
+        <MedicineArt shape={medicine.shape} colour={medicine.colour} photoUri={photoUri} size={48} />
+        <View style={styles.words}>
+          <Text style={[typography.doseName, { color: colors.text }]}>{medicine.name}</Text>
+          <Message style={typography.caption}>{medicine.doseText}</Message>
+          <Bar words={words} moving={moving} index={index} />
+          <Lines words={words} />
+          <Message tone="muted" style={typography.caption}>
+            {summary}
+          </Message>
+        </View>
+      </Pressable>
+      {asking ? (
+        actions.confirmation
+      ) : (
+        <View style={[styles.split, styles.wrap]}>
+          <View style={styles.grow}>
+            <Button
+              label={busy ? t.common.saving : t.asNeeded.takeNow}
+              accessibilityLabel={t.asNeeded.takeNowLabel(context)}
+              icon="check"
+              compact
+              busy={busy}
+              onPress={actions.takeNow}
+            />
+          </View>
+          {undo && (
+            <Button
+              label={t.common.undo}
+              accessibilityLabel={t.asNeeded.undoLabel(context)}
+              variant="quiet"
+              compact
+              disabled={busy}
+              onPress={() => actions.takeBack(last)}
+            />
+          )}
+        </View>
+      )}
+      {problem && <Message tone="error">{problem}</Message>}
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center' },
-  fill: { flex: 1 },
+  tappable: { minHeight: 48 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  words: { flex: 1, gap: 4 },
+  wide: { minWidth: '100%' },
+  split: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  wrap: { flexWrap: 'wrap' },
+  fill: { flexGrow: 1, flexShrink: 1 },
+  grow: { flexGrow: 1 },
+  urgent: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
+  bold: { fontWeight: '700' },
 });

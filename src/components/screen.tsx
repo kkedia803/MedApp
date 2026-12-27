@@ -1,59 +1,71 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { type Edge, SafeAreaView } from 'react-native-safe-area-context';
 
+import { SkyView } from '@/components/sky/sky-view';
+import type { SkyPhase } from '@/theme/sky';
 import { useTheme } from '@/theme/use-theme';
 
 type Props = {
   children: ReactNode;
   centered?: boolean;
-  /** Which system insets to pad. Tabs leave the bottom to the tab bar. */
+  /** Which system insets to pad. */
   edges?: Edge[];
-  /** `hero` fills the page with violet, for the welcome screen. */
-  tone?: 'wash' | 'hero';
+  /** The welcome screens keep a dawn sky whatever the time. */
+  phase?: SkyPhase;
   /** Buttons that stay at the bottom while the page scrolls. */
   footer?: ReactNode;
 };
 
-/** A page: themed wash, system insets, and scrolling above the keyboard. */
-export function Screen({ children, centered = false, edges, tone = 'wash', footer }: Props) {
-  const { colors, gradients, spacing } = useTheme();
-  const hero = tone === 'hero';
+/** How much of the bottom is left to the hills when nothing is pinned there. */
+const HILL_ROOM = 56;
 
+const CLOUDS = [
+  { x: -34, y: 590, width: 130 },
+  { x: 268, y: 640, width: 110 },
+];
+
+/** A page under the sky: the sun top right, low hills, and scrolling above the keyboard. */
+export function Screen({ children, centered = false, edges, phase, footer }: Props) {
   return (
-    <View style={[styles.fill, { backgroundColor: hero ? gradients.hero[0] : colors.background }]}>
-      <LinearGradient
-        colors={hero ? gradients.hero : gradients.screen}
-        style={[styles.wash, hero ? styles.full : styles.top]}
-      />
+    <SkyView phase={phase} hills={70} sun={{ x: 344, y: 66 }} clouds={CLOUDS}>
       <SafeAreaView edges={edges} style={styles.fill}>
         <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={[
-              styles.content,
-              centered && styles.centered,
-              { padding: spacing.lg, gap: spacing.lg },
-            ]}>
+          <Body centered={centered} footer={footer}>
             {children}
-          </ScrollView>
-          {footer && (
-            <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.md, gap: spacing.sm }}>
-              {footer}
-            </View>
-          )}
+          </Body>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </View>
+    </SkyView>
+  );
+}
+
+function Body({ children, centered, footer }: Pick<Props, 'children' | 'centered' | 'footer'>) {
+  const { spacing } = useTheme();
+  return (
+    <>
+      <ScrollView
+        style={!footer && styles.room}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.content,
+          centered && styles.centered,
+          { padding: 22, gap: spacing.lg },
+        ]}>
+        {children}
+      </ScrollView>
+      {footer && (
+        <View style={{ paddingHorizontal: 22, paddingBottom: spacing.md, gap: spacing.sm }}>
+          {footer}
+        </View>
+      )}
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  wash: { position: 'absolute', left: 0, right: 0, top: 0 },
-  top: { height: 420 },
-  full: { bottom: 0 },
+  room: { marginBottom: HILL_ROOM },
   content: { flexGrow: 1 },
   centered: { justifyContent: 'center' },
 });

@@ -1,5 +1,4 @@
 import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { ActivityIndicator } from 'react-native';
 
@@ -9,10 +8,15 @@ import { EmptyState } from '@/components/empty-state';
 import { Message } from '@/components/message';
 import { Screen } from '@/components/screen';
 import { useOpenTodayOnTap } from '@/features/reminders/use-open-today-on-tap';
-import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
 import { useAuth } from './auth-provider';
+
+const overlay = {
+  presentation: 'transparentModal',
+  animation: 'none',
+  contentStyle: { backgroundColor: 'transparent' },
+} as const;
 
 /** Signed out: sign-in. Signed in without a profile: profile setup. Otherwise: the tabs. */
 export function RootNavigator() {
@@ -38,7 +42,12 @@ export function RootNavigator() {
         <Stack.Screen name="group/create" options={{ presentation: 'modal' }} />
         <Stack.Screen name="group/manage" options={{ presentation: 'modal' }} />
         <Stack.Screen name="group/invite" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="member/[memberId]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="member/[memberId]" />
+        {/* These two spring up over the screen beneath, which stays in view. */}
+        <Stack.Screen name="medicines" options={overlay} />
+        <Stack.Screen name="day/[memberId]" options={overlay} />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="history/[memberId]" />
         <Stack.Screen name="dose/[doseId]/nudge" options={{ presentation: 'modal' }} />
         <Stack.Screen name="medicine/add" options={{ presentation: 'modal' }} />
         <Stack.Screen name="medicine/[medicineId]/edit" options={{ presentation: 'modal' }} />
@@ -54,12 +63,16 @@ export function RootNavigator() {
 function Opening() {
   const t = useStrings();
   return (
-    <Screen centered tone="hero">
-      <StatusBar style="light" />
-      <ActivityIndicator size="large" color={onHero} />
-      <Message style={{ color: onHero, textAlign: 'center' }}>{t.opening.opening}</Message>
+    <Screen centered phase="dawn">
+      <Spinner />
+      <Message style={{ textAlign: 'center' }}>{t.opening.opening}</Message>
     </Screen>
   );
+}
+
+/** Inside the sky, so that it takes its ink. */
+function Spinner() {
+  return <ActivityIndicator size="large" color={useTheme().colors.primary} />;
 }
 
 function CouldNotOpen() {

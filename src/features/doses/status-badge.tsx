@@ -21,35 +21,31 @@ export function StatusBadge({ status }: { status: Dose['status'] }) {
   const { colors, typography } = useTheme();
   const { icon, fill, on } = BADGES[status];
   const label = t.status[status];
-  const pending = status === 'pending';
-
   return (
-    <View accessible accessibilityLabel={label} style={styles.badge}>
-      <View
-        style={[
-          styles.mark,
-          pending
-            ? { borderWidth: 2, borderColor: colors.border }
-            : { backgroundColor: colors[on] },
-        ]}>
-        {!pending && (
-          <SymbolView
-            name={{ android: icon }}
-            size={20}
-            tintColor={colors[fill]}
-            importantForAccessibility="no-hide-descendants"
-          />
-        )}
-      </View>
-      <Text style={[typography.overline, styles.word, { color: pending ? colors.mutedText : colors[on] }]}>
-        {label}
-      </Text>
+    <View
+      accessible
+      accessibilityLabel={label}
+      style={[styles.badge, { backgroundColor: colors[fill] }]}>
+      <SymbolView
+        name={{ android: icon }}
+        size={16}
+        tintColor={colors[on]}
+        importantForAccessibility="no-hide-descendants"
+      />
+      <Text style={[typography.overline, styles.word, { color: colors[on] }]}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: { alignItems: 'center', minWidth: 62 },
-  mark: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 6,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
   word: { letterSpacing: 0 },
 });

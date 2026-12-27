@@ -7,10 +7,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/avatar';
 import { ListGroup, ListItem, ListRow } from '@/components/list-group';
 import { Message } from '@/components/message';
-import { Screen } from '@/components/screen';
+import { ModalFrame } from '@/components/modal-frame';
 import { Overline } from '@/components/section-heading';
-import { Title } from '@/components/title';
 import { useAuth } from '@/features/auth/auth-provider';
+import { closeModal } from '@/features/groups/close-modal';
 import { useGroups } from '@/features/groups/groups-provider';
 import { ReminderToggle } from '@/features/reminders/reminder-toggle';
 import { openNotificationSettings } from '@/features/reminders/system-settings';
@@ -45,8 +45,10 @@ export function SettingsScreen() {
   }
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      <Title accent={t.settings.titleAccent}>{t.settings.title}</Title>
+    <ModalFrame
+      title={t.settings.title}
+      accent={t.settings.titleAccent}
+      onClose={() => closeModal('/today')}>
 
       {profile && (
         <Pressable
@@ -171,7 +173,7 @@ export function SettingsScreen() {
       <Message tone="muted" style={[typography.caption, styles.version]}>
         {`MedApp ${Constants.expoConfig?.version ?? ''}`.trim()}
       </Message>
-    </Screen>
+    </ModalFrame>
   );
 }
 

@@ -206,15 +206,24 @@ const later = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
 /** A dose's heading, which is read out as one line. */
 const heading = (text: string) => screen.getByLabelText(text);
 const findHeading = (text: string) => screen.findByLabelText(text);
-const loaded = /^(Your day|No doses scheduled today\.|Couldn't load today's doses\.)$/;
 
+/** Me: the next dose in the middle. */
 async function today() {
   const router = await open('/today');
-  await find(loaded);
+  await screen.findByRole('button', { name: 'My medicines' });
+  await act(async () => {});
   return router;
 }
 
-describe('Today', () => {
+/** The day sheet over Me: every dose of the day, each with what can be done. */
+async function day() {
+  const router = await open('/day/rin?groupId=fern');
+  await screen.findByRole('header', { name: 'Your day' });
+  await act(async () => {});
+  return router;
+}
+
+describe('the day sheet', () => {
   beforeEach(() => {
     mockDb.doses = mockDb.doses.filter((each) => each.for_user_id === 'rin');
   });
@@ -235,17 +244,14 @@ describe('Today', () => {
       dose('Evening', 'ari', '2030-01-01T09:30:00Z'),
       dose('Early', 'ari', '2030-01-01T01:30:00Z'),
     ];
-    await today();
+    await day();
 
-    expect(screen.getByText('Tuesday, 1 January')).toBeTruthy();
-    // The next one to take leads; other people's are on their own pages.
+    // Every dose of the day, in the order they are due. Other people's are on their own pages.
     expect(screen.getAllByLabelText(/ · 1 tablet$/).map((each) => each.props.accessibilityLabel)).toEqual([
-      'Pending, 9:00 PM · Night · 1 tablet',
       '8:00 AM · Morning · 1 tablet',
       '8:30 AM · Gone · 1 tablet',
+      '9:00 PM · Night · 1 tablet',
     ]);
-    expect(screen.getByText('NEXT UP · 9:00 PM')).toBeTruthy();
-    expect(screen.getByLabelText('2 of 3 doses taken today')).toBeTruthy();
     expect(screen.getByText('Marked by Ari at 8:05 AM')).toBeTruthy();
     expect(screen.getByText('Marked by a former member at 8:35 AM')).toBeTruthy();
     expect(screen.getAllByLabelText('Taken')).toHaveLength(2);
@@ -253,7 +259,7 @@ describe('Today', () => {
 
   it('marks your own dose at once, at the revision shown, and cancels its reminder', async () => {
     row('Morning').revision = 2;
-    await today();
+    await day();
 
     await pressLabel('Mark Morning at 8:00 AM as taken');
 
@@ -266,7 +272,7 @@ describe('Today', () => {
   });
 
   it('skips and undoes', async () => {
-    await today();
+    await day();
     await pressLabel('Mark Morning at 8:00 AM as skipped');
     await find('Marked by Rin at 9:00 AM');
 
@@ -278,7 +284,7 @@ describe('Today', () => {
   });
 
   it('withdraws Undo 5 minutes after recording', async () => {
-    await today();
+    await day();
     await pressLabel('Mark Morning at 8:00 AM as taken');
     await screen.findByText('Undo');
 
@@ -292,7 +298,7 @@ describe('Today', () => {
     mockDb.doses = [
       dose('Morning', 'rin', '2030-01-01T06:00:00Z', takenBy('ari', '2030-01-01T06:00:00Z')),
     ];
-    await today();
+    await day();
 
     await press('Undo');
 
@@ -301,7 +307,7 @@ describe('Today', () => {
 
   it('keeps a dose that is over an hour away closed until then', async () => {
     mockDb.doses = [dose('Noon', 'rin', '2030-01-01T10:30:00Z')];
-    await today();
+    await day();
 
     expect(screen.getByText('You can record this from 9:30 AM.')).toBeTruthy();
     expect(screen.getByLabelText('Mark Noon at 10:30 AM as taken')).toBeDisabled();
@@ -314,7 +320,7 @@ describe('Today', () => {
 
   it('says so when the server finds it too early, and changes nothing', async () => {
     mockDb.refusal = 'PT422';
-    await today();
+    await day();
 
     await pressLabel('Mark Morning at 8:00 AM as taken');
 
@@ -325,7 +331,7 @@ describe('Today', () => {
 
   it('keeps a newer record instead of overwriting it, and announces it', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-    await today();
+    await day();
     Object.assign(row('Morning'), takenBy('ari', '2030-01-01T08:59:00Z'));
 
     await pressLabel('Mark Morning at 8:00 AM as skipped');
@@ -337,7 +343,7 @@ describe('Today', () => {
   });
 
   it('refuses a stale undo', async () => {
-    await today();
+    await day();
     await pressLabel('Mark Morning at 8:00 AM as taken');
     await screen.findByText('Undo');
     Object.assign(row('Morning'), { status: 'skipped', acted_by: 'ari', revision: 3 });
@@ -351,17 +357,17 @@ describe('Today', () => {
 
   it('drops a row whose dose is no longer scheduled', async () => {
     const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
-    await today();
+    await day();
     mockDb.doses = [];
 
     await pressLabel('Mark Morning at 8:00 AM as taken');
 
-    expect(await find('No doses scheduled today.')).toBeTruthy();
+    expect(await find('No doses today.')).toBeTruthy();
     expect(announce).toHaveBeenCalledWith('Morning at 8:00 AM. This dose is no longer scheduled.');
   });
 
   it('keeps an offline mark, shows that it is unsent, and sends it later', async () => {
-    await today();
+    await day();
     mockDb.offline = true;
 
     await pressLabel('Mark Morning at 8:00 AM as taken');
@@ -384,7 +390,7 @@ describe('Today', () => {
   });
 
   it('withdraws an unsent mark', async () => {
-    await today();
+    await day();
     mockDb.offline = true;
     await pressLabel('Mark Morning at 8:00 AM as skipped');
     await find(/^Not sent yet/);
@@ -396,7 +402,7 @@ describe('Today', () => {
   });
 
   it('keeps the record and offers a retry when an undo cannot be sent', async () => {
-    await today();
+    await day();
     await pressLabel('Mark Morning at 8:00 AM as taken');
     await screen.findByText('Undo');
     mockDb.offline = true;
@@ -414,10 +420,10 @@ describe('Today', () => {
 
   it('offers a retry, not an empty state, when doses cannot be read', async () => {
     mockDb.readsFail = true;
-    await today();
+    await open('/today');
 
     expect(await find("Couldn't load today's doses.")).toBeTruthy();
-    expect(screen.queryByText('No doses today.')).toBeNull();
+    expect(screen.queryByText('No doses scheduled today.')).toBeNull();
 
     mockDb.readsFail = false;
     await pressLabel('Try loading doses again');
@@ -443,16 +449,20 @@ describe('Today', () => {
     expect(heading('Missed, 6:00 AM · Morning · 1 tablet')).toBeTruthy();
   });
 
-  it('shows a family member’s missed dose, with a nudge and their page', async () => {
+  it('counts a family member’s missed dose on the Family tab, and offers to remind them', async () => {
     mockDb.doses.push(dose('Noon', 'ari', '2030-01-01T06:30:00Z', { status: 'missed' }));
     const router = await today();
 
-    expect(screen.getByText('Ari · 12:00 PM · missed')).toBeTruthy();
-    expect(screen.getByLabelText('Nudge Ari about Noon at 12:00 PM')).toBeTruthy();
+    const family = screen.getByRole('tab', { name: 'Family' });
+    expect(family.props.accessibilityHint).toBe('one person needs you');
+    await fireEvent.press(family);
 
-    await pressLabel('Ari missed Noon at 12:00 PM. View their doses and medicines');
+    expect(await find('Missed Noon at 12:00 PM')).toBeTruthy();
+    expect(screen.getByLabelText('Ari, Missed')).toBeTruthy();
+    expect(screen.getByLabelText('Send Ari a nudge')).toBeTruthy();
+    await pressLabel("Open Ari's day");
 
-    expect(await find("Today's doses")).toBeTruthy();
+    expect(await find("Ari's day")).toBeTruthy();
     expect(router.getPathname()).toBe('/member/ari');
   });
 });
@@ -462,7 +472,7 @@ describe("the group on Today", () => {
     act(async () => mockDb.channels.forEach((channel) => channel.status(value)));
 
   it('shows changes made by others as they arrive', async () => {
-    await open('/member/ari?groupId=fern');
+    await open('/day/ari?groupId=fern');
     await findHeading('3:00 PM · Evening · 1 tablet');
     Object.assign(row('Evening'), takenBy('ari', '2030-01-01T08:59:00Z'));
 
@@ -473,12 +483,12 @@ describe("the group on Today", () => {
   });
 
   it('keeps the rows when updates stop, and reconnects', async () => {
-    await today();
+    await day();
 
     await status('CHANNEL_ERROR');
 
     expect(screen.getByText('Updates paused. Last updated 9:00 AM.')).toBeTruthy();
-    expect(heading('Pending, 8:00 AM · Morning · 1 tablet')).toBeTruthy();
+    expect(heading('8:00 AM · Morning · 1 tablet')).toBeTruthy();
 
     Object.assign(row('Morning'), takenBy('ari', '2030-01-01T08:59:00Z'));
     const [before] = mockDb.channels;
@@ -492,7 +502,7 @@ describe("the group on Today", () => {
   });
 
   it('keeps the rows when a reload fails', async () => {
-    await today();
+    await day();
     mockDb.readsFail = true;
 
     await act(async () =>
@@ -503,7 +513,7 @@ describe("the group on Today", () => {
     await later(1000);
 
     expect(await find(/^Updates paused/)).toBeTruthy();
-    expect(heading('Pending, 8:00 AM · Morning · 1 tablet')).toBeTruthy();
+    expect(heading('8:00 AM · Morning · 1 tablet')).toBeTruthy();
   });
 });
 
@@ -539,7 +549,7 @@ describe('tapping a reminder', () => {
 
   it('opens Today from another screen', async () => {
     const router = await open('/member/ari?groupId=fern');
-    await find("Today's doses");
+    await find("Ari's day");
 
     await deliver(tap(Notifications.DEFAULT_ACTION_IDENTIFIER));
 
@@ -554,7 +564,7 @@ describe('tapping a reminder', () => {
 
     const router = await open('/settings');
 
-    expect(await find('Your day')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'My medicines' })).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
   });
 
@@ -576,7 +586,7 @@ describe("someone else's dose", () => {
   });
 
   async function detail() {
-    const router = await open('/member/ari?groupId=fern');
+    const router = await open('/day/ari?groupId=fern');
     await findHeading('3:00 PM · Evening · 1 tablet');
     return router;
   }
@@ -584,7 +594,7 @@ describe("someone else's dose", () => {
   it('is shown on their clock and date', async () => {
     await detail();
 
-    expect(screen.getByText("Today's doses")).toBeTruthy();
+    expect(screen.getByRole('header', { name: "Ari's day" })).toBeTruthy();
     expect(screen.getByText('1 Jan 2030, Asia/Kolkata')).toBeTruthy();
   });
 
@@ -662,5 +672,170 @@ describe("someone else's dose", () => {
 
     expect(await find(/^Not sent yet/)).toBeTruthy();
     expect(await readQueue()).toMatchObject([{ doseId: 'Evening', userId: 'rin' }]);
+  });
+});
+
+describe('Me', () => {
+  beforeEach(() => {
+    mockDb.doses = [
+      dose('Morning', 'rin', '2030-01-01T08:00:00Z'),
+      dose('Noon', 'rin', '2030-01-01T09:45:00Z'),
+    ];
+  });
+
+  it('records the dose in the middle and moves on to the next, with Undo under it', async () => {
+    await today();
+    expect(heading('Pending, 8:00 AM · Morning · 1 tablet')).toBeTruthy();
+    expect(screen.getByLabelText('0 of 2 doses taken today')).toBeTruthy();
+
+    await pressLabel('Mark Morning at 8:00 AM as taken');
+
+    expect(await findHeading('Pending, 9:45 AM · Noon · 1 tablet')).toBeTruthy();
+    expect(screen.getByText('1 of 2 taken')).toBeTruthy();
+    expect(row('Morning').status).toBe('taken');
+
+    // "Not now" is the link for the dose now showing: Undo waits in the day sheet.
+    expect(screen.queryByText('Undo Morning')).toBeNull();
+  });
+
+  it('offers Undo where the dose in the middle has nothing quieter to offer', async () => {
+    row('Noon').scheduled_at = '2030-01-01T12:00:00.000Z';
+    await today();
+    await pressLabel('Mark Morning at 8:00 AM as taken');
+
+    expect(await find('You can record this from 11:00 AM.')).toBeTruthy();
+    expect(screen.queryByLabelText('Mark Noon at 12:00 PM as taken')).toBeNull();
+
+    await pressLabel('Undo Taken for Morning at 8:00 AM');
+
+    expect(await findHeading('Pending, 8:00 AM · Morning · 1 tablet')).toBeTruthy();
+    expect(row('Morning').status).toBe('pending');
+  });
+
+  it('says all done, and when to come back', async () => {
+    mockDb.doses = [
+      dose('Morning', 'rin', '2030-01-01T08:00:00Z'),
+      dose('Again', 'rin', '2030-01-02T08:00:00Z'),
+    ];
+    await today();
+
+    await pressLabel('Mark Morning at 8:00 AM as taken');
+
+    expect(await screen.findByRole('header', { name: 'All done' })).toBeTruthy();
+    expect(screen.getByText('See you tomorrow at 8:00 AM')).toBeTruthy();
+    expect(screen.getByText('Undo Morning')).toBeTruthy();
+  });
+
+  it('skips from the Not now sheet, and says all recorded', async () => {
+    mockDb.doses = [dose('Morning', 'rin', '2030-01-01T09:00:00Z')];
+    await today();
+
+    await press('Not now');
+    expect(screen.getByRole('header', { name: 'Morning, not now?' })).toBeTruthy();
+    expect(mockDb.calls).toEqual([]);
+    await pressLabel('Mark Morning at 9:00 AM as skipped');
+
+    expect(await screen.findByRole('header', { name: 'All recorded' })).toBeTruthy();
+    expect(row('Morning').status).toBe('skipped');
+  });
+
+  it('can be reminded again in 10 minutes, once it is due', async () => {
+    mockDb.doses = [dose('Morning', 'rin', '2030-01-01T09:00:00Z')];
+    await today();
+
+    await press('Not now');
+    await fireEvent.press(await screen.findByText('Remind me in 10 minutes'));
+    await act(async () => {});
+
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalled();
+    expect(mockDb.calls).toEqual([]);
+  });
+
+  it('does not offer that before the dose is due', async () => {
+    mockDb.doses = [dose('Morning', 'rin', '2030-01-01T09:30:00Z')];
+    await today();
+
+    await press('Not now');
+    await act(async () => {});
+
+    expect(screen.queryByText('Remind me in 10 minutes')).toBeNull();
+    expect(screen.getByLabelText('Mark Morning at 9:30 AM as skipped')).toBeTruthy();
+  });
+
+  it('keeps an unsent mark in the middle, with Send now and Undo', async () => {
+    await today();
+    mockDb.offline = true;
+
+    await pressLabel('Mark Morning at 8:00 AM as taken');
+
+    expect(
+      await find("Not sent yet. MedApp will record it as taken when you're back online."),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Send now for Morning at 8:00 AM')).toBeTruthy();
+    await pressLabel('Undo unsent Taken for Morning at 8:00 AM');
+    expect(await screen.findByLabelText('Mark Morning at 8:00 AM as taken')).toBeTruthy();
+  });
+
+  it('keeps the refusal in view after the screen has moved on', async () => {
+    await today();
+    Object.assign(row('Morning'), takenBy('ari', '2030-01-01T08:59:00Z'));
+
+    await press('Not now');
+    await pressLabel('Mark Morning at 8:00 AM as skipped');
+
+    expect(await find('Not saved: this dose was already changed.')).toBeTruthy();
+    expect(await findHeading('Pending, 9:45 AM · Noon · 1 tablet')).toBeTruthy();
+  });
+
+  it('opens the day sheet from the count under the sun path', async () => {
+    const router = await today();
+
+    await pressLabel('0 of 2 doses taken today');
+
+    expect(await screen.findByRole('header', { name: 'Your day' })).toBeTruthy();
+    expect(router.getPathname()).toBe('/day/rin');
+  });
+});
+
+describe("another person's screen", () => {
+  async function theirs() {
+    const router = await open('/member/ari?groupId=fern');
+    await find("Ari's day");
+    await act(async () => {});
+    return router;
+  }
+
+  it('asks by name before marking, from the middle of their day', async () => {
+    mockDb.doses = [dose('Evening', 'ari', '2030-01-01T09:30:00Z')];
+    await theirs();
+
+    await pressLabel("Mark Ari's Evening at 3:00 PM as taken");
+
+    expect(screen.getByText("Mark Ari's 3:00 PM Evening (1 tablet) as taken?")).toBeTruthy();
+    expect(mockDb.calls).toEqual([]);
+    await press('Mark taken');
+    await act(async () => {});
+    expect(row('Evening').status).toBe('taken');
+  });
+
+  it('asks in the same way before a skip chosen from "Skip, or remind"', async () => {
+    mockDb.doses = [dose('Evening', 'ari', '2030-01-01T09:30:00Z')];
+    await theirs();
+
+    await press('Skip, or remind Ari');
+    await pressLabel("Mark Ari's Evening at 3:00 PM as skipped");
+
+    expect(screen.getByText("Mark Ari's 3:00 PM Evening (1 tablet) as skipped?")).toBeTruthy();
+    expect(mockDb.calls).toEqual([]);
+  });
+
+  it('leads with Remind for a missed dose', async () => {
+    mockDb.doses = [dose('Evening', 'ari', '2030-01-01T06:30:00Z', { status: 'missed' })];
+    const router = await theirs();
+
+    expect(screen.getByText('Mark as taken')).toBeTruthy();
+    await pressLabel('Nudge Ari about Evening at 12:00 PM');
+
+    expect(router.getPathname()).toBe('/dose/Evening/nudge');
   });
 });

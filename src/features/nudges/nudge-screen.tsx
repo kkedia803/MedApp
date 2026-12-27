@@ -34,12 +34,20 @@ export function NudgeScreen() {
   const { profile } = useAuth();
   // Gone for a moment while signing out.
   if (!profile) return null;
-  return <Sheet key={doseId} doseId={doseId} viewerId={profile.id} timezone={profile.timezone} />;
+  return (
+    <Sheet
+      key={doseId}
+      doseId={doseId}
+      viewerId={profile.id}
+      viewerName={profile.display_name ?? ''}
+      timezone={profile.timezone}
+    />
+  );
 }
 
-type Props = { doseId: string; viewerId: string; timezone: string };
+type Props = { doseId: string; viewerId: string; viewerName: string; timezone: string };
 
-function Sheet({ doseId, viewerId, timezone }: Props) {
+function Sheet({ doseId, viewerId, viewerName, timezone }: Props) {
   const t = useStrings();
   const load = useCallback(() => fetchNudgeData(doseId), [doseId]);
   const { data, failed, reload } = useLoad(load);
@@ -85,16 +93,28 @@ function Sheet({ doseId, viewerId, timezone }: Props) {
           <Button label={t.common.backToGroup} onPress={() => router.dismissTo('/group')} />
         </>
       )}
-      {nudgeable && <Channels data={data} timezone={timezone} reload={reload} />}
+      {nudgeable && (
+        <Channels
+          data={data}
+          viewer={{ id: viewerId, name: viewerName }}
+          timezone={timezone}
+          reload={reload}
+        />
+      )}
     </ModalFrame>
   );
 }
 
-type ChannelsProps = { data: NudgeData; timezone: string; reload: () => Promise<void> };
+type ChannelsProps = {
+  data: NudgeData;
+  viewer: { id: string; name: string };
+  timezone: string;
+  reload: () => Promise<void>;
+};
 
 type Note = { text: string; error?: boolean; retry?: boolean; sent?: boolean };
 
-function Channels({ data, timezone, reload }: ChannelsProps) {
+function Channels({ data, viewer, timezone, reload }: ChannelsProps) {
   const side = useSideBySide();
   const { dose, to, history } = data;
   const t = useStrings();
@@ -188,7 +208,7 @@ function Channels({ data, timezone, reload }: ChannelsProps) {
         </Card>
       )}
 
-      {note?.sent && <SentTick />}
+      {note?.sent && <SentTick from={viewer} to={{ id: dose.userId, name: to.name }} />}
       {note && <Message tone={note.error ? 'error' : 'text'}>{note.text}</Message>}
 
       {!open && (

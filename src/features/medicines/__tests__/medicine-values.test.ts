@@ -1,5 +1,5 @@
 import { describeSchedules, formatDate, formatTime, todayIn } from '../date-time';
-import { emptyTime, newValues, storedValues, validateMedicine } from '../medicine-values';
+import { emptyTime, newValues, NO_TIME, storedValues, validateMedicine } from '../medicine-values';
 
 const filled = () => ({
   ...newValues('ari', '2026-12-12'),
@@ -14,7 +14,7 @@ it('asks for a name, a dose and a time', () => {
   expect(validateMedicine(values).errors).toEqual({
     name: 'Enter the medicine name.',
     doseText: 'Enter the dose, for example 1 tablet.',
-    times: { [values.times[0].key]: { time: 'Choose at least one time.' } },
+    times: { [NO_TIME]: { time: 'Choose at least one time.' } },
   });
 });
 

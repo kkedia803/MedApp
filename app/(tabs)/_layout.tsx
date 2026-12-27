@@ -1,30 +1,15 @@
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
-import { type AndroidSymbol, SymbolView } from 'expo-symbols';
 import { useEffect } from 'react';
-import type { ColorValue } from 'react-native';
 
-import { useStrings } from '@/i18n';
-import { TabBar } from '@/components/tab-bar';
+import { HillTabs } from '@/components/sky/hill-tabs';
 import { usePendingInvite } from '@/features/groups/pending-invite';
+import { useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
-
-// Decorative: the tab's label names it.
-function icon(name: AndroidSymbol) {
-  return function TabIcon({ color, size }: { color: ColorValue; size: number }) {
-    return (
-      <SymbolView
-        name={{ android: name }}
-        size={size}
-        tintColor={color}
-        importantForAccessibility="no-hide-descendants"
-      />
-    );
-  };
-}
 
 export const unstable_settings = { anchor: 'today' };
 
+/** The app's two places: Me and Family. */
 export default function TabsLayout() {
   const t = useStrings();
   const { colors } = useTheme();
@@ -39,15 +24,20 @@ export default function TabsLayout() {
 
   return (
     <Tabs
-      tabBar={(props) => <TabBar {...props} />}
+      tabBar={({ state, navigateToTab }) => (
+        <HillTabs
+          selected={state.routes[state.index].name === 'group' ? 'family' : 'me'}
+          onSelect={(place) => {
+            const route = state.routes.find(
+              (each) => each.name === (place === 'me' ? 'today' : 'group'),
+            );
+            if (route) navigateToTab(route.key);
+          }}
+        />
+      )}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
-      <Tabs.Screen name="today" options={{ title: t.tabs.today, tabBarIcon: icon('calendar_today') }} />
-      <Tabs.Screen
-        name="medicines"
-        options={{ title: t.tabs.medicines, tabBarIcon: icon('medication') }}
-      />
-      <Tabs.Screen name="group" options={{ title: t.tabs.family, tabBarIcon: icon('group') }} />
-      <Tabs.Screen name="settings" options={{ title: t.tabs.settings, tabBarIcon: icon('settings') }} />
+      <Tabs.Screen name="today" options={{ title: t.tabs.me }} />
+      <Tabs.Screen name="group" options={{ title: t.tabs.family }} />
     </Tabs>
   );
 }

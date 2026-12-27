@@ -2,6 +2,7 @@ import { type ReactNode, useContext } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
+import { SkyContext } from '@/theme/sky-context';
 import { useTheme } from '@/theme/use-theme';
 
 import { useReducedMotion } from './use-reduced-motion';
@@ -9,7 +10,16 @@ import { useReducedMotion } from './use-reduced-motion';
 type Props = { children: ReactNode; onClose: () => void };
 
 /** A panel that slides up over the page. Back or a tap outside closes it. */
-export function Sheet({ children, onClose }: Props) {
+export function Sheet(props: Props) {
+  // A sheet is an ordinary surface, whatever sky it rises over.
+  return (
+    <SkyContext.Provider value={null}>
+      <Panel {...props} />
+    </SkyContext.Provider>
+  );
+}
+
+function Panel({ children, onClose }: Props) {
   const { colors, spacing, radii } = useTheme();
   const reduced = useReducedMotion();
   // The sheet draws to the screen's edge, under Android's navigation bar.
@@ -30,7 +40,7 @@ export function Sheet({ children, onClose }: Props) {
           style={[
             styles.panel,
             {
-              backgroundColor: colors.surface,
+              backgroundColor: colors.sheet,
               borderTopLeftRadius: radii.sheet,
               borderTopRightRadius: radii.sheet,
               paddingBottom: bottom,

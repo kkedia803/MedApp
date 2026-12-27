@@ -1,5 +1,6 @@
 import { expo } from '../../../app.json';
 import { getTheme, fonts, onCoral, onHero, typography } from '..';
+import { badge, onHill, skies, skyInks, skyPhase } from '../sky';
 
 function luminance(hex: string) {
   const [r, g, b] = [1, 3, 5].map((at) => {
@@ -65,4 +66,72 @@ it('sets a family, never a weight, and no text under 14sp', () => {
     expect(style).not.toHaveProperty('fontWeight');
     expect(style.fontSize).toBeGreaterThanOrEqual(14);
   }
+});
+
+/** A see-through colour as it looks over a solid one. */
+function over(rgba: string, under: string) {
+  const [r, g, b, alpha] = rgba.match(/[\d.]+/g)!.map(Number);
+  const below = [1, 3, 5].map((at) => parseInt(under.slice(at, at + 2), 16));
+  return `#${[r, g, b]
+    .map((channel, i) => Math.round(channel * alpha + below[i] * (1 - alpha)).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+describe.each(['light', 'dark'] as const)('%s skies', (mode) => {
+  const looks = Object.entries(skies[mode]);
+
+  it.each(looks)('reads on the %s sky, its cards and its hills', (_, look) => {
+    const inks = skyInks[look.ink];
+    const palette = getTheme(look.ink === 'white' ? 'dark' : 'light').colors;
+    const [back, middle, front] = look.hills;
+    const cards = look.gradient.map((stop) => over(inks.card, stop));
+    const pairs = [
+      // Text straight on the sky, and on the two hills behind the front one.
+      ...look.gradient.map((stop) => [inks.ink, stop]),
+      ...(look.ink === 'dark' ? [[inks.ink, middle], [inks.ink, back]] : [[inks.ink, middle]]),
+      // The tabs and the handle, on the front hill.
+      [onHill, front],
+      [inks.onButton, inks.button],
+      ...cards.flatMap((card) =>
+        [inks.ink, palette.mutedText, palette.dangerText, inks.lowInk].map((text) => [text, card]),
+      ),
+    ];
+    expect(pairs.filter(([text, page]) => contrast(text, page) < 4.5)).toEqual([]);
+  });
+
+  it.each(looks)('draws the stock bar clearly against the %s sky', (_, look) => {
+    const inks = skyInks[look.ink];
+    for (const stop of look.gradient) {
+      expect(contrast(inks.stockFill, stop)).toBeGreaterThanOrEqual(1.9);
+    }
+  });
+});
+
+it('keeps sheets and solid buttons readable', () => {
+  for (const mode of ['light', 'dark'] as const) {
+    const { colors } = getTheme(mode);
+    for (const [text, page] of [
+      [colors.text, colors.sheet],
+      [colors.mutedText, colors.sheet],
+      [colors.mutedText, colors.soft],
+      [colors.primary, colors.sheet],
+      [colors.onButton, colors.button],
+      [onHill, badge],
+    ]) {
+      expect(contrast(text, page)).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});
+
+it('picks the sky by the time of day', () => {
+  expect(['04:59', '05:00', '10:59', '11:00', '17:00', '19:59', '20:00', '00:00'].map(skyPhase)).toEqual([
+    'night',
+    'dawn',
+    'dawn',
+    'day',
+    'dusk',
+    'dusk',
+    'night',
+    'night',
+  ]);
 });

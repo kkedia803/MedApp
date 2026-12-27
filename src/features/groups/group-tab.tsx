@@ -1,11 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback } from 'react';
+import { View } from 'react-native';
 
 import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
 import { EmptyState } from '@/components/empty-state';
 import { Message } from '@/components/message';
 import { Screen } from '@/components/screen';
+import { useTabsRoom } from '@/components/sky/hill-tabs';
 import { Title } from '@/components/title';
 
 import type { Group } from './groups-api';
@@ -14,8 +16,6 @@ import { useGroups } from './groups-provider';
 type Props = {
   title: string;
   accent?: string;
-  /** Replaces the title and group name. */
-  header?: ReactNode;
   /** What to say when the user has no group. */
   empty: string;
   /** What to offer then, instead of the way to the Family tab. */
@@ -24,9 +24,11 @@ type Props = {
 };
 
 /** A tab that shows the active group: its name, or why there is none to show. */
-export function GroupTab({ title, accent, header, empty, noGroup, children }: Props) {
+export function GroupTab({ title, accent, empty, noGroup, children }: Props) {
   const { groups, activeGroup, failed, reload } = useGroups();
   const t = useStrings();
+  // The two tabs rest over the foot of the screen.
+  const tabsRoom = useTabsRoom();
 
   useFocusEffect(
     useCallback(() => {
@@ -35,11 +37,11 @@ export function GroupTab({ title, accent, header, empty, noGroup, children }: Pr
   );
 
   return (
-    <Screen edges={['top', 'left', 'right']}>
-      {header ?? <Title accent={accent}>{title}</Title>}
+    <Screen edges={['top', 'left', 'right']} footer={<View style={{ height: tabsRoom }} />}>
+      <Title accent={accent}>{title}</Title>
       {activeGroup ? (
         <>
-          {!header && <Message tone="muted">{activeGroup.name}</Message>}
+          <Message tone="muted">{activeGroup.name}</Message>
           {children(activeGroup)}
         </>
       ) : failed ? (
