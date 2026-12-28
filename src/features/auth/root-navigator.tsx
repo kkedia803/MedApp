@@ -29,7 +29,12 @@ export function RootNavigator() {
 
   return (
     <Stack
-      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+      screenOptions={{
+        headerShown: false,
+        // A short rise and fade: quicker than Android's own slide.
+        animation: 'fade_from_bottom',
+        contentStyle: { backgroundColor: colors.background },
+      }}>
       <Stack.Protected guard={status === 'signed-out'}>
         <Stack.Screen name="(auth)/sign-in" />
       </Stack.Protected>
@@ -42,9 +47,8 @@ export function RootNavigator() {
         <Stack.Screen name="group/create" options={{ presentation: 'modal' }} />
         <Stack.Screen name="group/manage" options={{ presentation: 'modal' }} />
         <Stack.Screen name="group/invite" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="member/[memberId]" />
-        {/* These two spring up over the screen beneath, which stays in view. */}
-        <Stack.Screen name="medicines" options={overlay} />
+        {/* These two slide up over the screen beneath, which stays in view. */}
+        <Stack.Screen name="member/[memberId]" options={overlay} />
         <Stack.Screen name="day/[memberId]" options={overlay} />
         <Stack.Screen name="settings" />
         <Stack.Screen name="history/[memberId]" />

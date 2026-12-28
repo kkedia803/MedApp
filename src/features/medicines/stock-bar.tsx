@@ -1,18 +1,18 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { skyInks } from '@/theme/sky';
-import { useSkySurface } from '@/theme/sky-context';
+import { BAR_MS, ease } from '@/components/sky/timing';
+import { useInks } from '@/theme/use-theme';
 
 /** How much is left, drawn. The words beside it say the same, so it is not read out. */
-export function StockBar({ fill, low, moving, delay }: { fill: number; low: boolean; moving: boolean; delay: number }) {
-  const inks = skyInks[useSkySurface()?.ink ?? 'dark'];
+export function StockBar({ fill, low, moving }: { fill: number; low: boolean; moving: boolean }) {
+  const inks = useInks();
   const grown = useSharedValue(moving ? 0 : 1);
 
   useEffect(() => {
-    grown.set(moving ? withDelay(delay, withTiming(1, { duration: 500 })) : 1);
-  }, [moving, delay, grown]);
+    grown.set(moving ? withTiming(1, { duration: BAR_MS, easing: ease.out }) : 1);
+  }, [moving, grown]);
 
   const style = useAnimatedStyle(() => ({ width: `${Math.max(0, Math.min(1, fill)) * 100 * grown.get()}%` }));
 

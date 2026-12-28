@@ -15,17 +15,19 @@ export type Hero =
 
 /**
  * `today` is the person's scheduled doses for today, earliest first. The earliest
- * pending one leads, else the earliest missed one.
+ * pending one leads, else the earliest missed one. On another person's card a missed
+ * one leads instead (`missedFirst`): it is why Family sent you there.
  */
 export function heroFor(
   today: Dose[],
   queued: ReadonlyMap<string, MarkStatus>,
   asNeeded: Medicine[],
   medicinesKnown: boolean,
+  missedFirst = false,
 ): Hero {
-  const dose =
-    today.find((each) => each.status === 'pending') ??
-    today.find((each) => each.status === 'missed');
+  const pending = today.find((each) => each.status === 'pending');
+  const missed = today.find((each) => each.status === 'missed');
+  const dose = missedFirst ? (missed ?? pending) : (pending ?? missed);
   if (dose) return { kind: 'dose', dose, queuedAs: queued.get(dose.id) };
   if (asNeeded.length > 0) return { kind: 'as-needed', medicine: asNeeded[0] };
   if (today.length > 0) return { kind: 'done', skipped: today.some((each) => each.status === 'skipped') };

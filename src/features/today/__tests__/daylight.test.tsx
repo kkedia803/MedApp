@@ -2,9 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
-import { AccessibilityInfo, BackHandler, Dimensions } from 'react-native';
+import { AccessibilityInfo, Dimensions } from 'react-native';
 
-import { isSwipeUp } from '@/components/sky/medicines-handle';
 import { isSwipeDown } from '@/components/sky/slide-panel';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { fetchDoses, type Dose } from '@/features/doses/doses-api';
@@ -107,13 +106,7 @@ const press = async (name: string) => {
   await act(async () => {});
 };
 
-it('counts a swipe up or down only when it is far or fast enough', () => {
-  expect([isSwipeUp(-41, 0), isSwipeUp(-10, -0.6), isSwipeUp(-20, -0.1), isSwipeUp(50, 1)]).toEqual([
-    true,
-    true,
-    false,
-    false,
-  ]);
+it('counts a drag down only when it is far or fast enough', () => {
   expect([isSwipeDown(220, 0, 800), isSwipeDown(20, 0.6, 800), isSwipeDown(100, 0.1, 800)]).toEqual([
     true,
     true,
@@ -121,21 +114,7 @@ it('counts a swipe up or down only when it is far or fast enough', () => {
   ]);
 });
 
-it('takes Android Back from My medicines to Me', async () => {
-  const listen = jest.spyOn(BackHandler, 'addEventListener');
-  const router = await open('/today');
-  await press('My medicines');
-  expect(router.getPathname()).toBe('/medicines');
-
-  await act(async () => {
-    listen.mock.lastCall![1]({} as never);
-  });
-
-  expect(router.getPathname()).toBe('/today');
-  listen.mockRestore();
-});
-
-it('opens My medicines over Me when a stock alert is tapped', async () => {
+it('opens My medicines when a stock alert is tapped', async () => {
   const router = await open('/group');
 
   await act(async () => {
@@ -151,8 +130,7 @@ it('opens My medicines over Me when a stock alert is tapped', async () => {
   });
 
   expect(router.getPathname()).toBe('/medicines');
-  await press('Back to my day');
-  expect(router.getPathname()).toBe('/today');
+  expect(screen.getByRole('tab', { name: 'My medicines' })).toBeSelected();
 });
 
 it('opens history from the day sheet', async () => {
@@ -228,11 +206,11 @@ describe('with large text', () => {
   beforeEach(() => Dimensions.set({ window: { ...window, fontScale: 2 } }));
   afterEach(() => Dimensions.set({ window }));
 
-  it('replaces the sun path with a count, and the handle with a button', async () => {
+  it('replaces the sun path with a count, and keeps all three places', async () => {
     const router = await open('/today');
 
     expect(screen.queryByLabelText('0 of 1 doses taken today')).toBeNull();
-    expect(screen.getByRole('button', { name: 'My medicines' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'My medicines' })).toBeTruthy();
     await press('0 of 1 taken');
 
     expect(router.getPathname()).toBe('/day/rin');
@@ -248,6 +226,6 @@ it('flies the pill to the sun path when animations are allowed, and clears it aw
   await act(async () => jest.advanceTimersByTime(3_000));
 
   // Whatever moved, what can be done is still on the screen.
-  expect(screen.getByRole('button', { name: 'My medicines' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'My medicines' })).toBeTruthy();
   announce.mockRestore();
 });

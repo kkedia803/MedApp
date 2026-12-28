@@ -5,7 +5,7 @@ const { View } = require('react-native');
 
 const builder = () => {
   const entering = {};
-  for (const step of ['delay', 'duration']) entering[step] = () => entering;
+  for (const step of ['delay', 'duration', 'easing']) entering[step] = () => entering;
   return entering;
 };
 const shared = (first) => {
@@ -21,6 +21,7 @@ module.exports = {
   useAnimatedStyle: (style) => style(),
   withTiming: same,
   withSpring: same,
+  ReduceMotion: { Never: 'never', System: 'system' },
   withRepeat: same,
   withDelay: (_delay, value) => value,
   withSequence: (...steps) => steps[steps.length - 1],

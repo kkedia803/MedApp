@@ -9,9 +9,7 @@ import { useLargeText } from '@/components/use-large-text';
 import { useAsNeeded, type AsNeededInput } from '@/features/doses/as-needed';
 import type { Member } from '@/features/groups/groups-api';
 import { strings, useStrings } from '@/i18n';
-import { skyInks } from '@/theme/sky';
-import { useSkySurface } from '@/theme/sky-context';
-import { useTheme } from '@/theme/use-theme';
+import { useInks, useTheme } from '@/theme/use-theme';
 
 import { formatDate, shortSchedule, todayIn } from './date-time';
 import { foodNote } from './look';
@@ -48,8 +46,6 @@ type RowProps = {
   members: Member[];
   photoUri?: string;
   moving: boolean;
-  /** Its place in the list, so that bars grow one after another. */
-  index: number;
 };
 
 /** What a row says about a medicine, and how to read it out. */
@@ -83,16 +79,16 @@ function useWords({ medicine, owner, members }: Pick<RowProps, 'medicine' | 'own
   };
 }
 
-function Bar({ words, moving, index }: { words: ReturnType<typeof useWords>; moving: boolean; index: number }) {
+function Bar({ words, moving }: { words: ReturnType<typeof useWords>; moving: boolean }) {
   return words.share === null ? null : (
-    <StockBar fill={words.share} low={words.low} moving={moving} delay={index * 60} />
+    <StockBar fill={words.share} low={words.low} moving={moving} />
   );
 }
 
 /** When it is taken on the left, how much is left on the right. */
 function Lines({ words }: { words: ReturnType<typeof useWords> }) {
   const { colors, typography } = useTheme();
-  const inks = skyInks[useSkySurface()?.ink ?? 'dark'];
+  const inks = useInks();
   const large = useLargeText();
   const { quantity, rest, schedule, extra, low } = words;
   const urgent = (text: string) => (
@@ -138,7 +134,7 @@ function Lines({ words }: { words: ReturnType<typeof useWords> }) {
 
 /** One medicine. Tapping one that is still taken opens it for editing. */
 export function MedicineRow(props: RowProps) {
-  const { medicine, owner, photoUri, moving, index } = props;
+  const { medicine, owner, photoUri, moving } = props;
   const t = useStrings();
   const { colors, typography } = useTheme();
   const words = useWords(props);
@@ -154,7 +150,7 @@ export function MedicineRow(props: RowProps) {
       />
       <View style={[styles.words, large && styles.wide]}>
         <Text style={[typography.rowName, { color: colors.text }]}>{medicine.name}</Text>
-        <Bar words={words} moving={moving} index={index} />
+        <Bar words={words} moving={moving} />
         <Lines words={words} />
       </View>
     </View>
@@ -175,7 +171,7 @@ export function MedicineRow(props: RowProps) {
 
 /** A medicine taken only when needed: its row, with Take now on it. */
 export function AsNeededRow(props: RowProps & Omit<AsNeededInput, 'medicine' | 'owner' | 'members'>) {
-  const { medicine, owner, photoUri, moving, index } = props;
+  const { medicine, owner, photoUri, moving } = props;
   const t = useStrings();
   const { colors, typography, spacing } = useTheme();
   const words = useWords(props);
@@ -194,7 +190,7 @@ export function AsNeededRow(props: RowProps & Omit<AsNeededInput, 'medicine' | '
         <View style={styles.words}>
           <Text style={[typography.doseName, { color: colors.text }]}>{medicine.name}</Text>
           <Message style={typography.caption}>{medicine.doseText}</Message>
-          <Bar words={words} moving={moving} index={index} />
+          <Bar words={words} moving={moving} />
           <Lines words={words} />
           <Message tone="muted" style={typography.caption}>
             {summary}

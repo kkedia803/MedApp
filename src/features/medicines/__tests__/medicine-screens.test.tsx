@@ -119,6 +119,13 @@ beforeEach(async () => {
 
 const open = (initialUrl: string) => renderRouter('./app', { initialUrl });
 const press = (text: string) => fireEvent.press(screen.getByText(text));
+/** Another member's medicines, inside their card. */
+async function openTheirs() {
+  const router = await open('/member/ari?groupId=fern');
+  await fireEvent.press(await screen.findByRole('button', { name: "Ari's medicines" }));
+  await screen.findByRole('header', { name: "Ari's medicines" });
+  return router;
+}
 const pressLabel = (name: string) => fireEvent.press(screen.getByLabelText(name));
 const type = (label: string, text: string) =>
   fireEvent.changeText(screen.getByLabelText(label), text);
@@ -150,11 +157,10 @@ describe('my medicines', () => {
     expect(screen.getByText('Added by a former member')).toBeTruthy();
     expect(screen.queryByText('Morning tablet')).toBeNull();
     expect(screen.queryByText('Old syrup')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Back to my day' })).toBeTruthy();
   });
 
   it('shows another member’s, with short schedules and their time zone', async () => {
-    await open('/medicines?memberId=ari&groupId=fern');
+    await openTheirs();
 
     expect(await screen.findByText('Morning tablet')).toBeTruthy();
     expect(screen.getByRole('header', { name: "Ari's medicines" })).toBeTruthy();
@@ -162,7 +168,7 @@ describe('my medicines', () => {
     expect(screen.getByText('Times are in Asia/Kolkata.')).toBeTruthy();
     expect(screen.getByText('Added by Rin')).toBeTruthy();
     expect(screen.queryByText('Example drops')).toBeNull();
-    expect(screen.getByRole('button', { name: "Back to Ari's day" })).toBeTruthy();
+    expect(screen.getByRole('button', { name: "Ari's day" })).toBeTruthy();
   });
 
   it('keeps stopped medicines folded away, without an Edit button', async () => {
@@ -177,11 +183,11 @@ describe('my medicines', () => {
 
   it('adds for the person shown', async () => {
     jest.mocked(fetchMedicines).mockResolvedValue([drops]);
-    const router = await open('/medicines?memberId=ari&groupId=fern');
+    const router = await openTheirs();
 
     expect(await screen.findByText('No medicines for Ari yet.')).toBeTruthy();
     expect(screen.queryByText('Example drops')).toBeNull();
-    await press('Add medicine');
+    await press('Add medicine for Ari');
     expect(await screen.findByRole('radio', { name: 'For Ari' })).toBeChecked();
     expect(router.getPathname()).toBe('/medicine/add');
   });
@@ -450,7 +456,7 @@ describe('adding a medicine', () => {
 
 describe('editing a medicine', () => {
   async function openEdit() {
-    const router = await open('/medicines?memberId=ari&groupId=fern');
+    const router = await openTheirs();
     await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
     await screen.findByLabelText('Medicine name');
     return router;
@@ -492,7 +498,7 @@ describe('editing a medicine', () => {
     });
     expect(addMedicine).not.toHaveBeenCalled();
     expect(await screen.findByText('Morning tablet')).toBeTruthy();
-    expect(router.getPathname()).toBe('/medicines');
+    expect(router.getPathname()).toBe('/member/ari');
   });
 
   it('keeps the edits when saving fails', async () => {
@@ -522,7 +528,7 @@ describe('editing a medicine', () => {
     expect(stopMedicine).toHaveBeenCalledWith('tablet');
     expect(syncReminders).toHaveBeenCalled();
     expect(await screen.findByText('Morning tablet')).toBeTruthy();
-    expect(router.getPathname()).toBe('/medicines');
+    expect(router.getPathname()).toBe('/member/ari');
   });
 
   it('stays open when stopping fails', async () => {
@@ -598,7 +604,7 @@ describe('another person', () => {
 
     expect(jest.mocked(addMedicine).mock.lastCall![2]).toBe('ari');
     expect(await screen.findByText('Morning tablet')).toBeTruthy();
-    expect(router.getPathname()).toBe('/medicines');
+    expect(router.getPathname()).toBe('/member/ari');
   });
 
   it('shows that their day is loading', async () => {
@@ -725,7 +731,7 @@ describe('quantity and expiry', () => {
 
     async function openEdit() {
       jest.mocked(fetchMedicine).mockResolvedValue(counted);
-      await open('/medicines?memberId=ari&groupId=fern');
+      await openTheirs();
       await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
       await screen.findByLabelText('Medicine name');
     }
@@ -934,7 +940,7 @@ describe('the photo', () => {
 
   it('is removed from a medicine that has one, when saved', async () => {
     jest.mocked(fetchMedicine).mockResolvedValue({ ...tablet, photoKey: 'medicines/tablet/k.jpg' });
-    await open('/medicines?memberId=ari&groupId=fern');
+    await openTheirs();
     await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
     await screen.findByLabelText('Medicine name');
 
@@ -948,7 +954,7 @@ describe('the photo', () => {
   it('says so, and not that the photo can be added again, when removing it fails', async () => {
     jest.mocked(fetchMedicine).mockResolvedValue({ ...tablet, photoKey: 'medicines/tablet/k.jpg' });
     jest.mocked(removePhoto).mockRejectedValueOnce(new PhotoError('offline'));
-    await open('/medicines?memberId=ari&groupId=fern');
+    await openTheirs();
     await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
     await screen.findByLabelText('Medicine name');
 
