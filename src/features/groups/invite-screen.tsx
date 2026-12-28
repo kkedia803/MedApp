@@ -3,12 +3,11 @@ import { useState } from 'react';
 import { AccessibilityInfo, Share, Text } from 'react-native';
 
 import { Button } from '@/components/button';
-import { GradientCard } from '@/components/gradient-card';
+import { Card } from '@/components/card';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
 import { Orb } from '@/components/orb';
 import { language, useStrings } from '@/i18n';
-import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
 import { closeModal } from './close-modal';
@@ -28,7 +27,7 @@ const formatExpiry = (iso: string) =>
 export function InviteScreen() {
   const t = useStrings();
   const { activeGroup, reload } = useGroups();
-  const { typography } = useTheme();
+  const { colors, typography } = useTheme();
   const [invite, setInvite] = useState<(Invite & { groupId: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -94,18 +93,18 @@ export function InviteScreen() {
     <ModalFrame title={t.invite.to(group.name)} accent={group.name} onClose={closeModal}>
       {current ? (
         <>
-          <GradientCard style={{ alignItems: 'center' }}>
-            <Message style={{ color: onHero }}>{t.invite.code}</Message>
-            <Text selectable style={[typography.title, { color: onHero, textAlign: 'center' }]}>
+          <Card style={{ alignItems: 'center' }}>
+            <Message>{t.invite.code}</Message>
+            <Text selectable style={[typography.title, { color: colors.text, textAlign: 'center' }]}>
               {current.code}
             </Text>
-            <Message style={{ color: onHero }}>{t.invite.validUntil(formatExpiry(current.expiresAt))}</Message>
-            <Message style={{ color: onHero }}>
+            <Message>{t.invite.validUntil(formatExpiry(current.expiresAt))}</Message>
+            <Message>
               {current.maxUses === 1
                 ? t.invite.onePerson
                 : t.invite.usesLeft(current.maxUses - current.uses)}
             </Message>
-          </GradientCard>
+          </Card>
           {notice && <Message tone={notice.tone}>{notice.text}</Message>}
           <Button label={t.invite.share} onPress={() => share(current)} />
           <Button label={t.invite.copy} variant="secondary" onPress={() => copy(current)} />

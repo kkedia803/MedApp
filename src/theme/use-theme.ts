@@ -3,8 +3,27 @@ import { useColorScheme } from 'react-native';
 import { useLanguage } from '@/i18n';
 
 import { getTheme } from '.';
+import { skyInks } from './sky';
+import { useSkySurface } from './sky-context';
 
-/** Theme tokens for the device's current appearance and the app's language. */
+/** Theme tokens for what is behind the component, and the app's language. */
 export function useTheme() {
-  return getTheme(useColorScheme() === 'dark' ? 'dark' : 'light', useLanguage());
+  const device = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const sky = useSkySurface();
+  const language = useLanguage();
+  if (!sky) return getTheme(device, language);
+
+  // A sky's ink decides the palette, not the phone: a night sky is dark in light mode too.
+  const theme = getTheme(sky.ink === 'white' ? 'dark' : 'light', language);
+  const inks = skyInks[sky.ink];
+  return {
+    ...theme,
+    colors: {
+      ...theme.colors,
+      surface: inks.card,
+      button: inks.button,
+      onButton: inks.onButton,
+      ...(sky.bare && { text: inks.ink, mutedText: inks.ink, accent: inks.ink, primary: inks.ink }),
+    },
+  };
 }

@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme/use-theme';
@@ -14,7 +13,7 @@ type Props = {
 
 /** An on/off setting: its name, then a switch. */
 export function Choice({ label, checked, onPress, disabled }: Props) {
-  const { colors, gradients, spacing, minTouchTarget } = useTheme();
+  const { colors, spacing, minTouchTarget } = useTheme();
 
   return (
     <Pressable
@@ -29,13 +28,12 @@ export function Choice({ label, checked, onPress, disabled }: Props) {
         style={[
           styles.track,
           {
-            backgroundColor: colors.soft,
+            backgroundColor: checked ? colors.button : colors.soft,
             borderColor: checked ? 'transparent' : colors.border,
             alignItems: checked ? 'flex-end' : 'flex-start',
           },
         ]}>
-        {checked && <LinearGradient colors={gradients.action} style={StyleSheet.absoluteFill} />}
-        <View style={[styles.thumb, { backgroundColor: checked ? '#FFFFFF' : colors.border }]} />
+        <View style={[styles.thumb, { backgroundColor: checked ? colors.onButton : colors.border }]} />
       </View>
     </Pressable>
   );

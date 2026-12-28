@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useRef } from 'react';
-import { AccessibilityInfo, type HostInstance, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
@@ -8,9 +8,7 @@ import { IconButton } from './icon-button';
 import { Message } from './message';
 import { Screen } from './screen';
 import { Title } from './title';
-
-// Android ignores focus requests while the screen is still sliding in.
-const FOCUS_DELAY_MS = 500;
+import { useFocusOnOpen } from './use-focus-on-open';
 
 type Props = {
   title: string;
@@ -21,34 +19,30 @@ type Props = {
   footer?: ReactNode;
   /** Shown above a centred title, for a person or a picture. */
   portrait?: ReactNode;
+  /** Shown between the back button and the title, such as the steps of a form. */
+  top?: ReactNode;
 };
 
 /** A modal page: a back button, then a heading that the screen reader starts on. */
-export function ModalFrame({ title, accent, subtitle, onClose, children, footer, portrait }: Props) {
+export function ModalFrame({ title, accent, subtitle, onClose, children, footer, portrait, top }: Props) {
   const t = useStrings();
   const { spacing } = useTheme();
-  const heading = useRef<HostInstance>(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (heading.current) AccessibilityInfo.sendAccessibilityEvent(heading.current, 'focus');
-    }, FOCUS_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  const heading = useFocusOnOpen();
 
   return (
-    <Screen footer={footer}>
+    <Screen footer={footer} sun={!top}>
       <View style={[styles.header, { gap: spacing.md }]}>
         <IconButton icon="arrow_back" label={t.common.close} onPress={onClose} />
-        {!portrait && (
-          <View style={styles.titles}>
-            <Title ref={heading} size="heading" accent={accent}>
-              {title}
-            </Title>
-            {subtitle && <Message tone="muted">{subtitle}</Message>}
-          </View>
-        )}
       </View>
+      {top}
+      {!portrait && (
+        <View style={styles.titles}>
+          <Title ref={heading} size="heading" accent={accent}>
+            {title}
+          </Title>
+          {subtitle && <Message tone="muted">{subtitle}</Message>}
+        </View>
+      )}
       {portrait && (
         <View style={[styles.portrait, { gap: spacing.sm }]}>
           {portrait}
@@ -65,6 +59,6 @@ export function ModalFrame({ title, accent, subtitle, onClose, children, footer,
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center' },
-  titles: { flex: 1 },
+  titles: { maxWidth: '82%' },
   portrait: { alignItems: 'center' },
 });

@@ -15,6 +15,8 @@ import {
   setReminders,
   syncReminders,
   undoDose,
+  canSnoozeDose,
+  snoozeDose,
 } from '../engine';
 import { readSnapshot } from '@/features/widget/store';
 import { en } from '@/i18n/en';
@@ -264,6 +266,39 @@ describe('Taken', () => {
 
     expect(setDoseStatus).not.toHaveBeenCalled();
     expect(await readQueue()).toHaveLength(1);
+  });
+});
+
+describe('snoozing from the app', () => {
+  const seen = { id: 'one', revision: 3, scheduledAt: start, medicine: 'Morning tablet' };
+
+  it('moves the reminder by 10 minutes, under the same limits as the notification', async () => {
+    jest.setSystemTime(start);
+
+    expect(await snoozeDose(seen, 'rin')).toBe(start + 10 * MINUTE);
+    expect(scheduled.get(identifier)?.trigger).toMatchObject({ date: start + 10 * MINUTE });
+    // Already waiting for its repeat.
+    expect(await canSnoozeDose(seen, 'rin')).toBe(false);
+
+    jest.setSystemTime(start + 10 * MINUTE);
+    expect(await snoozeDose(seen, 'rin')).toBe(start + 20 * MINUTE);
+    jest.setSystemTime(start + 20 * MINUTE);
+    expect(await snoozeDose(seen, 'rin')).toBeNull();
+  });
+
+  it('is not offered before the dose is due, past the missed cutoff, or without reminders', async () => {
+    jest.setSystemTime(start - MINUTE);
+    expect(await canSnoozeDose(seen, 'rin')).toBe(false);
+    jest.setSystemTime(start + 21 * MINUTE);
+    expect(await canSnoozeDose(seen, 'rin')).toBe(false);
+
+    jest.setSystemTime(start);
+    jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce({ granted: false } as never);
+    expect(await canSnoozeDose(seen, 'rin')).toBe(false);
+    await setReminders('rin', false);
+    expect(await canSnoozeDose(seen, 'rin')).toBe(false);
+    expect(await snoozeDose(seen, 'rin')).toBeNull();
+    expect(scheduled.size).toBe(0);
   });
 });
 

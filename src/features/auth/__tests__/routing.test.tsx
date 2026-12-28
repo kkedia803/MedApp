@@ -174,7 +174,7 @@ describe('route guard', () => {
       timezone: 'Asia/Kolkata',
     });
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Settings' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
     await fireEvent.press(await screen.findByText('Sign out'));
 
     expect(await screen.findByText('Continue with Google')).toBeTruthy();

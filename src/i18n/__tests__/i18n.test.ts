@@ -48,6 +48,18 @@ function accents(words: typeof en): [string, string][] {
     [words.settings.deleteTitle, words.settings.deleteAccent],
     [words.asNeeded.againTitle, words.asNeeded.againAccent],
     [words.common.didNotLoad, words.common.didNotLoadAccent],
+    [words.me.yourMedicines, words.me.medicinesAccent],
+    [words.me.theirMedicines('Test'), words.me.medicinesAccent],
+    [words.me.theirDay('Test'), words.me.dayAccent],
+    [words.me.notNowTitle('Test'), words.me.notNowAccent],
+    [words.me.allDone, words.me.allDoneAccent],
+    [words.me.allRecorded, words.me.allRecordedAccent],
+    [words.family.allOnTrack, words.family.allOnTrackAccent],
+    [words.family.justYou, words.family.justYouAccent],
+    [words.history.title, words.history.titleAccent],
+    [words.history.theirTitle('Test'), words.history.titleAccent],
+    [words.form.whenTitle, words.form.whenAccent],
+    [words.form.whenTitleFor('Test'), words.form.whenAccent],
   ];
 }
 

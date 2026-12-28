@@ -1,9 +1,8 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { type AndroidSymbol, SymbolView } from 'expo-symbols';
 import type { Ref } from 'react';
 import { type HostInstance, Pressable, StyleSheet, Text } from 'react-native';
 
-import { onCoral, onHero } from '@/theme';
+import { useSkySurface } from '@/theme/sky-context';
 import { useTheme } from '@/theme/use-theme';
 
 type Props = {
@@ -11,9 +10,8 @@ type Props = {
   onPress: () => void;
   /**
    * `danger` confirms something destructive; `destructive` leads to that question.
-   * `onHero` and `ghost` sit on the violet gradient.
    */
-  variant?: 'primary' | 'secondary' | 'quiet' | 'danger' | 'destructive' | 'link' | 'onHero' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'quiet' | 'danger' | 'destructive' | 'link';
   busy?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
@@ -22,6 +20,8 @@ type Props = {
   /** Shares a row instead of filling it. */
   compact?: boolean;
   grow?: boolean;
+  /** The one main thing to do on a sky screen. */
+  big?: boolean;
 };
 
 export function Button({
@@ -35,24 +35,24 @@ export function Button({
   icon,
   compact = false,
   grow = false,
+  big = false,
 }: Props) {
-  const { colors, gradients, typography, spacing, radii, minTouchTarget } = useTheme();
+  const { colors, typography, spacing, radii, minTouchTarget } = useTheme();
   const inactive = busy || disabled;
+  // On the sky itself, quieter buttons need something to sit on.
+  const onSky = useSkySurface()?.bare ? colors.surface : undefined;
 
   const looks = {
-    primary: { gradient: gradients.action, text: onHero },
-    danger: { gradient: gradients.coral, text: onCoral },
-    secondary: { border: colors.primary, text: colors.primary },
-    destructive: { border: colors.hairline, text: colors.dangerText },
-    quiet: { fill: colors.soft, text: colors.onSoft },
-    link: { text: colors.primary },
-    onHero: { fill: '#FFFFFF', text: '#2F25A0' },
-    ghost: { border: 'rgba(255,255,255,0.7)', fill: 'rgba(255,255,255,0.16)', text: onHero },
-  }[variant] as { gradient?: readonly [string, string, string]; border?: string; fill?: string; text: string };
+    primary: { fill: colors.button, text: colors.onButton },
+    danger: { fill: colors.danger, text: colors.onDanger },
+    secondary: { fill: onSky, border: onSky ? colors.hairline : colors.primary, text: colors.primary },
+    destructive: { fill: onSky, border: colors.hairline, text: colors.dangerText },
+    quiet: { fill: onSky ?? colors.soft, text: onSky ? colors.primary : colors.onSoft },
+    link: { fill: onSky, text: colors.primary },
+  }[variant] as { fill?: string; border?: string; text: string };
 
   // Disabled text stays at full opacity so it remains readable.
   const color = inactive ? colors.mutedText : looks.text;
-  const gradient = inactive ? undefined : looks.gradient;
 
   return (
     <Pressable
@@ -68,25 +68,17 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         {
-          minHeight: compact ? minTouchTarget : 52,
+          minHeight: big ? 64 : compact ? minTouchTarget : 52,
           paddingHorizontal: compact ? spacing.lg : spacing.xl,
           paddingVertical: spacing.sm,
           gap: spacing.sm,
           borderRadius: radii.pill,
           backgroundColor: inactive ? colors.soft : looks.fill,
-          borderColor: inactive ? 'transparent' : (looks.border ?? 'transparent'),
+          borderColor: inactive ? colors.border : (looks.border ?? 'transparent'),
           transform: [{ scale: pressed ? 0.97 : 1 }],
         },
         grow && styles.grow,
       ]}>
-      {gradient && (
-        <LinearGradient
-          colors={gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0.6 }}
-          style={[StyleSheet.absoluteFill, { borderRadius: radii.pill }]}
-        />
-      )}
       {icon && (
         <SymbolView
           name={{ android: icon }}
@@ -95,7 +87,7 @@ export function Button({
           importantForAccessibility="no-hide-descendants"
         />
       )}
-      <Text style={[typography.label, styles.label, { color }]}>{label}</Text>
+      <Text style={[big ? typography.button : typography.label, styles.label, { color }]}>{label}</Text>
     </Pressable>
   );
 }

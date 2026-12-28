@@ -1,5 +1,1 @@
-import { MemberDetailScreen } from '@/features/medicines/member-detail-screen';
-
-export default function MemberDetail() {
-  return <MemberDetailScreen />;
-}
+export { PersonScreen as default } from '@/features/today/person-screen';

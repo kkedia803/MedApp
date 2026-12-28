@@ -7,13 +7,13 @@ import { Card } from '@/components/card';
 import { Chip, ChipRow } from '@/components/chip';
 import { ConfirmAction } from '@/components/confirm-action';
 import { LabeledField } from '@/components/labeled-field';
-import { GradientCard } from '@/components/gradient-card';
 import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
 import { Float, Rise } from '@/components/motion';
 import { Overline } from '@/components/section-heading';
 import { useDiscardGuard } from '@/components/use-discard-guard';
+import { useAuth } from '@/features/auth/auth-provider';
 import { closeModal } from '@/features/groups/close-modal';
 import type { Group, Member } from '@/features/groups/groups-api';
 import { requestReminderSync } from '@/features/reminders/events';
@@ -93,6 +93,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
   const [photoBusy, setPhotoBusy] = useState(false);
   const storedPhoto = useMedicinePhotos(medicine ? [medicine] : [])[medicine?.id ?? ''];
   const { colors, spacing, typography } = useTheme();
+  const { profile } = useAuth();
   const adding = !medicine;
   const owner = members.find((member) => member.userId === values.forUserId);
   const ownerName = owner?.name ?? t.form.thisMember;
@@ -252,7 +253,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
 
   const what = (
     <>
-      <GradientCard style={{ gap: spacing.md }}>
+      <View style={{ gap: spacing.md }}>
         <Float style={styles.art}>
           <MedicineArt
             shape={values.shape}
@@ -269,7 +270,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
           maxLength={100}
           editable={!locked}
         />
-      </GradientCard>
+      </View>
       {errors.name && <Message tone="error">{errors.name}</Message>}
       <PhotoPicker
         hasPhoto={hasPhoto}
@@ -463,7 +464,15 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
   );
 
   const last = !adding || step === t.form.steps.length - 1;
-  const header = adding ? t.form.steps[step] : { title, accent: t.form.editAccent };
+  const whose = owner && owner.userId !== profile?.id ? owner.name : undefined;
+  const header = !adding
+    ? { title, accent: t.form.editAccent }
+    : step === 1
+      ? {
+          title: whose ? t.form.whenTitleFor(whose) : t.form.whenTitle,
+          accent: t.form.whenAccent,
+        }
+      : t.form.steps[step];
 
   return (
     <ModalFrame
@@ -471,6 +480,18 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
       accent={header.accent}
       subtitle={adding ? t.form.step(step + 1, t.form.steps.length) : undefined}
       onClose={close}
+      top={
+        adding ? (
+          <View style={[styles.stepper, { gap: spacing.sm }]} importantForAccessibility="no-hide-descendants">
+            {t.form.steps.map((each, index) => (
+              <View
+                key={each.title}
+                style={[styles.bar, { backgroundColor: colors.primary, opacity: index <= step ? 1 : 0.25 }]}
+              />
+            ))}
+          </View>
+        ) : undefined
+      }
       footer={
         savedNote ? (
           <Button label={t.common.done} onPress={close} />
@@ -543,5 +564,6 @@ const styles = StyleSheet.create({
   art: { alignSelf: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
+  bar: { flex: 1, height: 5, borderRadius: 3 },
   centre: { textAlign: 'center' },
 });

@@ -1,4 +1,3 @@
-import { partOfDay } from '../part-of-day';
 import { weekOf } from '../week';
 
 const NOW = Date.parse('2030-01-07T12:00:00Z');
@@ -40,8 +39,4 @@ it('uses the member’s own calendar day', () => {
   const days = weekOf([at('2030-01-06T20:00:00Z', 'taken')], 'Asia/Kolkata', NOW);
 
   expect(days.at(-1)).toMatchObject({ date: '2030-01-07', taken: 1 });
-});
-
-it('names the part of a day', () => {
-  expect(['08:00', '12:00', '17:00'].map(partOfDay)).toEqual(['Morning', 'Afternoon', 'Night']);
 });

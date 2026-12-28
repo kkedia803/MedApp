@@ -79,23 +79,43 @@ async function open(url: string) {
 }
 
 describe('tabs', () => {
-  it('offers the four destinations and marks the current one', async () => {
+  it('offers two places, Me and Family, and marks the current one', async () => {
     const router = await open('/today');
     await screen.findByText(noDoses);
 
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual([
-      'Today',
-      'Medicines',
+      'Me',
       'Family',
-      'Settings',
     ]);
-    expect(screen.getByRole('tab', { name: 'Today' })).toBeSelected();
+    expect(screen.getByRole('tab', { name: 'Me' })).toBeSelected();
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Medicines' }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Family' }));
+
+    expect(await screen.findByLabelText('Ari, No doses today')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Family' })).toBeSelected();
+    expect(router.getPathname()).toBe('/group');
+  });
+
+  it('brings up My medicines from its handle, and goes back', async () => {
+    const router = await open('/today');
+    await screen.findByText(noDoses);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'My medicines' }));
 
     expect(await screen.findByText('You have no medicines yet.')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: 'Medicines' })).toBeSelected();
     expect(router.getPathname()).toBe('/medicines');
+    await press('⌄ Back to my day');
+    expect(router.getPathname()).toBe('/today');
+  });
+
+  it('opens Settings from the gear on Me', async () => {
+    const router = await open('/today');
+    await screen.findByText(noDoses);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
+
+    expect(await screen.findByText('Sign out')).toBeTruthy();
+    expect(router.getPathname()).toBe('/settings');
   });
 
   it('keeps Sign out in Settings', async () => {
@@ -106,14 +126,14 @@ describe('tabs', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
   });
 
-  it('points someone without a group to the Family tab', async () => {
+  it('offers someone without a group to create or join one on Me', async () => {
     jest.mocked(fetchGroups).mockResolvedValue([]);
     const router = await open('/today');
 
-    await fireEvent.press(await screen.findByText('Go to Family'));
+    await fireEvent.press(await screen.findByText('Create a group'));
 
-    expect(await screen.findByText("You haven't joined a group yet.")).toBeTruthy();
-    expect(router.getPathname()).toBe('/group');
+    expect(await screen.findByLabelText('Group name')).toBeTruthy();
+    expect(router.getPathname()).toBe('/group/create');
   });
 
   it('offers a retry, not an empty state, when the groups cannot be read', async () => {
@@ -429,7 +449,7 @@ describe('joining with a code', () => {
 
     await fireEvent.press(await screen.findByText('Open group'));
 
-    expect(await screen.findByText('Oak family')).toBeTruthy();
+    expect(await screen.findByText(/^Oak family · /)).toBeTruthy();
     expect(router.getPathname()).toBe('/group');
   });
 
@@ -534,7 +554,7 @@ describe('family tab', () => {
     await screen.findByLabelText('Ari, No doses today');
 
     expect(screen.getByLabelText('Rin · You, No doses today')).toBeTruthy();
-    await press('Manage group');
+    await fireEvent.press(screen.getByRole('button', { name: 'Manage group' }));
 
     expect(await screen.findByText('Members')).toBeTruthy();
     expect(router.getPathname()).toBe('/group/manage');

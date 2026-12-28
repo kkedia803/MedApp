@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { useStrings } from '@/i18n';
 import { Button } from '@/components/button';
@@ -10,7 +10,12 @@ import { useReminders } from './reminder-provider';
 import { dismissPrompt, isPromptDismissed } from './store';
 
 /** Offered once on this device, the first time the user has a dose to come. */
-export function SetupPrompt() {
+export function SetupPrompt({
+  instead = null,
+}: {
+  /** Shown in the same place while there is nothing to offer. */
+  instead?: ReactNode;
+}) {
   const t = useStrings();
   const { upcoming } = useReminders();
   const [dismissed, setDismissed] = useState(true);
@@ -27,7 +32,7 @@ export function SetupPrompt() {
     };
   }, [upcoming]);
 
-  if (!upcoming || dismissed) return null;
+  if (!upcoming || dismissed) return instead;
 
   function dismiss() {
     setDismissed(true);

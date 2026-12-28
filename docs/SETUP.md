@@ -133,6 +133,21 @@ npx eas-cli update --channel production --environment production --message "What
 A change to native code (a new native package, `app.json`, permissions) needs a higher
 `version` in `app.json` and a new APK. The version also decides which APKs an update reaches.
 
+## Releasing 1.5.0
+
+1.5.0 is the Daylight redesign. It adds `react-native-reanimated` and `react-native-worklets`,
+which are native code, so **it needs a new APK and must not be published as an update to 1.4.0
+phones** (they would not start). No migration, function or secret changes: it uses the server as
+1.4.0 does, so release 1.4.0's server steps first if they are not done.
+
+```sh
+npx eas-cli build --platform android --profile production
+```
+
+Install the APK over the old app on each phone. Then check on a real phone, ideally a cheap one:
+animation smoothness, the swipe up to My medicines and the drag to close it, the flying pill after
+Taken, TalkBack, the largest font size, Hindi, "Remove animations" and the widget.
+
 ## Releasing 1.4.0
 
 In this order, because 1.4.0 needs the new columns and functions, while 1.2.0 keeps working with

@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-27: claude, Daylight redesign (1.5.0) on `claude/zen-ramanujan-ho6khc`
+**Done:** #58-#64: Me and Family, the sky, sun path, My medicines panel, day sheet, history page, time tiles, motion. No server change. Jest, type-check, lint, pgTAP, Android bundle and an arm64 debug build pass.
+**Watch out:** never run on a phone or emulator. Screens were looked at only in a desktop browser, where the fonts, icons, gestures and Android behaviour differ. Check smoothness, swipe and drag, the flying pill, TalkBack order (also behind the panels), largest font, Hindi wording and the widget. Needs a new APK; do not publish it as an update to 1.4.0 phones. `expo-doctor` reports nine newer Expo patch versions; not upgraded here.
+**Next:** review and merge the PR, then #65.
+
 ## 2026-12-27: claude, review fixes on `claude/product-features`
 **Done:** nine review findings fixed with tests: a late "Take now" no longer reuses a lost record's id; the second-dose warning holds past midnight; expiry alarms due but not delivered are kept; alerts wait for notification permission; Today reloads as-needed medicines and says when it cannot; low-stock marks on the member chips; days left, course-end and widget wording.
 **Watch out:** still nothing seen on a device. Someone with no scheduled dose of their own is never shown the reminder setup prompt, so may not be asked for notification permission.

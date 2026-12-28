@@ -132,7 +132,7 @@ const at = (hours: number, minutes = 0) => new Date(2026, 0, 1, hours, minutes);
 
 async function openAdd(query = '') {
   const router = await open('/medicines');
-  await screen.findByText('Example drops · 1 drop');
+  await screen.findByText('Example drops');
   await act(async () => {
     jest.requireActual('expo-router').router.push(`/medicine/add${query}`);
   });
@@ -140,46 +140,29 @@ async function openAdd(query = '') {
   return router;
 }
 
-describe('medicines tab', () => {
-  it('lists yours first, then another member’s, with schedule and who added them', async () => {
+describe('my medicines', () => {
+  it('lists yours, with who added them, and leaves out other people’s', async () => {
     await open('/medicines');
 
-    expect(await screen.findByText('Example drops · 1 drop')).toBeTruthy();
+    expect(await screen.findByText('Example drops')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Your medicines' })).toBeTruthy();
+    expect(screen.getByText('9:00 AM')).toBeTruthy();
     expect(screen.getByText('Added by a former member')).toBeTruthy();
-    expect(screen.queryByText('Morning tablet · 1 tablet')).toBeNull();
-    expect(screen.queryByText('Old syrup · 1 drop')).toBeNull();
-
-    await pressLabel("Show Ari's medicines");
-
-    expect(screen.getByText('Morning tablet · 1 tablet')).toBeTruthy();
-    expect(screen.getByText('Daily at 8:00 AM · Mon, Thu at 8:00 PM')).toBeTruthy();
-    expect(screen.getByText('Times are in Asia/Kolkata.')).toBeTruthy();
-    expect(screen.getByText('Added by Rin')).toBeTruthy();
-    expect(screen.queryByText('Example drops · 1 drop')).toBeNull();
+    expect(screen.queryByText('Morning tablet')).toBeNull();
+    expect(screen.queryByText('Old syrup')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to my day' })).toBeTruthy();
   });
 
-  it('puts today’s doses first, with how many are taken', async () => {
-    jest.mocked(fetchDoses).mockResolvedValue([
-      {
-        id: 'd1',
-        userId: 'rin',
-        medicineId: 'drops',
-        scheduledAt: Date.now(),
-        medicine: 'Example drops',
-        doseText: '1 drop',
-        food: 'after',
-        status: 'taken',
-        revision: 1,
-        actedBy: 'rin',
-        actedAt: Date.now(),
-      },
-    ]);
-    await open('/medicines');
+  it('shows another member’s, with short schedules and their time zone', async () => {
+    await open('/medicines?memberId=ari&groupId=fern');
 
-    expect(await screen.findByText('1 of 1 taken')).toBeTruthy();
-    expect(screen.getByLabelText('Taken')).toBeTruthy();
-    expect(screen.getByText(/· after food$/)).toBeTruthy();
-    expect(screen.queryByText('Not due today')).toBeNull();
+    expect(await screen.findByText('Morning tablet')).toBeTruthy();
+    expect(screen.getByRole('header', { name: "Ari's medicines" })).toBeTruthy();
+    expect(screen.getByText('8:00 AM · Mon, Thu · 8:00 PM')).toBeTruthy();
+    expect(screen.getByText('Times are in Asia/Kolkata.')).toBeTruthy();
+    expect(screen.getByText('Added by Rin')).toBeTruthy();
+    expect(screen.queryByText('Example drops')).toBeNull();
+    expect(screen.getByRole('button', { name: "Back to Ari's day" })).toBeTruthy();
   });
 
   it('keeps stopped medicines folded away, without an Edit button', async () => {
@@ -187,20 +170,17 @@ describe('medicines tab', () => {
 
     await fireEvent.press(await screen.findByText('Show stopped medicines (1)'));
 
-    expect(screen.getByText('Old syrup · 1 drop')).toBeTruthy();
+    expect(screen.getByText('Old syrup')).toBeTruthy();
     expect(screen.getByText('Stopped')).toBeTruthy();
     expect(screen.queryByLabelText('Edit Old syrup for Rin')).toBeNull();
   });
 
-  it('adds for the member being shown', async () => {
+  it('adds for the person shown', async () => {
     jest.mocked(fetchMedicines).mockResolvedValue([drops]);
-    const router = await open('/medicines');
-    await screen.findByText('Example drops · 1 drop');
+    const router = await open('/medicines?memberId=ari&groupId=fern');
 
-    await pressLabel("Show Ari's medicines");
-
-    expect(screen.getByText('No medicines for Ari yet.')).toBeTruthy();
-    expect(screen.queryByText('Example drops · 1 drop')).toBeNull();
+    expect(await screen.findByText('No medicines for Ari yet.')).toBeTruthy();
+    expect(screen.queryByText('Example drops')).toBeNull();
     await press('Add medicine');
     expect(await screen.findByRole('radio', { name: 'For Ari' })).toBeChecked();
     expect(router.getPathname()).toBe('/medicine/add');
@@ -228,7 +208,7 @@ describe('medicines tab', () => {
     expect(screen.queryByText('You have no medicines yet.')).toBeNull();
     await press('Try again');
 
-    expect(await screen.findByText('Example drops · 1 drop')).toBeTruthy();
+    expect(await screen.findByText('Example drops')).toBeTruthy();
     expect(screen.queryByText("Couldn't load medicines.")).toBeNull();
   });
 });
@@ -238,12 +218,12 @@ describe('adding a medicine', () => {
     await type('Medicine name', 'Night tablet');
     await type('Dose', '2 tablets');
     await press('Continue');
-    await pressLabel('Time, not chosen. Change');
+    await press('Other time');
     await pick(at(21, 30));
     await press('Continue');
   }
 
-  it('starts with yourself, today, every day and no time', async () => {
+  it('starts with yourself, today and no time', async () => {
     await openAdd();
 
     expect(screen.getByRole('radio', { name: 'For Rin' })).toBeChecked();
@@ -251,16 +231,48 @@ describe('adding a medicine', () => {
     await type('Dose', '1 tablet');
     await press('Continue');
 
-    expect(screen.getByRole('radio', { name: 'Every day' })).toBeChecked();
-    expect(screen.getByText('Choose time')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'When do you take it?' })).toBeTruthy();
+    for (const tile of ['Morning, 8:00 AM', 'Afternoon, 2:00 PM', 'Evening, 6:00 PM', 'Night, 9:00 PM']) {
+      expect(screen.getByRole('checkbox', { name: tile })).not.toBeChecked();
+    }
+    expect(screen.queryByRole('radio', { name: 'Every day' })).toBeNull();
     expect(screen.getByText("Times are in Rin's time zone, UTC.")).toBeTruthy();
-    await pressLabel('Time, not chosen. Change');
+    await press('Other time');
     await pick(at(9));
+    expect(screen.getByRole('radio', { name: 'Every day' })).toBeChecked();
     await press('Continue');
 
     // The end date and the expiry date.
     expect(screen.getAllByText('None')).toHaveLength(2);
     expect(screen.getByText('Everyone in Fern family can see this medicine.')).toBeTruthy();
+  });
+
+  it('adds a time with a tile, and takes it away with another tap', async () => {
+    await openAdd();
+    await type('Medicine name', 'Night tablet');
+    await type('Dose', '1 tablet');
+    await press('Continue');
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Morning, 8:00 AM' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Night, 9:00 PM' }));
+    expect(screen.getByRole('checkbox', { name: 'Morning, 8:00 AM' })).toBeChecked();
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Morning, 8:00 AM' }));
+    expect(screen.getByRole('checkbox', { name: 'Morning, 8:00 AM' })).not.toBeChecked();
+    await press('Continue');
+    await press('Save medicine');
+
+    expect(jest.mocked(addMedicine).mock.lastCall![3].schedules).toEqual([
+      { id: null, time: '21:00', days: [] },
+    ]);
+  });
+
+  it('asks who it is about when adding for someone else', async () => {
+    await openAdd('?memberId=ari');
+    await type('Medicine name', 'Night tablet');
+    await type('Dose', '1 tablet');
+    await press('Continue');
+
+    expect(screen.getByRole('header', { name: 'When does Ari take it?' })).toBeTruthy();
   });
 
   it('asks for what is missing, step by step', async () => {
@@ -297,7 +309,7 @@ describe('adding a medicine', () => {
     await pressLabel('Increase dose');
     await pressLabel('Increase dose');
     await press('Continue');
-    await pressLabel('Time, not chosen. Change');
+    await press('Other time');
     await pick(at(21));
     await fireEvent.press(screen.getByRole('radio', { name: 'After food' }));
     await press('Continue');
@@ -318,7 +330,7 @@ describe('adding a medicine', () => {
     await type('Dose', '2 tablets');
     await press('Continue');
     expect(screen.getByText("Times are in Ari's time zone, Asia/Kolkata.")).toBeTruthy();
-    await pressLabel('Time, not chosen. Change');
+    await press('Other time');
     await pick(at(21, 30));
 
     await fireEvent.press(screen.getByRole('radio', { name: 'Select days' }));
@@ -327,8 +339,7 @@ describe('adding a medicine', () => {
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Friday' }));
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Monday' }));
 
-    await press('Add time');
-    await pressLabel('Time 2, not chosen. Change');
+    await press('Other time');
     await pick(at(7));
     await press('Continue');
 
@@ -355,7 +366,7 @@ describe('adding a medicine', () => {
         { id: null, time: '07:00', days: [] },
       ],
     });
-    expect(await screen.findByText('Example drops · 1 drop')).toBeTruthy();
+    expect(await screen.findByText('Example drops')).toBeTruthy();
     expect(router.getPathname()).toBe('/medicines');
   });
 
@@ -439,8 +450,7 @@ describe('adding a medicine', () => {
 
 describe('editing a medicine', () => {
   async function openEdit() {
-    const router = await open('/medicines');
-    await fireEvent.press(await screen.findByLabelText("Show Ari's medicines"));
+    const router = await open('/medicines?memberId=ari&groupId=fern');
     await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
     await screen.findByLabelText('Medicine name');
     return router;
@@ -481,7 +491,7 @@ describe('editing a medicine', () => {
       schedules: [{ id: 's1', time: '10:15', days: [] }],
     });
     expect(addMedicine).not.toHaveBeenCalled();
-    expect(await screen.findByText('Morning tablet · 1 tablet')).toBeTruthy();
+    expect(await screen.findByText('Morning tablet')).toBeTruthy();
     expect(router.getPathname()).toBe('/medicines');
   });
 
@@ -511,7 +521,7 @@ describe('editing a medicine', () => {
 
     expect(stopMedicine).toHaveBeenCalledWith('tablet');
     expect(syncReminders).toHaveBeenCalled();
-    expect(await screen.findByText('Morning tablet · 1 tablet')).toBeTruthy();
+    expect(await screen.findByText('Morning tablet')).toBeTruthy();
     expect(router.getPathname()).toBe('/medicines');
   });
 
@@ -549,59 +559,63 @@ describe('editing a medicine', () => {
   });
 });
 
-describe('member detail', () => {
-  async function openMember() {
+describe('another person', () => {
+  async function openTheirMedicines() {
     const router = await open('/group');
     await fireEvent.press(await screen.findByLabelText(/^Ari, /));
-    await screen.findByText('Add medicine for Ari');
+    await fireEvent.press(await screen.findByRole('button', { name: "Ari's medicines" }));
+    await screen.findByRole('header', { name: "Ari's medicines" });
     return router;
   }
 
-  it("opens from the Group tab with that member's medicines only", async () => {
-    const router = await openMember();
+  it('opens from Family as their day, with their medicines a handle away', async () => {
+    const router = await open('/group');
+    await fireEvent.press(await screen.findByLabelText(/^Ari, /));
 
+    expect(await screen.findByText("Ari's day")).toBeTruthy();
     expect(router.getPathname()).toBe('/member/ari');
-    expect(screen.getByRole('header', { name: 'Ari' })).toBeTruthy();
-    expect(screen.getByText('Morning tablet · 1 tablet')).toBeTruthy();
-    expect(screen.getByText('Added by Rin')).toBeTruthy();
-    expect(screen.queryByText('Example drops · 1 drop')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: "Ari's medicines" }));
+
+    expect(await screen.findByText('Morning tablet')).toBeTruthy();
+    expect(screen.queryByText('Example drops')).toBeNull();
   });
 
-  it('adds for that member and comes back with the new medicine', async () => {
+  it('adds for them and comes back to their medicines with the new one', async () => {
     jest.mocked(fetchMedicines).mockResolvedValue([]);
-    const router = await openMember();
-    expect(screen.getByText('No medicines for Ari yet.')).toBeTruthy();
+    const router = await openTheirMedicines();
+    expect(await screen.findByText('No medicines for Ari yet.')).toBeTruthy();
 
-    await press('Add medicine for Ari');
+    await fireEvent.press(screen.getByRole('button', { name: 'Add medicine for Ari' }));
     expect(await screen.findByRole('radio', { name: 'For Ari' })).toBeChecked();
     await type('Medicine name', 'Morning tablet');
     await type('Dose', '1 tablet');
     await press('Continue');
-    await pressLabel('Time, not chosen. Change');
+    await press('Other time');
     await pick(at(8));
     await press('Continue');
     jest.mocked(fetchMedicines).mockResolvedValue([tablet]);
     await press('Save medicine');
 
     expect(jest.mocked(addMedicine).mock.lastCall![2]).toBe('ari');
-    expect(await screen.findByText('Morning tablet · 1 tablet')).toBeTruthy();
-    expect(router.getPathname()).toBe('/member/ari');
+    expect(await screen.findByText('Morning tablet')).toBeTruthy();
+    expect(router.getPathname()).toBe('/medicines');
   });
 
-  it('shows that it is loading', async () => {
-    jest.mocked(fetchMedicines).mockReturnValueOnce(new Promise(() => {}));
+  it('shows that their day is loading', async () => {
+    jest.mocked(fetchDoses).mockReturnValue(new Promise(() => {}));
     await open('/member/ari?groupId=fern');
-    expect(await screen.findByText('Loading member details…')).toBeTruthy();
+    expect(await screen.findByText("Loading today's doses…")).toBeTruthy();
   });
 
-  it('offers a retry when the member cannot be read', async () => {
-    jest.mocked(fetchMedicines).mockImplementationOnce(offline);
+  it('offers a retry when their medicines cannot be read', async () => {
+    jest.mocked(fetchMedicines).mockRejectedValue(new Error('offline'));
     await open('/member/ari?groupId=fern');
 
-    expect(await screen.findByText("Couldn't load this member.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't load medicines.")).toBeTruthy();
+    jest.mocked(fetchMedicines).mockResolvedValue([tablet]);
     await press('Try again');
 
-    expect(await screen.findByText('Morning tablet · 1 tablet')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Couldn't load medicines.")).toBeNull());
   });
 
   it('says when the member is gone', async () => {
@@ -609,7 +623,7 @@ describe('member detail', () => {
 
     await fireEvent.press(await screen.findByText('Back to Group'));
 
-    expect(await screen.findByText('Manage group')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Manage group' })).toBeTruthy();
     expect(router.getPathname()).toBe('/group');
   });
 });
@@ -617,7 +631,7 @@ describe('member detail', () => {
 describe('quantity and expiry', () => {
   async function openAdd() {
     const router = await open('/medicines');
-    await screen.findByText('Example drops · 1 drop');
+    await screen.findByText('Example drops');
     await act(async () => {
       jest.requireActual('expo-router').router.push('/medicine/add');
     });
@@ -629,7 +643,7 @@ describe('quantity and expiry', () => {
     await type('Medicine name', 'Night tablet');
     await type('Dose', '2 tablets');
     await press('Continue');
-    await pressLabel('Time, not chosen. Change');
+    await press('Other time');
     await pick(at(21, 30));
     await press('Continue');
   }
@@ -643,7 +657,7 @@ describe('quantity and expiry', () => {
     await pick(new Date(2027, 2, 1));
     await press('Save medicine');
 
-    expect(await screen.findByText('Example drops · 1 drop')).toBeTruthy();
+    expect(await screen.findByText('Example drops')).toBeTruthy();
     expect(setMedicineStock).toHaveBeenCalledWith('new-id', 30, '2027-03-01', {
       quantity: true,
       expiryDate: true,
@@ -711,8 +725,7 @@ describe('quantity and expiry', () => {
 
     async function openEdit() {
       jest.mocked(fetchMedicine).mockResolvedValue(counted);
-      await open('/medicines');
-      await fireEvent.press(await screen.findByLabelText("Show Ari's medicines"));
+      await open('/medicines?memberId=ari&groupId=fern');
       await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
       await screen.findByLabelText('Medicine name');
     }
@@ -792,7 +805,7 @@ describe('the medicine list shows stock', () => {
   it('says nothing about stock that was never entered', async () => {
     await open('/medicines');
 
-    await screen.findByText('Example drops · 1 drop');
+    await screen.findByText('Example drops');
     expect(screen.queryByText(/ left/)).toBeNull();
     expect(screen.queryByText(/Expire/)).toBeNull();
   });
@@ -809,7 +822,7 @@ describe('the photo', () => {
 
   async function openAdd() {
     await open('/medicines');
-    await screen.findByText('Example drops · 1 drop');
+    await screen.findByText('Example drops');
     await act(async () => {
       jest.requireActual('expo-router').router.push('/medicine/add');
     });
@@ -826,7 +839,7 @@ describe('the photo', () => {
     await type('Medicine name', 'Night tablet');
     await type('Dose', '2 tablets');
     await press('Continue');
-    await pressLabel('Time, not chosen. Change');
+    await press('Other time');
     await pick(at(21, 30));
     await press('Continue');
   }
@@ -896,7 +909,7 @@ describe('the photo', () => {
     jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce(chosen as never);
     jest.mocked(uploadPhoto).mockRejectedValueOnce(new PhotoError('not-configured'));
     const router = await open('/medicines');
-    await screen.findByText('Example drops · 1 drop');
+    await screen.findByText('Example drops');
     await act(async () => {
       jest.requireActual('expo-router').router.push('/medicine/add');
     });
@@ -915,14 +928,13 @@ describe('the photo', () => {
     // Done, not a second Save that would add it again.
     expect(screen.queryByText('Save medicine')).toBeNull();
     await press('Done');
-    expect(await screen.findByText('Example drops · 1 drop')).toBeTruthy();
+    expect(await screen.findByText('Example drops')).toBeTruthy();
     expect(router.getPathname()).toBe('/medicines');
   });
 
   it('is removed from a medicine that has one, when saved', async () => {
     jest.mocked(fetchMedicine).mockResolvedValue({ ...tablet, photoKey: 'medicines/tablet/k.jpg' });
-    await open('/medicines');
-    await fireEvent.press(await screen.findByLabelText("Show Ari's medicines"));
+    await open('/medicines?memberId=ari&groupId=fern');
     await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
     await screen.findByLabelText('Medicine name');
 
@@ -936,8 +948,7 @@ describe('the photo', () => {
   it('says so, and not that the photo can be added again, when removing it fails', async () => {
     jest.mocked(fetchMedicine).mockResolvedValue({ ...tablet, photoKey: 'medicines/tablet/k.jpg' });
     jest.mocked(removePhoto).mockRejectedValueOnce(new PhotoError('offline'));
-    await open('/medicines');
-    await fireEvent.press(await screen.findByLabelText("Show Ari's medicines"));
+    await open('/medicines?memberId=ari&groupId=fern');
     await fireEvent.press(await screen.findByLabelText('Edit Morning tablet for Ari'));
     await screen.findByLabelText('Medicine name');
 
@@ -963,7 +974,7 @@ describe('other ways to repeat', () => {
     expect(screen.getByText('Every 3 days')).toBeTruthy();
     expect(screen.queryByRole('radio', { name: 'Select days' })).toBeNull();
     expect(screen.getByLabelText(/^First day, /)).toBeTruthy();
-    await pressLabel('Time, not chosen. Change');
+    await press('Other time');
     await pick(at(9));
     await press('Continue');
     expect(screen.getByText('Every 3 days at 9:00 AM')).toBeTruthy();
@@ -995,12 +1006,12 @@ describe('other ways to repeat', () => {
 });
 
 describe('what the second review found', () => {
-  it('marks whose medicines are running low', async () => {
+  it('marks whose medicines are running low, on Family', async () => {
     jest.mocked(fetchMedicines).mockResolvedValue([{ ...tablet, quantity: 1 }]);
 
-    await renderRouter('./app', { initialUrl: '/medicines' });
+    await renderRouter('./app', { initialUrl: '/group' });
 
-    expect(await screen.findByText('Ari !')).toBeTruthy();
+    expect(await screen.findByLabelText('Ari, No doses today · check medicines')).toBeTruthy();
   });
 
   it('says when Today cannot load the medicines, and loads them on a retry', async () => {

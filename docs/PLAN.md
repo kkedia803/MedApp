@@ -168,6 +168,32 @@ existing confirmation sheets.
 - UI/UX design: Codex `codex -p ui` (GPT-6.2 Astra) or Claude Design.
 - Review once per phase (Codex), not per task; security rules and auth are reviewed before merge.
 
+## Daylight redesign, app 1.5.0 (2026-12-27)
+
+**Goal:** make the app simple in concept (two places, one thing to do) while keeping the sky, hills,
+stars and motion. Look and screens: `docs/DESIGN.md`, "Daylight". Tasks #58 onwards. (1.3.0 stays reserved.)
+
+**Decisions** (by the owner unless marked (default))
+- Daylight theme, with the button area resting in the hill; clouds, hills, stars and animations stay.
+- Two places, Me and Family. My medicines comes up by swipe or a visible labelled handle; bars show what
+  is left and low stock is said in words. Tapping a person opens the same screen as yours. Settings is a
+  gear on Me.
+- No database, function or push change: 1.4.0 and 1.2.0 phones share the server as before.
+- (default) Reanimated and worklets become direct dependencies (the versions Expo SDK 58 names), so this
+  needs a new APK: `runtimeVersion` follows the version, which keeps the update away from 1.4.0 phones.
+  This replaces the 2026-12-13 choice of the built-in `Animated` only; small loops still use it.
+- (default) Gestures use React Native's `PanResponder`; no gesture package, no haptics.
+- (default) "Remind me in 10 minutes" inside the app uses the notification's snooze and its limits, and is
+  offered only for your own dose once it is due (earlier, it would bring the reminder forward).
+- (default) A full stock bar is 30 days of doses, or 30 doses of an as-needed medicine: there is no pack size.
+- (default) Morning, Afternoon, Evening and Night are shortcuts for 8:00, 14:00, 18:00 and 21:00; the
+  stored times are as before.
+- (default) The reminder set-up offer takes the sun path's place until answered.
+- (default) The red count on the Family tab is the number of other people with a missed dose today.
+
+**Gone:** the Medicines and Settings tabs, the member filter chips, the day ring and "next up" card, the
+Morning / Afternoon / Night headings, the date on Today.
+
 ## Product features, app 1.4.0 (2026-12-26)
 
 Branch `claude/product-features`, tasks #50 onwards in `docs/TASKS.md`. (#37-49 and 1.3.0 belong to the

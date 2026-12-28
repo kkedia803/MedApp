@@ -1,4 +1,3 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useStrings } from '@/i18n';
@@ -13,7 +12,7 @@ const HEIGHT = 96;
 /** How much of each of the last seven days was taken. */
 export function WeekBars({ days }: { days: WeekDay[] }) {
   const t = useStrings();
-  const { colors, gradients, typography } = useTheme();
+  const { colors, typography } = useTheme();
 
   return (
     <Card>
@@ -32,9 +31,14 @@ export function WeekBars({ days }: { days: WeekDay[] }) {
               style={styles.day}>
               <View style={[styles.track, { backgroundColor: colors.soft }]}>
                 {share > 0 && (
-                  <LinearGradient
-                    colors={day.result === 'missed' ? gradients.coral : gradients.action}
-                    style={[styles.bar, { height: Math.max(share * HEIGHT, 12) }]}
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: Math.max(share * HEIGHT, 12),
+                        backgroundColor: day.result === 'missed' ? colors.dangerText : colors.button,
+                      },
+                    ]}
                   />
                 )}
               </View>

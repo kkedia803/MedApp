@@ -70,3 +70,8 @@ jest.mock('@/features/push/push-token', () => ({
 }));
 // Tests look at end states, not animations.
 jest.mock('@/components/use-reduced-motion', () => ({ useReducedMotion: () => true }));
+// An ordinary phone at the ordinary font size. React Native's default here is a font scale
+// of 2, which is the large-text layout; tests of that set it themselves.
+const { Dimensions } = require('react-native');
+const phone = { width: 390, height: 844, scale: 2, fontScale: 1 };
+Dimensions.set({ window: phone, screen: phone });

@@ -61,10 +61,12 @@ function problemText(code: string | undefined): string {
   return asNeeded.saveFailed;
 }
 
-function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
-  const { medicine, owner, members, viewerId, doses, now, onChanged } = props;
+export type AsNeededInput = Omit<Props, 'medicines'> & { medicine: Medicine };
+
+/** Recording and undoing one as-needed medicine, and what to say about it. */
+export function useAsNeeded(input: AsNeededInput) {
+  const { medicine, owner, members, viewerId, doses, now, onChanged } = input;
   const t = useStrings();
-  const { colors, typography, spacing } = useTheme();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string>();
@@ -136,6 +138,47 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
     setBusy(false);
   }
 
+  const confirmation = asking && (
+    <ConfirmAction
+      title={own ? t.asNeeded.againTitle : t.dose.recordFor(owner.name)}
+      accent={own ? t.asNeeded.againAccent : owner.name}
+      message={
+        recentAt !== undefined
+          ? t.asNeeded.againMessage(medicine.name, clock(recentAt))
+          : t.asNeeded.forMessage(owner.name, medicine.name, medicine.doseText)
+      }
+      cancelLabel={t.common.cancel}
+      confirmLabel={t.asNeeded.record}
+      confirmVariant="primary"
+      busyLabel={t.common.saving}
+      busy={busy}
+      onCancel={() => setAsking(false)}
+      onConfirm={record}
+    />
+  );
+
+  return {
+    busy,
+    asking,
+    problem,
+    last,
+    undo,
+    context,
+    summary,
+    confirmation,
+    /** Asks first for someone else, or when it was taken a short while ago. */
+    takeNow: () => (own && recentAt === undefined ? record() : setAsking(true)),
+    takeBack,
+  };
+}
+
+function Row(input: AsNeededInput) {
+  const { medicine } = input;
+  const t = useStrings();
+  const { colors, typography, spacing } = useTheme();
+  const { busy, asking, problem, last, undo, context, summary, confirmation, takeNow, takeBack } =
+    useAsNeeded(input);
+
   return (
     <Card style={{ gap: spacing.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
@@ -149,22 +192,7 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
         </View>
       </View>
       {asking ? (
-        <ConfirmAction
-          title={own ? t.asNeeded.againTitle : t.dose.recordFor(owner.name)}
-          accent={own ? t.asNeeded.againAccent : owner.name}
-          message={
-            recentAt !== undefined
-              ? t.asNeeded.againMessage(medicine.name, clock(recentAt))
-              : t.asNeeded.forMessage(owner.name, medicine.name, medicine.doseText)
-          }
-          cancelLabel={t.common.cancel}
-          confirmLabel={t.asNeeded.record}
-          confirmVariant="primary"
-          busyLabel={t.common.saving}
-          busy={busy}
-          onCancel={() => setAsking(false)}
-          onConfirm={record}
-        />
+        confirmation
       ) : (
         <Button
           label={busy ? t.common.saving : t.asNeeded.takeNow}
@@ -172,7 +200,7 @@ function Row(props: Omit<Props, 'medicines'> & { medicine: Medicine }) {
           icon="check"
           compact
           busy={busy}
-          onPress={() => (own && recentAt === undefined ? record() : setAsking(true))}
+          onPress={takeNow}
         />
       )}
       {undo && !asking && (

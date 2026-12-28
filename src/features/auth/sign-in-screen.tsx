@@ -1,4 +1,3 @@
-import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
@@ -8,7 +7,6 @@ import { Message } from '@/components/message';
 import { Float, Rise } from '@/components/motion';
 import { Screen } from '@/components/screen';
 import { Title } from '@/components/title';
-import { onHero } from '@/theme';
 import { useTheme } from '@/theme/use-theme';
 
 import { isGoogleSignInConfigured, signInWithGoogle } from './google-sign-in';
@@ -39,51 +37,50 @@ export function SignInScreen() {
 
   return (
     <Screen
-      tone="hero"
+      phase="dawn"
       footer={
         <>
           {!configured && (
-            <Message tone="error" style={white}>
+            <Message tone="error" style={centred}>
               {t.signIn.notSetUp}
             </Message>
           )}
           {!configured && __DEV__ && (
-            <Message style={white}>
+            <Message style={centred}>
               {t.signIn.setUpHint}
             </Message>
           )}
           {failed && (
-            <Message tone="error" style={white}>
+            <Message tone="error" style={centred}>
               {t.signIn.failed}
             </Message>
           )}
           <Button
             label={busy ? t.signIn.busy : t.signIn.google}
-            variant="onHero"
+            big
             busy={busy}
             disabled={!configured}
             onPress={onPress}
           />
-          <Message style={[typography.caption, white]}>{t.signIn.inviteOnly}</Message>
+          <Message style={[typography.caption, centred]}>{t.signIn.inviteOnly}</Message>
         </>
       }>
-      <StatusBar style="light" />
       <View style={styles.hero}>
         <Float>
           <Image source={require('../../../assets/art/hero.png')} style={styles.art} />
         </Float>
       </View>
       <Rise style={{ gap: spacing.md }}>
-        <Title accent={t.signIn.headlineAccent} color={onHero} style={styles.title}>
+        <Title accent={t.signIn.headlineAccent} style={styles.title}>
           {t.signIn.headline}
         </Title>
-        <Message style={white}>{t.signIn.subline}</Message>
+        <Message style={centred}>{t.signIn.subline}</Message>
       </Rise>
     </Screen>
   );
 }
 
-const white = { color: onHero, textAlign: 'center' } as const;
+const centred = { textAlign: 'center' } as const;
 
 const styles = StyleSheet.create({
   hero: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },

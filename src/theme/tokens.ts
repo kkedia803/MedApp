@@ -4,9 +4,12 @@ export const colors = {
   light: {
     background: '#F7F6FD',
     surface: '#FFFFFF',
+    sheet: '#FBFAFF',
+    button: '#3B30B8',
+    onButton: '#FFFFFF',
     text: '#17143A',
     mutedText: '#625E84',
-    primary: '#4338CA',
+    primary: '#3B30B8',
     onPrimary: '#FFFFFF',
     danger: '#B42B3A',
     onDanger: '#FFFFFF',
@@ -22,7 +25,7 @@ export const colors = {
     skipped: '#ECEAF6',
     onSkipped: '#4B4670',
     accent: '#6D4FE0',
-    soft: '#ECEAFB',
+    soft: '#EFEDFB',
     onSoft: '#372BA8',
     missedSurface: '#FFEFED',
     shadow: '#37288C',
@@ -30,6 +33,9 @@ export const colors = {
   dark: {
     background: '#100E1F',
     surface: '#1D1A36',
+    sheet: '#1D1A36',
+    button: '#B4A8FF',
+    onButton: '#1D1557',
     text: '#F2F0FF',
     mutedText: '#B9B5DA',
     primary: '#B4A8FF',
@@ -48,7 +54,7 @@ export const colors = {
     skipped: '#2A2650',
     onSkipped: '#DCD8F8',
     accent: '#B4A8FF',
-    soft: '#2F2A55',
+    soft: '#2A2650',
     onSoft: '#E5E0FF',
     missedSurface: '#3D1B2A',
     shadow: '#000000',
@@ -90,6 +96,9 @@ export const fonts = {
 // Android text sizes and line heights are in scalable units.
 export const typography = {
   label: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 24 },
+  button: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 26 },
+  hero: { fontFamily: fonts.serif, fontSize: 60, lineHeight: 64 },
+  rowName: { fontFamily: fonts.serif, fontSize: 30, lineHeight: 34 },
   body: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
   doseName: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 26 },
   section: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 34 },
@@ -107,6 +116,9 @@ const system = (fontWeight: '400' | '600' | '700', fontSize: number, lineHeight:
 
 export const devanagariTypography = {
   label: system('700', 17, 28),
+  button: system('700', 19, 30),
+  hero: system('600', 48, 72),
+  rowName: system('600', 26, 40),
   body: system('400', 16, 27),
   doseName: system('700', 18, 30),
   section: system('600', 24, 38),

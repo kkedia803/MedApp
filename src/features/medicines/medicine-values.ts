@@ -39,6 +39,9 @@ export type MedicineErrors = {
   times?: Record<string, { time?: string; days?: string }>;
 };
 
+/** The key of the error for having chosen no time at all. */
+export const NO_TIME = 'none';
+
 // Keys only need to differ from one another while the app is running.
 let rows = 0;
 
@@ -58,7 +61,8 @@ export function newValues(forUserId: string, startDate: string): MedicineValues 
     expiryDate: null,
     repeatKind: 'weekly',
     repeatEvery: 2,
-    times: [emptyTime()],
+    // No time is chosen until a tile, or "Other time", is tapped.
+    times: [],
   };
 }
 
@@ -84,7 +88,7 @@ export function storedValues(medicine: Medicine): MedicineValues {
     expiryDate: medicine.expiryDate,
     repeatKind: medicine.repeatKind ?? 'weekly',
     repeatEvery: medicine.repeatEvery ?? 2,
-    times: times.length > 0 ? times : [emptyTime()],
+    times,
   };
 }
 
@@ -113,6 +117,10 @@ export function validateMedicine(
   const seen = new Set<string>();
   const schedules: MedicineInput['schedules'] = [];
   const weekly = values.repeatKind === 'weekly';
+  // Said under the tiles, as there is no time of its own to say it under.
+  if (values.repeatKind !== 'as_needed' && values.times.length === 0) {
+    errors.times = { [NO_TIME]: { time: words.noTime } };
+  }
   for (const row of values.repeatKind === 'as_needed' ? [] : values.times) {
     const everyDay = !weekly || row.everyDay;
     const days = everyDay ? [] : [...row.days].sort((a, b) => a - b);
