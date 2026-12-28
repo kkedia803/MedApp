@@ -133,6 +133,18 @@ npx eas-cli update --channel production --environment production --message "What
 A change to native code (a new native package, `app.json`, permissions) needs a higher
 `version` in `app.json` and a new APK. The version also decides which APKs an update reaches.
 
+## The second Daylight pass, as an update
+
+The changes of 2026-12-28 (three-item bar, quicker motion, dimmed sky, the other person's card) are
+TypeScript only: no native package, `app.json` or permission change, and `version` is still `1.5.0`.
+`runtimeVersion` follows the version (`"policy": "appVersion"`), so phones that have the **1.5.0 APK** can
+take them over the air. 1.4.0 and older phones are not reached. Publish only from a copy with no local
+`.env`, after checking what would be in it:
+
+```sh
+npx eas-cli update --channel production --environment production --message "Quicker, clearer Daylight"
+```
+
 ## Releasing 1.5.0
 
 1.5.0 is the Daylight redesign. It adds `react-native-reanimated` and `react-native-worklets`,

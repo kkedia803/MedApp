@@ -14,15 +14,16 @@ The current look and navigation, chosen 2026-12-27. It replaces the 2026-12-13 l
 `docs/design/motion/` and `docs/design/claude-design/`, and where the screen map and wireframes below
 disagree with this section, this section wins. The states, copy and accessibility rules below still apply.
 
-**Two places.** **Me** and **Family**, two tabs resting on the front hill. Nothing else is a tab.
+**Three places**, in one bar resting on the front hill: **Me**, **My medicines** (middle, wider) and
+**Family**. Labels always show and may wrap.
 
 | Screen | What it is |
 | --- | --- |
-| `/today` (Me) | Greeting and a gear (Settings). Today as an arc of the sun, a dot per dose, "n of m taken" under it. The one dose to act on in the middle: Taken, then "Not now" (remind in 10 minutes, or skip) or Undo. A labelled handle: **My medicines** (tap or swipe up). |
-| `/member/[id]` | The same screen for someone else. A missed dose leads with **Remind {name}**. Marking or skipping asks by name first. |
+| `/today` (Me) | Greeting and a gear (Settings). Today as an arc of the sun, a dot per dose, "n of m taken" under it. The one dose to act on in the middle: Taken, then "Not now" (remind in 10 minutes, or skip) or Undo. |
+| `/medicines` | Your medicines: a bar for what is left, low stock and expiry in words too, Add medicine. |
 | `/group` (Family) | Faces with one line each, then the person who needs help: Remind and Open their day. |
+| `/member/[id]` | **Another person's day, as a card** over the dimmed Family screen, never like your own: no bar, no sky; a header in their colour with their initial, "{name}'s day" and "Back to Family". "n of m taken today" opens their full day; "{name}'s medicines" opens inside the card; **Mark taken for {name}** (asks by name first), then **Remind {name}**. Android Back leaves their medicines, then the card. |
 | `/day/[id]` | A sheet with every dose of the day, When needed, the week and a link to history. |
-| `/medicines` | A panel over Me: each medicine with a bar for what is left, low stock and expiry in words too, and Add medicine. |
 | `/history/[id]`, `/settings` | Pages with a back arrow. |
 
 **Sky.** Dawn (05:00), day (11:00), dusk (17:00) and night (20:00), each with a light and a dark set
@@ -33,16 +34,22 @@ sheets follow the phone's mode. **Never put dark text on the front hill.**
 `useTheme()` answers for whatever is behind the component (`src/theme/sky-context.ts`): bare sky, a card
 on the sky, or an ordinary surface. Put new cards in `OnCard` (or use `Card`).
 
+**Dimming.** A veil covers the sky, stars, sun or moon, clouds and far hills, and the front hill gets a
+weaker tint (`veils` in `src/theme/sky.ts`): #F7F6FD at 25% (front 8%) under dark ink; #100E1F at 40%
+(front 20%) under white ink.
+
 **Components** are in `src/components/sky/`. Instrument Serif for titles and medicine names, Plus Jakarta
 Sans for the rest, one weight per file. Buttons and chips are solid, not gradients.
 
-**Motion** (Reanimated): the pill flies to its dot when taken, the sun moves on, the next pill rises;
-clouds drift, stars twinkle, the picture floats. Loops stop when the screen is not in front. With
-"Remove animations" nothing moves and everything is in its final place at once: never show content only
-through an animation.
+**Motion** (Reanimated, numbers in `src/components/sky/timing.ts`): quick, eased, never bouncing. Do not
+call `withSpring` except with `SNAP`. Screens and panels move in 200-260 ms. On Taken the pill flies to
+its dot (460 ms) while the next dose is already there to use; the sun and sky follow; all is over in under
+900 ms. Never block taps for an animation. Loops (clouds, stars, the floating picture) stop when the
+screen is not in front. With "Remove animations" nothing travels and everything is in its final place at
+once or after a short fade: never show content only through an animation.
 
-**Large text** (font scale above 1.3): the sun path becomes a count button, the handle a plain button,
-clouds and stars go, the page scrolls. On a short phone the picture and name shrink.
+**Large text** (font scale above 1.3): the sun path becomes a count button, clouds and stars go, the bar
+and front hill grow, the page scrolls. On a short phone the picture and name shrink.
 
 `src/theme/__tests__/theme.test.ts` checks every sky's ink against its sky, cards and hills; add new
 colour pairs there.

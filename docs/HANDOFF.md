@@ -2,6 +2,11 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-28: claude, Daylight second pass on `claude/zen-ramanujan-ho6khc`
+**Done:** #66-#69: one bar (Me, My medicines, Family), motion without bounce, Taken shown before the server answers, dimmed scenery, another person's day as a card. TypeScript only, version still 1.5.0. Jest, type-check, lint and the Android bundle pass.
+**Watch out:** not run on a phone or emulator; looked at only in a desktop browser (no icons or fonts there). Check speed and feel, drag to close the card, Android Back inside it, TalkBack with the card open, largest font and Hindi in the bar. Pushed pages and confirmation sheets still use Android's own animations.
+**Next:** review and merge the PR, then #70 (an over-the-air update; no new APK).
+
 ## 2026-12-27: claude, Daylight redesign (1.5.0) on `claude/zen-ramanujan-ho6khc`
 **Done:** #58-#64: Me and Family, the sky, sun path, My medicines panel, day sheet, history page, time tiles, motion. No server change. Jest, type-check, lint, pgTAP, Android bundle and an arm64 debug build pass.
 **Watch out:** never run on a phone or emulator. Screens were looked at only in a desktop browser, where the fonts, icons, gestures and Android behaviour differ. Check smoothness, swipe and drag, the flying pill, TalkBack order (also behind the panels), largest font, Hindi wording and the widget. Needs a new APK; do not publish it as an update to 1.4.0 phones. `expo-doctor` reports nine newer Expo patch versions; not upgraded here.
