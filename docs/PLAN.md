@@ -168,6 +168,26 @@ existing confirmation sheets.
 - UI/UX design: Codex `codex -p ui` (GPT-6.2 Astra) or Claude Design.
 - Review once per phase (Codex), not per task; security rules and auth are reviewed before merge.
 
+## Daylight, second pass (2026-12-28)
+
+**Why.** On a phone the redesign felt slow because everything bounced (Reanimated 4 springs default to
+mass 4), and another person's day looked exactly like your own. The owner approved a revised design.
+Where this differs from the section below, this wins. Tasks #66 onwards.
+
+**Decisions** (by the owner unless marked (default))
+- One bottom bar in one line: Me, My medicines, Family. My medicines is its own tab; the handle is gone.
+- Motion is quick and never bounces. Numbers are in `src/components/sky/timing.ts`; the only spring is the
+  drag snap-back, with its mass given and a damping ratio of 1 (a test checks every spring).
+- The scenery is dimmed a little on morning and day skies, more on dusk, night and in dark mode.
+- Another person's day is a card over the dimmed Family screen in their colour, not a sky screen.
+- A Taken shows at once and the next dose is usable; a failed or refused save brings the dose back.
+- (default) A second tap within 500 ms is ignored, so a double tap cannot record two doses.
+- (default) On the card a missed dose leads, ahead of one still to come, as that is why Family sent you there.
+- (default) Android's own animations stay for pushed pages (`fade_from_bottom`, no custom duration on
+  Android) and for the confirmation sheets (React Native `Modal`).
+- No native package or config change and the version stays 1.5.0, so this can reach 1.5.0 phones as an
+  over-the-air update.
+
 ## Daylight redesign, app 1.5.0 (2026-12-27)
 
 **Goal:** make the app simple in concept (two places, one thing to do) while keeping the sky, hills,

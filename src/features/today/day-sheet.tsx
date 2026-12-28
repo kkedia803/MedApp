@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { Overline } from '@/components/section-heading';
 import { SlidePanel } from '@/components/sky/slide-panel';
+import { SHEET_IN_MS, SHEET_OUT_MS } from '@/components/sky/timing';
 import { Title } from '@/components/title';
 import { useFocusOnOpen } from '@/components/use-focus-on-open';
 import { useInsets } from '@/components/use-insets';
@@ -17,6 +18,7 @@ import type { Dose } from '@/features/doses/doses-api';
 import { MemberDoses } from '@/features/doses/member-doses';
 import { needingHelp, setNeedingCount } from '@/features/doses/needing';
 import { useDoses, useNow } from '@/features/doses/use-doses';
+import { closeModal } from '@/features/groups/close-modal';
 import type { Group, Member } from '@/features/groups/groups-api';
 import { formatTime, timeIn } from '@/features/medicines/date-time';
 import { useGroupMedicines } from '@/features/medicines/use-group-medicines';
@@ -27,6 +29,8 @@ import { useTheme } from '@/theme/use-theme';
 
 import { useWeek } from './use-week';
 import { WeekStrip } from './week-strip';
+
+const leave = () => closeModal('/today');
 
 /** All of one person's day, over their screen. */
 export function DaySheetScreen() {
@@ -39,6 +43,9 @@ export function DaySheetScreen() {
 
   return (
     <SlidePanel
+      openMs={SHEET_IN_MS}
+      closeMs={SHEET_OUT_MS}
+      onClose={leave}
       scrim={(close) => <Pressable accessible={false} style={styles.scrim} onPress={close} />}>
       {(close, drag) => (
         <View style={styles.bottom} pointerEvents="box-none">

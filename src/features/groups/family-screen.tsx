@@ -1,7 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
@@ -32,7 +31,6 @@ import { useGroups } from './groups-provider';
 
 type Viewer = { id: string; timezone: string };
 
-const HILLS = 96;
 const CLOUDS = [
   { x: -30, y: 330, width: 120 },
   { x: 276, y: 380, width: 112 },
@@ -86,6 +84,7 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
   const insets = useInsets();
   const tabsRoom = useTabsRoom();
   const [chosen, setChosen] = useState<string>();
+  const short = useWindowDimensions().height < 720;
 
   const isMe = (member: Member) => member.userId === viewer.id;
   const members = [...(data?.members ?? [])].sort(
@@ -113,12 +112,12 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
   };
 
   return (
-    <SkyView hills={HILLS} clouds={CLOUDS} active={focused}>
+    <SkyView tab="family" hills={tabsRoom + 36} clouds={CLOUDS} active={focused}>
       <ScrollView
         importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}
         // Ends above the tabs, so that nothing scrolls onto the front hill.
-        style={{ marginBottom: tabsRoom + 16 }}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}>
+        style={{ marginBottom: tabsRoom + 32 }}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }, short && styles.close]}>
         <View style={styles.header}>
           <View style={styles.fill}>
             <Title accent={t.family.titleAccent}>{t.family.title}</Title>
@@ -146,11 +145,9 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
 
         {data && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.faces}>
-            {members.map((member, index) => (
-              <Animated.View
-                key={member.userId}
-                entering={moving ? ZoomIn.delay(index * 90) : undefined}>
+            {members.map((member) => (
                 <Face
+                  key={member.userId}
                   member={member}
                   you={isMe(member)}
                   doses={today(member)}
@@ -160,7 +157,6 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
                   help={needing.includes(member)}
                   onPress={() => press(member)}
                 />
-              </Animated.View>
             ))}
           </ScrollView>
         )}
@@ -315,5 +311,6 @@ const styles = StyleSheet.create({
   actions: { alignSelf: 'stretch', gap: 6, marginTop: 8 },
   alone: { marginTop: 'auto', gap: 10 },
   centre: { textAlign: 'center' },
+  close: { gap: 8 },
   skeleton: { width: 68, height: 68, borderRadius: 34 },
 });

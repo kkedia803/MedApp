@@ -4,14 +4,20 @@ import { StyleSheet, Text, View } from 'react-native';
 import { fonts } from '@/theme';
 
 const PALETTE = [
-  { fill: ['#C9C3FF', '#8F82F0'], text: '#1D1557' },
-  { fill: ['#FFD1C7', '#FF8F80'], text: '#4A120C' },
-  { fill: ['#BFEBDD', '#62C7A6'], text: '#06372A' },
-  { fill: ['#FFE6B8', '#FFC46B'], text: '#4A2C00' },
+  { fill: ['#C9C3FF', '#8F82F0'], text: '#1D1557', tint: '#CFC7FF' },
+  { fill: ['#FFD1C7', '#FF8F80'], text: '#4A120C', tint: '#FFB1A3' },
+  { fill: ['#BFEBDD', '#62C7A6'], text: '#06372A', tint: '#A7ECC9' },
+  { fill: ['#FFE6B8', '#FFC46B'], text: '#4A2C00', tint: '#FFD98C' },
 ] as const;
 
 /** The same person always gets the same colour. */
 const hueOf = (id: string) => [...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 4;
+
+/** Dark enough to read on every person's colour. */
+export const onTint = '#17143A';
+/** One flat colour for a person's page, the same hue as their picture. */
+export const tintOf = (id: string) => PALETTE[hueOf(id)].tint;
+export const TINTS = PALETTE.map((each) => each.tint);
 
 type Props = { id: string; name: string; size?: number };
 

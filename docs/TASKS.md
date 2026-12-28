@@ -143,3 +143,14 @@ Branch `claude/zen-ramanujan-ho6khc`. No server or migration change. Nothing is 
 - [x] #64 [claude] after: #60-#62. Motion, reduce motion, large text, Hindi strings. Done: Jest; arm64 debug build.
 - [ ] #65 [you] after: #64. Build APK 1.5.0 and check it on phones (docs/SETUP.md, "Releasing 1.5.0").
   Done: smooth on a cheap phone, TalkBack, largest font and Hindi read well.
+
+## 12. Daylight, second pass (docs/PLAN.md, "Daylight, second pass")
+Branch `claude/zen-ramanujan-ho6khc`. TypeScript only; app version stays 1.5.0.
+
+- [x] #66 [claude] One bar: Me, My medicines, Family. Done: routing and screen tests.
+- [x] #67 [claude] Quick motion with no bounce; Taken shows at once and comes back if it fails. Done: Jest.
+- [x] #68 [claude] Dimmed scenery. Done: contrast and veil tests.
+- [x] #69 [claude] after: #66. Another person's day as a card. Done: Jest.
+- [ ] #70 [you] after: #66-#69. Publish the update and check it on phones (docs/SETUP.md, "The second
+  Daylight pass, as an update"). Done: nothing bounces, and nobody mistakes another's card for their own day.
+

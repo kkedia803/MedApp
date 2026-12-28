@@ -76,3 +76,22 @@ export const skyInks = {
 export const onHill = '#ffffff';
 /** The count of people who need help. */
 export const badge = '#b42b3a';
+
+/**
+ * The scenery is dimmed so that what can be done stands out: a veil over the sky,
+ * stars, sun, clouds and far hills, and a weaker tint on the front hill. A little
+ * on a morning or day sky, more on dusk, night and in dark mode.
+ */
+export const veils = {
+  dark: { colour: '#f7f6fd', sky: 0.25, front: 0.08 },
+  white: { colour: '#100e1f', sky: 0.4, front: 0.2 },
+} as const;
+
+/** `colour` with `share` of `other` mixed in. Both "#rrggbb". */
+export function mix(colour: string, other: string, share: number): string {
+  const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const from = channels(colour);
+  return `#${channels(other)
+    .map((to, i) => Math.round(from[i] + (to - from[i]) * share).toString(16).padStart(2, '0'))
+    .join('')}`;
+}

@@ -6,9 +6,7 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSequence,
-  withSpring,
   withTiming,
-  ZoomIn,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -17,12 +15,10 @@ import type { Look } from '@/features/medicines/look';
 import { useTheme } from '@/theme/use-theme';
 
 import { SUN_REACH, SunDisc } from './scenery';
+import { ease, FLY_MS, LAND_MS, SUN_MS } from './timing';
 import { useLoop } from './use-loop';
 
 export const PATH_HEIGHT = 150;
-/** How long after a tap the flying pill reaches its dot. */
-export const LANDING_MS = 970;
-
 /** Where the dose at `index` of `count` sits along the arc, from 0 to 1. */
 export const arcSpot = (index: number, count: number) =>
   count < 2 ? 0.5 : 0.1 + (0.8 * index) / (count - 1);
@@ -94,7 +90,6 @@ export function SunPath({ doses, focus, label, count, onOpen, moving, landing }:
             <Dot
               key={dose.id}
               dose={dose}
-              index={index}
               size={size}
               left={at.x - size / 2}
               top={at.y - size / 2}
@@ -124,7 +119,6 @@ export function SunPath({ doses, focus, label, count, onOpen, moving, landing }:
 
 type DotProps = {
   dose: PathDose;
-  index: number;
   size: number;
   left: number;
   top: number;
@@ -134,18 +128,21 @@ type DotProps = {
   onOpen: () => void;
 };
 
-function Dot({ dose, index, size, left, top, focused, moving, landing, onOpen }: DotProps) {
+function Dot({ dose, size, left, top, focused, moving, landing, onOpen }: DotProps) {
   const { colors } = useTheme();
   const scale = useSharedValue(1);
-  const pulse = useLoop(1400, moving && focused, false);
+  const pulse = useLoop(1600, moving && focused, false);
   const big = size > 30;
 
   useEffect(() => {
     if (!landing || !moving) return;
     scale.set(
       withDelay(
-        LANDING_MS,
-        withSequence(withTiming(1.9, { duration: 0 }), withSpring(1, { damping: 12, stiffness: 180 })),
+        FLY_MS,
+        withSequence(
+          withTiming(1.25, { duration: 0 }),
+          withTiming(1, { duration: LAND_MS, easing: ease.out }),
+        ),
       ),
     );
   }, [landing, moving, scale]);
@@ -157,9 +154,7 @@ function Dot({ dose, index, size, left, top, focused, moving, landing, onOpen }:
   }));
 
   return (
-    <Animated.View
-      entering={moving ? ZoomIn.delay(index * 70) : undefined}
-      style={{ position: 'absolute', left, top, width: size, height: size }}>
+    <View style={{ position: 'absolute', left, top, width: size, height: size }}>
       {/* The count button says it all; the dots are one more way in by touch. */}
       <Pressable
         accessible={false}
@@ -202,7 +197,7 @@ function Dot({ dose, index, size, left, top, focused, moving, landing, onOpen }:
           )}
         </Animated.View>
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -227,7 +222,9 @@ export function ArcSun({
   const at = useSharedValue(t);
 
   useEffect(() => {
-    at.set(moving ? withDelay(delay, withSpring(t, { damping: 17, stiffness: 90 })) : t);
+    at.set(
+      moving ? withDelay(delay, withTiming(t, { duration: SUN_MS, easing: ease.inOut })) : t,
+    );
   }, [t, moving, delay, at]);
 
   const style = useAnimatedStyle(() => {

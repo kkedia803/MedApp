@@ -44,7 +44,6 @@ export function TodayScreen() {
       key={activeGroup.id}
       group={activeGroup}
       viewer={viewer}
-      memberId={viewer.id}
       showGroup={(groups?.length ?? 0) > 1}
     />
   );

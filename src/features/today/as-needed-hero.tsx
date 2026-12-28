@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -8,10 +9,15 @@ import { useStrings } from '@/i18n';
 
 import { HeroArt, heroStyles, HeroTitle, Notice, QuietLink, type ArtRef } from './hero';
 
-type Props = AsNeededInput & { photoUri?: string; moving: boolean; artRef: ArtRef };
+type Props = AsNeededInput & {
+  photoUri?: string;
+  moving: boolean;
+  artRef?: ArtRef;
+  above?: ReactNode;
+};
 
 /** When nothing scheduled is open: the first medicine taken only when needed. */
-export function AsNeededHero({ photoUri, moving, artRef, ...input }: Props) {
+export function AsNeededHero({ photoUri, moving, artRef, above, ...input }: Props) {
   const t = useStrings();
   const actions = useAsNeeded(input);
   const { medicine } = input;
@@ -31,6 +37,7 @@ export function AsNeededHero({ photoUri, moving, artRef, ...input }: Props) {
       <Message style={heroStyles.centre}>{summary}</Message>
       <View style={heroStyles.actions}>
         {problem && <Notice message={problem} />}
+        {above}
         {!actions.asking && (
           <Squash moving={moving}>
             <Button

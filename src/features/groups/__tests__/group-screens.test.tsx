@@ -79,33 +79,26 @@ async function open(url: string) {
 }
 
 describe('tabs', () => {
-  it('offers two places, Me and Family, and marks the current one', async () => {
+  it('offers Me, My medicines and Family in one bar, and marks the current one', async () => {
     const router = await open('/today');
     await screen.findByText(noDoses);
 
     expect(screen.getAllByRole('tab').map((tab) => tab.props.accessibilityLabel)).toEqual([
       'Me',
+      'My medicines',
       'Family',
     ]);
     expect(screen.getByRole('tab', { name: 'Me' })).toBeSelected();
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Family' }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'My medicines' }));
+    expect(await screen.findByText('You have no medicines yet.')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'My medicines' })).toBeSelected();
+    expect(router.getPathname()).toBe('/medicines');
 
+    await fireEvent.press(screen.getByRole('tab', { name: 'Family' }));
     expect(await screen.findByLabelText('Ari, No doses today')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Family' })).toBeSelected();
     expect(router.getPathname()).toBe('/group');
-  });
-
-  it('brings up My medicines from its handle, and goes back', async () => {
-    const router = await open('/today');
-    await screen.findByText(noDoses);
-
-    await fireEvent.press(screen.getByRole('button', { name: 'My medicines' }));
-
-    expect(await screen.findByText('You have no medicines yet.')).toBeTruthy();
-    expect(router.getPathname()).toBe('/medicines');
-    await press('⌄ Back to my day');
-    expect(router.getPathname()).toBe('/today');
   });
 
   it('opens Settings from the gear on Me', async () => {

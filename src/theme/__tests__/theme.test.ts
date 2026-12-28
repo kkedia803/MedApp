@@ -1,6 +1,7 @@
 import { expo } from '../../../app.json';
 import { getTheme, fonts, onCoral, onHero, typography } from '..';
-import { badge, onHill, skies, skyInks, skyPhase } from '../sky';
+import { onTint, TINTS } from '@/components/avatar';
+import { badge, mix, onHill, skies, skyInks, skyPhase, veils } from '../sky';
 
 function luminance(hex: string) {
   const [r, g, b] = [1, 3, 5].map((at) => {
@@ -134,4 +135,24 @@ it('picks the sky by the time of day', () => {
     'night',
     'night',
   ]);
+});
+
+/** What the eye sees once the veil is over the scenery. */
+describe.each(['light', 'dark'] as const)('%s skies, dimmed', (mode) => {
+  it.each(Object.entries(skies[mode]))('still reads on the %s sky and its hills', (_, look) => {
+    const veil = veils[look.ink];
+    const inks = skyInks[look.ink];
+    const dim = (colour: string) => mix(colour, veil.colour, veil.sky);
+    const front = mix(look.hills[2], veil.colour, veil.front);
+    const pairs = [
+      ...look.gradient.map((stop) => [inks.ink, dim(stop)]),
+      [inks.ink, dim(look.hills[1])],
+      [onHill, front],
+    ];
+    expect(pairs.filter(([text, page]) => contrast(text, page) < 4.5)).toEqual([]);
+  });
+});
+
+it("reads on every person's colour", () => {
+  for (const tint of TINTS) expect(contrast(onTint, tint)).toBeGreaterThanOrEqual(4.5);
 });

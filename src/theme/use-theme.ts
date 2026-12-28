@@ -27,3 +27,9 @@ export function useTheme() {
     },
   };
 }
+
+/** The sky's own colours for what sits on it; off a sky, the ones for the phone's mode. */
+export function useInks() {
+  const dark = useColorScheme() === 'dark';
+  return skyInks[useSkySurface()?.ink ?? (dark ? 'white' : 'dark')];
+}

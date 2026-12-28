@@ -210,7 +210,7 @@ const findHeading = (text: string) => screen.findByLabelText(text);
 /** Me: the next dose in the middle. */
 async function today() {
   const router = await open('/today');
-  await screen.findByRole('button', { name: 'My medicines' });
+  await screen.findByRole('tab', { name: 'My medicines' });
   await act(async () => {});
   return router;
 }
@@ -564,7 +564,7 @@ describe('tapping a reminder', () => {
 
     const router = await open('/settings');
 
-    expect(await screen.findByRole('button', { name: 'My medicines' })).toBeTruthy();
+    expect(await screen.findByRole('tab', { name: 'My medicines' })).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
   });
 
@@ -820,22 +820,24 @@ describe("another person's screen", () => {
     expect(row('Evening').status).toBe('taken');
   });
 
-  it('asks in the same way before a skip chosen from "Skip, or remind"', async () => {
+  it('asks in the same way before a skip, from their full day', async () => {
     mockDb.doses = [dose('Evening', 'ari', '2030-01-01T09:30:00Z')];
-    await theirs();
+    const router = await theirs();
 
-    await press('Skip, or remind Ari');
+    await press('0 of 1 taken today');
+    expect(router.getPathname()).toBe('/day/ari');
     await pressLabel("Mark Ari's Evening at 3:00 PM as skipped");
 
     expect(screen.getByText("Mark Ari's 3:00 PM Evening (1 tablet) as skipped?")).toBeTruthy();
     expect(mockDb.calls).toEqual([]);
   });
 
-  it('leads with Remind for a missed dose', async () => {
+  it('offers to mark it for them, by name, or to remind them', async () => {
     mockDb.doses = [dose('Evening', 'ari', '2030-01-01T06:30:00Z', { status: 'missed' })];
     const router = await theirs();
 
-    expect(screen.getByText('Mark as taken')).toBeTruthy();
+    expect(screen.getByText('Mark taken for Ari')).toBeTruthy();
+    expect(screen.getByText('Remind Ari')).toBeTruthy();
     await pressLabel('Nudge Ari about Evening at 12:00 PM');
 
     expect(router.getPathname()).toBe('/dose/Evening/nudge');

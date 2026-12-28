@@ -31,10 +31,7 @@ export function useOpenTodayOnTap(ready: boolean): void {
       // Shows nothing of a group the person is not in.
       const group = alert?.groupId ?? stockAlertGroup(response);
       if (group) select(group);
-      // Medicines is a panel over Me, so Me is reached first: `dismissTo` would put a
-      // screen that is not open yet in place of the current one.
-      router.dismissTo('/today');
-      if (stock) router.push('/medicines');
+      router.dismissTo(stock ? '/medicines' : '/today');
     }
 
     open(Notifications.getLastNotificationResponse());

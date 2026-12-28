@@ -39,7 +39,7 @@ export function GroupTab({ title, accent, empty, noGroup, children }: Props) {
   );
 
   return (
-    <Screen active={focused} edges={['top', 'left', 'right']} footer={<View style={{ height: tabsRoom }} />}>
+    <Screen active={focused} edges={['top', 'left', 'right']} footer={<View style={{ height: tabsRoom + 20 }} />}>
       <Title accent={accent}>{title}</Title>
       {activeGroup ? (
         <>

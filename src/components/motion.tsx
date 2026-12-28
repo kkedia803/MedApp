@@ -5,8 +5,8 @@ import { useReducedMotion } from './use-reduced-motion';
 
 type Props = { children?: ReactNode; style?: StyleProp<ViewStyle> };
 
-/** Fades in while rising, once. `order` staggers neighbours. */
-export function Rise({ children, style, order = 0 }: Props & { order?: number }) {
+/** Fades in while rising a little, once. */
+export function Rise({ children, style }: Props) {
   const reduced = useReducedMotion();
   const [value] = useState(() => new Animated.Value(0));
 
@@ -17,16 +17,15 @@ export function Rise({ children, style, order = 0 }: Props & { order?: number })
     }
     const animation = Animated.timing(value, {
       toValue: 1,
-      duration: 600,
-      delay: Math.min(order, 8) * 80,
+      duration: 200,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
     });
     animation.start();
     return () => animation.stop();
-  }, [reduced, value, order]);
+  }, [reduced, value]);
 
-  const translateY = value.interpolate({ inputRange: [0, 1], outputRange: [24, 0] });
+  const translateY = value.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
   return (
     <Animated.View style={[style, !reduced && { opacity: value, transform: [{ translateY }] }]}>
       {children}

@@ -1,1 +1,1 @@
-export { PersonScreen as default } from '@/features/today/person-screen';
+export { PersonCardScreen as default } from '@/features/today/person-card';

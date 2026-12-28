@@ -33,8 +33,11 @@ export type DoseActionInput = {
   onQueueChanged: () => Promise<void>;
   /** Called as soon as a Taken or Skip is saved or queued, before anything reloads. */
   onRecorded?: (status: MarkStatus) => void;
-  /** Called when the server refuses a change; the dose may then leave the screen. */
-  onRefused?: (message: string) => void;
+  /**
+   * Takes over saving a Taken or Skip, for a screen that moves on before the answer
+   * comes: what shows this dose is then gone. See `useRecorder`.
+   */
+  record?: (status: MarkStatus, revision: number) => void;
   /** Called when a record has been undone. */
   onUndone?: () => void;
   /** Called once a choice is over, saved or cancelled: to put the screen reader back. */
@@ -102,7 +105,6 @@ export function useDoseActions(input: DoseActionInput) {
 
   function refuse(message: string) {
     setProblem({ message });
-    input.onRefused?.(message);
     // The dose may be about to disappear, taking its message with it.
     AccessibilityInfo.announceForAccessibility(`${context}. ${message}`);
     return onChanged();
@@ -176,8 +178,15 @@ export function useDoseActions(input: DoseActionInput) {
   function choose(status: MarkStatus) {
     const choice = { status, revision: dose.revision };
     setProblem(null);
-    if (own) mark(choice);
-    else setAsked(choice);
+    if (!own) setAsked(choice);
+    else send(choice);
+  }
+
+  function send(choice: Choice): Promise<void> {
+    if (!input.record) return mark(choice);
+    setAsked(null);
+    input.record(choice.status, choice.revision);
+    return Promise.resolve();
   }
 
   return {
@@ -195,7 +204,7 @@ export function useDoseActions(input: DoseActionInput) {
     tooEarly: isTooEarly(dose, now),
     undo: undoKind(dose, viewerId, now),
     choose,
-    confirm: () => (confirming ? mark(confirming) : Promise.resolve()),
+    confirm: () => (confirming ? send(confirming) : Promise.resolve()),
     cancel,
     undoRecord,
     withdraw,

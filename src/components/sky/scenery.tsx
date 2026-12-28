@@ -4,12 +4,14 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 
-import type { SkyLook } from '@/theme/sky';
+import { mix, type SkyLook, veils } from '@/theme/sky';
+
+import { ease, SUN_MS } from './timing';
 
 import { useLoop } from './use-loop';
 
 /** The sky itself, fading across when the time of day changes. */
-export function Sky({ look, still }: { look: SkyLook; still: boolean }) {
+export function Sky({ look, still, delay = 0 }: { look: SkyLook; still: boolean; delay?: number }) {
   // The one before stays underneath while the new one fades in.
   const [shown, setShown] = useState({ now: look, before: look });
   if (shown.now !== look) setShown({ now: look, before: shown.now });
@@ -22,7 +24,7 @@ export function Sky({ look, still }: { look: SkyLook; still: boolean }) {
       {fill(shown.before)}
       <Animated.View
         key={shown.now.gradient.join()}
-        entering={still ? undefined : FadeIn.duration(900)}
+        entering={still ? undefined : FadeIn.duration(SUN_MS).delay(delay).easing(ease.inOut)}
         style={StyleSheet.absoluteFill}>
         {fill(shown.now)}
       </Animated.View>
@@ -124,10 +126,14 @@ function StarGroup({ group, moving }: { group: number; moving: boolean }) {
   );
 }
 
-/** Three ridges along the bottom. `front` is the height of the nearest one. */
+/**
+ * Three ridges along the bottom, the far two under the veil that dims the scenery.
+ * `front` is the height of the nearest one.
+ */
 export function Hills({ look, front }: { look: SkyLook; front: number }) {
   const { width } = useWindowDimensions();
   const [back, middle, near] = look.hills;
+  const veil = veils[look.ink];
   const full = front + 86;
   const ridge = (height: number, colour: string, path: string) => (
     <Svg
@@ -144,7 +150,11 @@ export function Hills({ look, front }: { look: SkyLook; front: number }) {
     <>
       {ridge(full, back, `M0 34C70 -8 150 0 230 52S340 96 390 78V${full}H0z`)}
       {ridge(full - 8, middle, `M0 158C90 150 190 120 262 66S360 6 390 10V${full - 8}H0z`)}
-      {ridge(front, near, `M0 34Q195 -22 390 34V${front}H0z`)}
+      <View
+        testID="veil"
+        style={[StyleSheet.absoluteFill, { backgroundColor: veil.colour, opacity: veil.sky }]}
+      />
+      {ridge(front, mix(near, veil.colour, veil.front), `M0 34Q195 -22 390 34V${front}H0z`)}
     </>
   );
 }

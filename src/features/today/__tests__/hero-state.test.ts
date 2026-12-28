@@ -25,6 +25,13 @@ it('puts the earliest pending dose first, else the earliest missed one', () => {
   expect(heroFor(today.slice(0, 2), none, needed, true)).toMatchObject({ kind: 'dose', dose: { id: 'a' } });
 });
 
+it('leads with the missed one on another person’s card', () => {
+  const today = [dose('a', 'missed'), dose('b', 'pending')];
+
+  expect(heroFor(today, none, [], true, true)).toMatchObject({ dose: { id: 'a' } });
+  expect(heroFor(today.slice(1), none, [], true, true)).toMatchObject({ dose: { id: 'b' } });
+});
+
 it('says when that dose is waiting to be sent', () => {
   const queued = new Map([['a', 'taken' as const]]);
 

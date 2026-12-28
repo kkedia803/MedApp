@@ -2,14 +2,14 @@ import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
 
-import { HillTabs } from '@/components/sky/hill-tabs';
+import { HillTabs, PLACES } from '@/components/sky/hill-tabs';
 import { usePendingInvite } from '@/features/groups/pending-invite';
 import { useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
 
 export const unstable_settings = { anchor: 'today' };
 
-/** The app's two places: Me and Family. */
+/** The app's three places: Me, My medicines and Family. */
 export default function TabsLayout() {
   const t = useStrings();
   const { colors } = useTheme();
@@ -26,17 +26,19 @@ export default function TabsLayout() {
     <Tabs
       tabBar={({ state, navigateToTab }) => (
         <HillTabs
-          selected={state.routes[state.index].name === 'group' ? 'family' : 'me'}
+          selected={
+            PLACES.find((each) => each.route === state.routes[state.index].name)?.place ?? 'me'
+          }
           onSelect={(place) => {
-            const route = state.routes.find(
-              (each) => each.name === (place === 'me' ? 'today' : 'group'),
-            );
+            const name = PLACES.find((each) => each.place === place)!.route;
+            const route = state.routes.find((each) => each.name === name);
             if (route) navigateToTab(route.key);
           }}
         />
       )}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
       <Tabs.Screen name="today" options={{ title: t.tabs.me }} />
+      <Tabs.Screen name="medicines" options={{ title: t.me.medicines }} />
       <Tabs.Screen name="group" options={{ title: t.tabs.family }} />
     </Tabs>
   );
