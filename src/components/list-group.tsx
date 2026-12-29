@@ -53,6 +53,10 @@ type RowProps = {
   label: string;
   /** Said at the right, in quieter text. */
   value?: string;
+  /** A second line under the label. */
+  detail?: string;
+  /** Shown in place of the icon, such as a person's picture. */
+  leading?: ReactNode;
   /** An Android Material symbol name, shown in a small round badge. */
   icon?: string;
   tone?: 'default' | 'danger';
@@ -63,19 +67,24 @@ type RowProps = {
 };
 
 /** One tappable line: a badge, its label, a value and an arrow. At least 56 high. */
-export function ListRow({ label, value, icon, tone = 'default', chevron = true, busy, onPress }: RowProps) {
+export function ListRow(props: RowProps) {
+  const { label, value, detail, leading, icon, tone = 'default', chevron = true, busy, onPress } = props;
   const { colors, typography, spacing } = useTheme();
   const danger = tone === 'danger';
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityLabel={[label, value, detail].filter(Boolean).join(', ')}
       accessibilityState={{ busy: !!busy, disabled: !!busy }}
       disabled={busy}
       onPress={onPress}
       android_ripple={{ color: colors.soft }}
-      style={[styles.row, { minHeight: 56, paddingHorizontal: spacing.lg, gap: spacing.md }]}>
+      style={[
+        styles.row,
+        { minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: spacing.md },
+      ]}>
+      {leading}
       {icon && (
         <View
           importantForAccessibility="no-hide-descendants"
@@ -87,9 +96,16 @@ export function ListRow({ label, value, icon, tone = 'default', chevron = true, 
           />
         </View>
       )}
-      <Message style={[typography.label, styles.label, { color: danger ? colors.dangerText : colors.text }]}>
-        {label}
-      </Message>
+      <View style={styles.label}>
+        <Message style={[typography.label, { color: danger ? colors.dangerText : colors.text }]}>
+          {label}
+        </Message>
+        {detail && (
+          <Message tone="muted" style={typography.caption}>
+            {detail}
+          </Message>
+        )}
+      </View>
       {value && (
         <Message tone="muted" style={[typography.caption, styles.value]}>
           {value}

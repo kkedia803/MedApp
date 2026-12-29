@@ -20,7 +20,8 @@ export function CreateGroupScreen() {
   const [nameError, setNameError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [created, setCreated] = useState(false);
+  /** The id of the group just made. */
+  const [created, setCreated] = useState<string>();
 
   usePreventRemove(name.trim() !== '' && !created, ({ repeat }) => {
     Alert.alert(t.common.discardTitle, undefined, [
@@ -31,7 +32,7 @@ export function CreateGroupScreen() {
 
   // After the render that lifts the discard guard above.
   useEffect(() => {
-    if (created) router.dismissTo('/today');
+    if (created) router.replace({ pathname: '/group/welcome', params: { groupId: created } });
   }, [created]);
 
   async function submit() {
@@ -45,7 +46,7 @@ export function CreateGroupScreen() {
       const group = await createGroup(name.trim());
       select(group.id);
       await reload();
-      setCreated(true);
+      setCreated(group.id);
     } catch {
       setFailed(true);
       setBusy(false);

@@ -8,29 +8,31 @@ import { Message } from '@/components/message';
 import { Title } from '@/components/title';
 import { asNeededToday } from '@/features/doses/as-needed';
 import { useDoses, useNow } from '@/features/doses/use-doses';
-import type { Group } from '@/features/groups/groups-api';
+import { mayEdit } from '@/features/permissions/circle';
+import { useViewer } from '@/features/permissions/use-circle';
 import { useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
 
 import { AsNeededRow, MedicineRow } from './medicine-list';
-import { useGroupMedicines } from './use-group-medicines';
+import { DuplicateCard } from './duplicate-card';
 import { useMedicinePhotos } from './use-medicine-photos';
+import { useMedicines } from './use-medicines';
 
 type Props = {
-  group: Group;
   memberId: string;
-  viewerId: string;
   moving: boolean;
   /** Inside another person's card: the way back to their day. */
   back?: { label: string; onPress: () => void };
 };
 
 /** One person's medicines, with what is left of each, and adding another. */
-export function Medicines({ group, memberId, viewerId, moving, back }: Props) {
+export function Medicines({ memberId, moving, back }: Props) {
   const t = useStrings();
   const { colors, typography, spacing } = useTheme();
-  const { data, failed, reload } = useGroupMedicines(group.id);
-  const { data: dosed, refresh } = useDoses(group.id, viewerId);
+  const viewer = useViewer()!;
+  const viewerId = viewer.id;
+  const { data, failed, reload } = useMedicines(viewer, { userId: memberId });
+  const { data: dosed, refresh } = useDoses(viewer, { userId: memberId });
   const doses = dosed?.doses;
   const now = useNow();
   const [showStopped, setShowStopped] = useState(false);
@@ -48,6 +50,7 @@ export function Medicines({ group, memberId, viewerId, moving, back }: Props) {
 
   const owner = data?.members.find((member) => member.userId === memberId);
   const isMe = memberId === viewerId;
+  const canEdit = data ? mayEdit(data.circle, memberId) : isMe;
   const title = isMe ? t.me.yourMedicines : t.me.theirMedicines(owner?.name ?? '');
 
   const active = owned.filter((medicine) => medicine.active);
@@ -84,6 +87,8 @@ export function Medicines({ group, memberId, viewerId, moving, back }: Props) {
         )}
         {!data && !failed && <Message>{t.medicines.loading}</Message>}
         {data && !owner && <Message>{t.common.gone}</Message>}
+        {owner && !canEdit && <Message tone="muted">{t.me.viewOnlyNote(owner.name)}</Message>}
+        {owner && isMe && <DuplicateCard viewerId={viewerId} medicines={active} onChanged={reload} />}
         {owner && owned.length === 0 && !failed && (
           <EmptyState
             art="box"
@@ -100,6 +105,7 @@ export function Medicines({ group, memberId, viewerId, moving, back }: Props) {
               members: data!.members,
               photoUri: photos[medicine.id],
               moving,
+              canEdit,
             };
             return whenNeeded.has(medicine.id) ? (
               <AsNeededRow
@@ -135,20 +141,19 @@ export function Medicines({ group, memberId, viewerId, moving, back }: Props) {
                   members={data!.members}
                   photoUri={photos[medicine.id]}
                   moving={false}
+                  canEdit={canEdit}
                 />
               ))}
           </>
         )}
       </ScrollView>
-      {owner && (
+      {owner && canEdit && (
         <View style={styles.pinned}>
           <Button
             big
             label={isMe ? t.medicines.add : t.medicines.addFor(owner.name)}
             icon="add"
-            onPress={() =>
-              router.push({ pathname: '/medicine/add', params: { groupId: group.id, memberId } })
-            }
+            onPress={() => router.push({ pathname: '/medicine/add', params: { memberId } })}
           />
         </View>
       )}

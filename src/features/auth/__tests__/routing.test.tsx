@@ -7,7 +7,8 @@ import {
   markDeletion,
   readDeletionMarker,
 } from '@/features/auth/deletion-marker';
-import { fetchGroups, fetchMembers, joinGroup, previewInvite } from '@/features/groups/groups-api';
+import { fetchDoseOwner } from '@/features/doses/doses-api';
+import { fetchGroups, fetchMemberships, joinGroup, previewInvite } from '@/features/groups/groups-api';
 import { fetchProfile, saveProfile } from '@/features/profile/profile-api';
 import { removePushToken } from '@/features/push/push-token';
 import { forgetReminders } from '@/features/reminders/engine';
@@ -27,7 +28,7 @@ const mockAuth = {
 };
 
 jest.mock('@/features/history/history-api', () => ({ fetchHistory: jest.fn(async () => []) }));
-jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
+jest.mock('@/features/doses/live-doses', () => ({ watchDoses: () => () => {} }));
 jest.mock('@/features/reminders/engine', () => ({
   clearReminders: jest.fn(async () => {}),
   forgetReminders: jest.fn(async () => {}),
@@ -77,12 +78,18 @@ jest.mock('@/features/profile/profile-api', () => ({
 }));
 jest.mock('@/features/groups/groups-api', () => ({
   fetchGroups: jest.fn(),
-  fetchMembers: jest.fn(),
+  fetchMemberships: jest.fn(),
   previewInvite: jest.fn(),
   joinGroup: jest.fn(),
 }));
 jest.mock('@/features/medicines/medicines-api', () => ({ fetchMedicines: jest.fn(async () => []) }));
-jest.mock('@/features/doses/doses-api', () => ({ fetchDoses: jest.fn(async () => []) }));
+jest.mock('@/features/doses/doses-api', () => ({
+  fetchDoses: jest.fn(async () => []),
+  fetchDoseOwner: jest.fn(),
+}));
+jest.mock('@/features/permissions/permissions-api', () => ({
+  fetchCare: jest.fn(async () => ({ editors: [], editable: [] })),
+}));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ timeZone: 'Asia/Kolkata' }] }));
 
 const profile = { id: 'user-a', display_name: 'Rin', phone: null, timezone: 'Asia/Kolkata' };
@@ -99,7 +106,8 @@ beforeEach(() => {
   jest.mocked(fetchProfile).mockReset().mockResolvedValue(null);
   jest.mocked(saveProfile).mockReset().mockResolvedValue(profile);
   jest.mocked(fetchGroups).mockReset().mockResolvedValue([fern]);
-  jest.mocked(fetchMembers).mockReset().mockResolvedValue([]);
+  jest.mocked(fetchMemberships).mockReset().mockResolvedValue([]);
+  jest.mocked(fetchDoseOwner).mockReset().mockResolvedValue(null);
   jest.mocked(previewInvite).mockReset().mockResolvedValue({ status: 'valid', groupName: 'Fern family' });
   jest.mocked(joinGroup).mockReset().mockResolvedValue({ status: 'joined', groupId: fern.id });
 });
@@ -182,22 +190,58 @@ describe('route guard', () => {
     expect(removePushToken).toHaveBeenCalled();
   });
 
-  it('opens Today in the group of a tapped missed-dose alert', async () => {
-    mockAuth.session = signedIn;
-    jest.mocked(fetchProfile).mockResolvedValue(profile);
-    jest.mocked(fetchGroups).mockResolvedValue([fern, { id: 'group-oak', name: 'Oak family' }]);
+  const tap = (data: object) =>
     jest.mocked(Notifications.getLastNotificationResponse).mockReturnValueOnce({
       actionIdentifier: Notifications.DEFAULT_ACTION_IDENTIFIER,
-      notification: {
-        request: { content: { data: { kind: 'missed', doseId: 'd', groupId: 'group-oak' } } },
-      },
+      notification: { request: { content: { data } } },
     } as never);
+  const oak = { id: 'group-oak', name: 'Oak family' };
+
+  it("opens the other person's day from a tapped missed-dose alert, found from the dose", async () => {
+    mockAuth.session = signedIn;
+    jest.mocked(fetchProfile).mockResolvedValue(profile);
+    jest.mocked(fetchGroups).mockResolvedValue([fern, oak]);
+    jest.mocked(fetchDoseOwner).mockResolvedValue('user-b');
+    jest.mocked(fetchMemberships).mockResolvedValue(
+      ['user-a', 'user-b'].map((userId) => ({
+        groupId: 'group-oak',
+        userId,
+        name: userId === 'user-a' ? 'Rin' : 'Ari',
+        isAdmin: false,
+        timezone: 'Asia/Kolkata',
+        joinedAt: 0,
+        shares: true,
+      })),
+    );
+    tap({ kind: 'missed', doseId: 'd', groupId: 'group-oak' });
+    const router = await open('/settings');
+
+    await waitFor(() => expect(router.getPathname()).toBe('/member/user-b'));
+    // Their day is loaded, not left waiting.
+    expect(await screen.findByRole('header', { name: "Ari's day" })).toBeTruthy();
+    expect(await screen.findByText('A quiet day')).toBeTruthy();
+    expect(fetchDoseOwner).toHaveBeenCalledWith('d');
+    expect(Notifications.clearLastNotificationResponse).toHaveBeenCalled();
+  });
+
+  it('stops at Family when the dose can no longer be seen', async () => {
+    mockAuth.session = signedIn;
+    jest.mocked(fetchProfile).mockResolvedValue(profile);
+    tap({ kind: 'missed', doseId: 'd', groupId: 'group-oak' });
+    const router = await open('/settings');
+
+    await waitFor(() => expect(router.getPathname()).toBe('/group'));
+  });
+
+  it('opens Today from a tapped nudge, which is about your own dose', async () => {
+    mockAuth.session = signedIn;
+    jest.mocked(fetchProfile).mockResolvedValue(profile);
+    tap({ kind: 'nudge', doseId: 'd', groupId: 'group-fern' });
     const router = await open('/settings');
 
     await waitFor(() => expect(router.getPathname()).toBe('/today'));
     expect(await screen.findByText(onToday)).toBeTruthy();
-    expect(fetchMembers).toHaveBeenLastCalledWith('group-oak');
-    expect(Notifications.clearLastNotificationResponse).toHaveBeenCalled();
+    expect(fetchDoseOwner).not.toHaveBeenCalled();
   });
 
   it('shows the opening message while the profile loads', async () => {
@@ -261,8 +305,14 @@ describe('invite link', () => {
     expect(previewInvite).toHaveBeenCalledWith('abc123');
     expect(joinGroup).not.toHaveBeenCalled();
 
+    jest.mocked(fetchMemberships).mockResolvedValue(
+      [{ groupId: fern.id, userId: 'user-a', name: 'Rin', isAdmin: false, timezone: 'Asia/Kolkata', joinedAt: 0, shares: null }],
+    );
     await fireEvent.press(screen.getByText('Join Fern family'));
 
+    // Asked what the group sees, with the answer loaded, right after signing in.
+    expect(await screen.findByText('Who may edit your medicines?')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Not now'));
     expect(await screen.findByText(onToday)).toBeTruthy();
     expect(router.getPathname()).toBe('/today');
     expect(joinGroup).toHaveBeenCalledWith('abc123');

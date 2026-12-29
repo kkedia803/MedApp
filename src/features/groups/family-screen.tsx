@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } fr
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
+import { Chip, ChipRow } from '@/components/chip';
 import { Message } from '@/components/message';
 import { Shimmer } from '@/components/motion';
 import { useTabsRoom } from '@/components/sky/hill-tabs';
@@ -13,7 +14,6 @@ import { Title } from '@/components/title';
 import { useInsets } from '@/components/use-insets';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { useScreenFocused } from '@/components/use-screen-focused';
-import { useAuth } from '@/features/auth/auth-provider';
 import { dosesToday } from '@/features/doses/dose-rules';
 import type { Dose } from '@/features/doses/doses-api';
 import { needingHelp, setNeedingCount } from '@/features/doses/needing';
@@ -21,15 +21,17 @@ import { useDoses, useNow } from '@/features/doses/use-doses';
 import { formatTime, timeIn, todayIn } from '@/features/medicines/date-time';
 import type { Medicine } from '@/features/medicines/medicines-api';
 import { stockNotes } from '@/features/medicines/stock';
-import { useGroupMedicines } from '@/features/medicines/use-group-medicines';
+import { useMedicines } from '@/features/medicines/use-medicines';
+import { useReloadOn } from '@/features/medicines/use-reload-on';
+import { membersOf, shareOf, type Viewer } from '@/features/permissions/circle';
+import { SharingPrompt } from '@/features/permissions/sharing-prompt';
+import { useViewer } from '@/features/permissions/use-circle';
 import { useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
 
 import { GroupTab } from './group-tab';
 import type { Group, Member } from './groups-api';
 import { useGroups } from './groups-provider';
-
-type Viewer = { id: string; timezone: string };
 
 const CLOUDS = [
   { x: -30, y: 330, width: 120 },
@@ -38,7 +40,7 @@ const CLOUDS = [
 
 /** Who in the family needs help today, and everyone's day a tap away. */
 export function FamilyScreen() {
-  const { profile } = useAuth();
+  const viewer = useViewer();
   const { activeGroup, reload } = useGroups();
   const t = useStrings();
   useFocusEffect(
@@ -46,7 +48,7 @@ export function FamilyScreen() {
       reload();
     }, [reload]),
   );
-  if (!profile) return null;
+  if (!viewer) return null;
 
   if (!activeGroup) {
     return (
@@ -64,18 +66,16 @@ export function FamilyScreen() {
       </GroupTab>
     );
   }
-  return (
-    <Overview
-      key={activeGroup.id}
-      group={activeGroup}
-      viewer={{ id: profile.id, timezone: profile.timezone }}
-    />
-  );
+  return <Overview key={activeGroup.id} group={activeGroup} viewer={viewer} />;
 }
 
 function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
-  const { data, failed, refresh } = useDoses(group.id, viewer.id);
-  const medicines = useGroupMedicines(group.id).data?.medicines ?? [];
+  const { data, failed, refresh } = useDoses(viewer, { groupId: group.id });
+  const loaded = useMedicines(viewer, { groupId: group.id });
+  const medicines = loaded.data?.medicines ?? [];
+  // A live change to the doses or a permission brings the medicines up to date too.
+  useReloadOn(data?.loadedAt, loaded.reload);
+  const { groups, select } = useGroups();
   const t = useStrings();
   const now = useNow();
   const focused = useScreenFocused();
@@ -87,9 +87,8 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
   const short = useWindowDimensions().height < 720;
 
   const isMe = (member: Member) => member.userId === viewer.id;
-  const members = [...(data?.members ?? [])].sort(
-    (a, b) => Number(isMe(b)) - Number(isMe(a)) || a.name.localeCompare(b.name),
-  );
+  // You first, then by name.
+  const members = data ? membersOf(data.circle, group.id) : [];
   const needing = data ? needingHelp(members, data.doses, viewer.id, now) : [];
   const count = data ? needing.length : undefined;
   useEffect(() => {
@@ -97,14 +96,22 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
   }, [group.id, count]);
 
   const today = (member: Member) => dosesToday(data!.doses, member.userId, member.timezone, now);
+  // Someone whose medicines this group is not shown: never "No doses" or "All on track".
+  const hidden = (member: Member) =>
+    !isMe(member) &&
+    shareOf(data!.circle, member.userId, group.id) !== true &&
+    // Not yet loaded, or unreadable, counts as none: better than a false "No doses".
+    !medicines.some((medicine) => medicine.forUserId === member.userId) &&
+    !data!.doses.some((dose) => dose.userId === member.userId);
+  const anyHidden = members.some(hidden);
   const shown = needing.find((member) => member.userId === chosen) ?? needing[0];
   const open = (member: Member) =>
     isMe(member)
       ? router.navigate('/today')
-      : router.push({
-          pathname: '/member/[memberId]',
-          params: { memberId: member.userId, groupId: group.id },
-        });
+      : router.push({ pathname: '/member/[memberId]', params: { memberId: member.userId } });
+  const manage = () =>
+    router.push({ pathname: '/groups/[groupId]', params: { groupId: group.id } });
+  const invite = () => router.push({ pathname: '/group/invite', params: { groupId: group.id } });
   // With several needing help, a marked face shows that person below first.
   const press = (member: Member) => {
     if (member !== shown && needing.includes(member)) setChosen(member.userId);
@@ -121,17 +128,36 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
         <View style={styles.header}>
           <View style={styles.fill}>
             <Title accent={t.family.titleAccent}>{t.family.title}</Title>
-            <Message>{data ? t.family.needs(group.name, needing.length) : group.name}</Message>
+            <Message>
+              {data && (needing.length > 0 || !anyHidden)
+                ? t.family.needs(group.name, needing.length)
+                : group.name}
+            </Message>
           </View>
           <Button
-            label={t.settings.manage}
+            label={t.family.manageShort}
             accessibilityLabel={t.family.manage}
             variant="secondary"
             compact
             icon="group"
-            onPress={() => router.push('/group/manage')}
+            onPress={manage}
           />
         </View>
+
+        {groups && groups.length > 1 && (
+          <ChipRow>
+            {groups.map((each) => (
+              <Chip
+                key={each.id}
+                label={each.name}
+                checked={each.id === group.id}
+                onPress={() => select(each.id)}
+              />
+            ))}
+          </ChipRow>
+        )}
+
+        {data && <SharingPrompt circle={data.circle} />}
 
         {!data &&
           (failed ? (
@@ -152,6 +178,7 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
                   you={isMe(member)}
                   doses={today(member)}
                   medicines={medicines}
+                  hidden={hidden(member)}
                   now={now}
                   selected={member === shown}
                   help={needing.includes(member)}
@@ -164,7 +191,7 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
         {data && shown && (
           <Help member={shown} doses={today(shown)} moving={moving} onOpen={() => open(shown)} />
         )}
-        {data && !shown && members.length > 1 && (
+        {data && !shown && !anyHidden && members.length > 1 && (
           <Title accent={t.family.allOnTrackAccent} style={styles.centre}>
             {t.family.allOnTrack}
           </Title>
@@ -175,7 +202,7 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
               {t.family.justYou}
             </Title>
             <Message style={styles.centre}>{t.family.inviteToSee}</Message>
-            <Button big label={t.family.inviteSomeone} onPress={() => router.push('/group/invite')} />
+            <Button big label={t.family.inviteSomeone} onPress={invite} />
           </View>
         )}
       </ScrollView>
@@ -184,7 +211,13 @@ function Overview({ group, viewer }: { group: Group; viewer: Viewer }) {
 }
 
 /** One line about someone's day. */
-function useLine(member: Member, doses: Dose[], medicines: Medicine[], now: number): string {
+function useLine(
+  member: Member,
+  doses: Dose[],
+  medicines: Medicine[],
+  hidden: boolean,
+  now: number,
+): string {
   const t = useStrings();
   const taken = doses.filter((dose) => dose.status === 'taken').length;
   const next = doses.find((dose) => dose.status === 'pending');
@@ -202,6 +235,7 @@ function useLine(member: Member, doses: Dose[], medicines: Medicine[], now: numb
       medicine.active &&
       stockNotes(medicine, todayIn(member.timezone, new Date(now))).some((note) => note.tone !== 'normal'),
   );
+  if (hidden) return t.family.notShown;
   return look ? `${day()} · ${t.family.checkMedicines}` : day();
 }
 
@@ -210,16 +244,17 @@ type FaceProps = {
   you: boolean;
   doses: Dose[];
   medicines: Medicine[];
+  hidden: boolean;
   now: number;
   selected: boolean;
   help: boolean;
   onPress: () => void;
 };
 
-function Face({ member, you, doses, medicines, now, selected, help, onPress }: FaceProps) {
+function Face({ member, you, doses, medicines, hidden, now, selected, help, onPress }: FaceProps) {
   const t = useStrings();
   const { colors, typography } = useTheme();
-  const line = useLine(member, doses, medicines, now);
+  const line = useLine(member, doses, medicines, hidden, now);
   const name = you ? t.common.you : member.name;
 
   return (

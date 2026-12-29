@@ -5,12 +5,13 @@ import { BackHandler } from 'react-native';
 
 import { tintOf } from '@/components/avatar';
 import { fetchDoses, type Dose } from '@/features/doses/doses-api';
-import { fetchGroups, fetchMembers, type Member } from '@/features/groups/groups-api';
+import { fetchGroups, fetchMemberships, type Member } from '@/features/groups/groups-api';
 import { markDose } from '@/features/reminders/engine';
+import { inGroup } from '../../../../jest/people';
 
 // Me does not wait for a save, and another person's day is a card, not a screen like yours.
 
-jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
+jest.mock('@/features/doses/live-doses', () => ({ watchDoses: () => () => {} }));
 jest.mock('@/features/reminders/engine', () => ({
   clearReminders: jest.fn(async () => {}),
   handleResponse: jest.fn(async () => {}),
@@ -37,7 +38,11 @@ jest.mock('@/features/auth/auth-provider', () => {
 });
 jest.mock('@/features/doses/doses-api', () => ({ fetchDoses: jest.fn() }));
 jest.mock('@/features/history/history-api', () => ({ fetchHistory: jest.fn(async () => []) }));
-jest.mock('@/features/groups/groups-api', () => ({ fetchGroups: jest.fn(), fetchMembers: jest.fn() }));
+jest.mock('@/features/permissions/permissions-api', () => ({
+  fetchCare: jest.fn(async () => ({ editors: ['ari', 'bea'], editable: ['ari', 'bea'] })),
+  setCanEdit: jest.fn(),
+}));
+jest.mock('@/features/groups/groups-api', () => ({ fetchGroups: jest.fn(), fetchMemberships: jest.fn() }));
 jest.mock('@/features/medicines/medicines-api', () => ({ fetchMedicines: jest.fn(async () => []) }));
 
 const person = (userId: string, name: string): Member => ({
@@ -65,7 +70,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
   jest.mocked(fetchGroups).mockResolvedValue([{ id: 'fern', name: 'Fern family' }]);
-  jest.mocked(fetchMembers).mockResolvedValue([person('ari', 'Ari'), person('rin', 'Rin')]);
+  jest.mocked(fetchMemberships).mockResolvedValue(inGroup('fern', [person('ari', 'Ari'), person('rin', 'Rin')]));
   jest.mocked(fetchDoses).mockResolvedValue([
     dose('Morning', 'rin', '2030-01-01T08:00:00Z'),
     dose('Second', 'rin', '2030-01-01T09:00:00Z'),

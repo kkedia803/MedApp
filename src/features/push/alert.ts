@@ -4,9 +4,11 @@ type Raw = {
   notification?: { request?: { content?: { data?: unknown; dataString?: unknown } } };
 };
 
-function dataOf(response: unknown): { kind?: unknown; groupId?: unknown } | null {
+type Data = { kind?: unknown; doseId?: unknown; groupId?: unknown };
+
+function dataOf(response: unknown): Data | null {
   const content = ((response ?? {}) as Raw).notification?.request?.content;
-  let data = content?.data as { kind?: unknown; groupId?: unknown } | null | undefined;
+  let data = content?.data as Data | null | undefined;
   if (!data && typeof content?.dataString === 'string') {
     try {
       data = JSON.parse(content.dataString) as typeof data;
@@ -26,11 +28,12 @@ export function stockAlertGroup(response: unknown): string | null {
   return data?.kind === 'stock' && typeof data.groupId === 'string' ? data.groupId : null;
 }
 
-/** The group of a tapped alert or nudge, or null for any other notification. */
-export function readAlert(response: unknown): { groupId: string } | null {
+export type Alert = { kind: 'missed' | 'nudge'; doseId: string | null; groupId: string | null };
+
+/** A tapped missed-dose alert or nudge, or null for any other notification. */
+export function readAlert(response: unknown): Alert | null {
   const data = dataOf(response);
-  if ((data?.kind !== 'missed' && data?.kind !== 'nudge') || typeof data.groupId !== 'string') {
-    return null;
-  }
-  return { groupId: data.groupId };
+  if (data?.kind !== 'missed' && data?.kind !== 'nudge') return null;
+  const id = (value: unknown) => (typeof value === 'string' ? value : null);
+  return { kind: data.kind, doseId: id(data.doseId), groupId: id(data.groupId) };
 }

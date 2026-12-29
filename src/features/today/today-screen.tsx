@@ -1,50 +1,37 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 
-import { Button } from '@/components/button';
-import { useAuth } from '@/features/auth/auth-provider';
-import { GroupTab } from '@/features/groups/group-tab';
+import { Message } from '@/components/message';
+import { Screen } from '@/components/screen';
 import { useGroups } from '@/features/groups/groups-provider';
+import { useViewer } from '@/features/permissions/use-circle';
 import { useStrings } from '@/i18n';
 
 import { PersonDay } from './person-day';
 
-/** Me: your own day, in your active group. */
+/** Me: your own day, in a group or not. */
 export function TodayScreen() {
   const t = useStrings();
-  const { profile } = useAuth();
-  const { groups, activeGroup, reload } = useGroups();
+  const viewer = useViewer();
+  const { groups, activeGroup, failed, reload } = useGroups();
   useFocusEffect(
     useCallback(() => {
       reload();
     }, [reload]),
   );
   // Gone for a moment while signing out.
-  if (!profile) return null;
+  if (!viewer) return null;
 
-  if (!activeGroup) {
+  // Wait for the first answer about groups, not for a group: right after sign in this tab is
+  // mounted before it counts as in front, and what loads on focus would then never load.
+  if (!groups && !failed) {
     return (
-      <GroupTab
-        title={t.tabs.me}
-        empty={t.today.empty}
-        noGroup={
-          <>
-            <Button label={t.family.create} onPress={() => router.push('/group/create')} />
-            <Button label={t.family.join} variant="secondary" onPress={() => router.push('/group/join')} />
-          </>
-        }>
-        {() => null}
-      </GroupTab>
+      <Screen centered>
+        <Message>{t.today.loading}</Message>
+      </Screen>
     );
   }
 
-  const viewer = { id: profile.id, name: profile.display_name, timezone: profile.timezone };
-  return (
-    <PersonDay
-      key={activeGroup.id}
-      group={activeGroup}
-      viewer={viewer}
-      showGroup={(groups?.length ?? 0) > 1}
-    />
-  );
+  // Not keyed by the group: it only changes whose missed doses are counted, and your day stays.
+  return <PersonDay key={viewer.id} viewer={viewer} badgeGroup={activeGroup?.id} />;
 }

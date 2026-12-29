@@ -11,9 +11,8 @@ const LOOK_AHEAD_MS = 48 * 60 * 60_000;
 /** The API returns at most this many rows at once (`max_rows` in config.jsonc). */
 export const PAGE = 1000;
 
-/** One member's doses in a group over the past year, newest first. */
+/** One person's doses over the past year, as far as you are shown them, newest first. */
 export async function fetchHistory(
-  groupId: string,
   userId: string,
   now: number,
   lookBackMs = LOOK_BACK_MS,
@@ -24,7 +23,6 @@ export async function fetchHistory(
       supabase
         .from('doses')
         .select('id, scheduled_at, status, as_needed, medicines(name, dose_text)')
-        .eq('group_id', groupId)
         .eq('for_user_id', userId)
         .gte('scheduled_at', new Date(now - lookBackMs).toISOString())
         .lte('scheduled_at', new Date(now + LOOK_AHEAD_MS).toISOString())

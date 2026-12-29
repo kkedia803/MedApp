@@ -2,6 +2,14 @@ import { supabase } from '@/lib/supabase';
 
 export type Group = { id: string; name: string };
 export type Member = { userId: string; name: string; isAdmin: boolean; timezone: string };
+/** One person in one of the signed-in user's groups. */
+export type Membership = Member & {
+  groupId: string;
+  /** Epoch ms. */
+  joinedAt: number;
+  /** Whether they show their medicines to this group; null until they have said. */
+  shares: boolean | null;
+};
 export type Invite = { code: string; expiresAt: string; maxUses: number; uses: number };
 
 /** Why a code cannot be used. */
@@ -16,22 +24,32 @@ export async function fetchGroups(): Promise<Group[]> {
   return data;
 }
 
-export async function fetchMembers(groupId: string): Promise<Member[]> {
+/** Everyone in every group of the signed-in user; row level security hides all others. */
+export async function fetchMemberships(): Promise<Membership[]> {
   const { data, error } = await supabase
     .from('group_members')
-    .select('user_id, role, profiles(display_name, timezone)')
-    .eq('group_id', groupId);
+    .select('group_id, user_id, role, joined_at, shares_medicines, profiles(display_name, timezone)');
   if (error) throw error;
   return data.map((row) => ({
+    groupId: row.group_id,
     userId: row.user_id,
     name: row.profiles.display_name,
     isAdmin: row.role === 'admin',
     timezone: row.profiles.timezone,
+    joinedAt: Date.parse(row.joined_at),
+    shares: row.shares_medicines,
   }));
 }
 
+/** Shows your medicines to a group, or stops showing them. */
+export async function setGroupSharing(groupId: string, share: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_group_sharing', { p_group_id: groupId, p_share: share });
+  if (error) throw error;
+}
+
 export async function createGroup(name: string): Promise<Group> {
-  const { data, error } = await supabase.rpc('create_group', { p_name: name });
+  // p_adopt false: medicines with no group stay out until the owner says yes.
+  const { data, error } = await supabase.rpc('create_group', { p_name: name, p_adopt: false });
   if (error) throw error;
   return { id: data.id, name: data.name };
 }

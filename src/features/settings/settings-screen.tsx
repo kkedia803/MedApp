@@ -12,6 +12,8 @@ import { Overline } from '@/components/section-heading';
 import { useAuth } from '@/features/auth/auth-provider';
 import { closeModal } from '@/features/groups/close-modal';
 import { useGroups } from '@/features/groups/groups-provider';
+import { type Circle, listNames } from '@/features/permissions/circle';
+import { useCircle } from '@/features/permissions/use-circle';
 import { ReminderToggle } from '@/features/reminders/reminder-toggle';
 import { openNotificationSettings } from '@/features/reminders/system-settings';
 import { useNotificationPermission } from '@/features/reminders/use-notification-permission';
@@ -21,13 +23,13 @@ import { useTheme } from '@/theme/use-theme';
 
 import { DeleteAccount } from './delete-account';
 import { LanguageSetting } from './language-setting';
-import { LeaveActiveGroup } from './leave-active-group';
 
-/** One compact list: who you are, reminders, your family, and the account. */
+/** Sectioned: who you are, the people you share with, this phone, language, the account. */
 export function SettingsScreen() {
   const t = useStrings();
   const { profile, signOut } = useAuth();
-  const { groups, activeGroup, failed: groupsFailed, forget } = useGroups();
+  const { groups, failed: groupsFailed } = useGroups();
+  const { data: circle } = useCircle();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const { permission } = useNotificationPermission();
@@ -44,8 +46,17 @@ export function SettingsScreen() {
     }
   }
 
+  const groupsLine = groups
+    ? groups.length
+      ? t.settings.inGroups(groups.length)
+      : t.settings.noGroups
+    : groupsFailed
+      ? t.common.loadGroupFailed
+      : t.common.loadingGroups;
+
   return (
     <ModalFrame
+      calm
       title={t.settings.title}
       accent={t.settings.titleAccent}
       onClose={() => closeModal('/today')}>
@@ -82,7 +93,23 @@ export function SettingsScreen() {
         </Pressable>
       )}
 
-      <Overline>{t.settings.reminders}</Overline>
+      <Overline>{t.settings.sharing}</Overline>
+      <ListGroup>
+        <ListRow
+          icon="group"
+          label={t.settings.groups}
+          detail={groupsLine}
+          onPress={() => router.push('/groups')}
+        />
+        <ListRow
+          icon="edit"
+          label={t.settings.whoCanEdit}
+          detail={circle && editorsLine(circle, t.settings.onlyYou, t.dates.and)}
+          onPress={() => router.push('/people')}
+        />
+      </ListGroup>
+
+      <Overline>{t.settings.thisPhone}</Overline>
       <ListGroup>
         <ListItem>{profile && <ReminderToggle userId={profile.id} />}</ListItem>
         {permission === 'denied' && (
@@ -99,50 +126,8 @@ export function SettingsScreen() {
           label={t.settings.setUp}
           onPress={() => router.push('/reminders/setup')}
         />
+        {profile && <WidgetSetting userId={profile.id} />}
       </ListGroup>
-
-      <Overline>{t.settings.family}</Overline>
-      <ListGroup>
-        {activeGroup ? (
-          <ListRow
-            icon="group"
-            label={activeGroup.name}
-            value={t.settings.manage}
-            onPress={() => router.push('/group/manage')}
-          />
-        ) : (
-          <>
-            <ListItem>
-              <Message tone="muted">
-                {groups && !groupsFailed
-                  ? t.common.notJoined
-                  : groupsFailed
-                    ? t.common.loadGroupFailed
-                    : t.common.loadingGroups}
-              </Message>
-            </ListItem>
-            <ListRow icon="group" label={t.settings.goToFamily} onPress={() => router.navigate('/group')} />
-          </>
-        )}
-        {activeGroup && (
-          <LeaveActiveGroup
-            key={activeGroup.id}
-            group={activeGroup}
-            onLeft={() => forget(activeGroup.id)}
-            trigger={(open) => (
-              <ListRow
-                icon="group_remove"
-                tone="danger"
-                chevron={false}
-                label={t.group.leave(activeGroup.name)}
-                onPress={open}
-              />
-            )}
-          />
-        )}
-      </ListGroup>
-
-      {profile && <WidgetSetting userId={profile.id} />}
 
       {profile && <LanguageSetting />}
 
@@ -175,6 +160,14 @@ export function SettingsScreen() {
       </Message>
     </ModalFrame>
   );
+}
+
+/** Who may edit your medicines, by name. */
+function editorsLine(circle: Circle, nobody: string, and: string): string {
+  const names = circle.people
+    .filter((person) => circle.care.editors.includes(person.userId))
+    .map((person) => person.name);
+  return names.length ? listNames(names, and) : nobody;
 }
 
 const styles = StyleSheet.create({

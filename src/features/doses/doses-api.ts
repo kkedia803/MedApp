@@ -18,21 +18,21 @@ export type Dose = DoseRecord &
 /** Wide enough to hold "today", and the next midnight, in every time zone. */
 const WINDOW_MS = 48 * 60 * 60_000;
 
-/** A group's doses around `now`; one member's when `userId` is given. */
-export async function fetchDoses(groupId: string, now: number, userId?: string): Promise<Dose[]> {
-  const { data, error } = await withTimeout((signal) => {
-    const query = supabase
+/** These people's doses around `now`, as far as the database shows them to you. */
+export async function fetchDoses(userIds: string[], now: number): Promise<Dose[]> {
+  if (userIds.length === 0) return [];
+  const { data, error } = await withTimeout((signal) =>
+    supabase
       .from('doses')
       .select(
         'id, for_user_id, medicine_id, scheduled_at, status, revision, acted_by, acted_at, as_needed, medicines(name, dose_text, shape, colour, food)',
       )
-      .eq('group_id', groupId)
+      .in('for_user_id', userIds)
       .gte('scheduled_at', new Date(now - WINDOW_MS).toISOString())
-      .lte('scheduled_at', new Date(now + WINDOW_MS).toISOString());
-    return (userId ? query.eq('for_user_id', userId) : query)
+      .lte('scheduled_at', new Date(now + WINDOW_MS).toISOString())
       .order('scheduled_at')
-      .abortSignal(signal);
-  });
+      .abortSignal(signal),
+  );
   if (error) throw error;
   return data.map((row) => ({
     id: row.id,
@@ -48,6 +48,15 @@ export async function fetchDoses(groupId: string, now: number, userId?: string):
     ...(row.as_needed && { asNeeded: true }),
     ...lookOf(row.medicines),
   }));
+}
+
+/** Whose dose an alert is about; null when it is gone or no longer yours to see. */
+export async function fetchDoseOwner(doseId: string): Promise<string | null> {
+  const { data, error } = await withTimeout((signal) =>
+    supabase.from('doses').select('for_user_id').eq('id', doseId).abortSignal(signal).maybeSingle(),
+  );
+  if (error) throw error;
+  return data?.for_user_id ?? null;
 }
 
 /**

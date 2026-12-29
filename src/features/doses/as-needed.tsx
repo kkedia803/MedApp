@@ -43,6 +43,8 @@ type Props = {
   owner: Member;
   members: Member[];
   viewerId: string;
+  /** False for someone who may only view. */
+  canEdit?: boolean;
   doses: Dose[];
   now: number;
   /** Reloads the doses. */
@@ -53,8 +55,9 @@ export function AsNeededList({ medicines, ...shared }: Props) {
   return medicines.map((medicine) => <Row key={medicine.id} medicine={medicine} {...shared} />);
 }
 
-function problemText(code: string | undefined): string {
+function problemText(code: string | undefined, details?: string): string {
   const { asNeeded } = strings();
+  if (details === 'view-only') return asNeeded.viewOnly;
   if (code === 'PT429') return asNeeded.justNow;
   if (code === 'PT409') return asNeeded.cannot;
   if (code === 'PT404') return asNeeded.unavailable;
@@ -65,7 +68,7 @@ export type AsNeededInput = Omit<Props, 'medicines'> & { medicine: Medicine };
 
 /** Recording and undoing one as-needed medicine, and what to say about it. */
 export function useAsNeeded(input: AsNeededInput) {
-  const { medicine, owner, members, viewerId, doses, now, onChanged } = input;
+  const { medicine, owner, members, viewerId, doses, now, onChanged, canEdit = true } = input;
   const t = useStrings();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -77,7 +80,7 @@ export function useAsNeeded(input: AsNeededInput) {
   const taken = takenWhenNeeded(doses, medicine.id, owner.timezone, now);
   const last = taken[0];
   const recentAt = takenWithin(doses, medicine.id, now, SOON_MS);
-  const undo = last && undoKind(last, viewerId, now);
+  const undo = canEdit && last ? undoKind(last, viewerId, now) : null;
   const clock = (at: number) => formatTime(timeIn(owner.timezone, at));
   const context = t.asNeeded.context(own ? null : owner.name, medicine.name);
   const by = last && members.find((member) => member.userId === last.actedBy)?.name;
@@ -86,7 +89,7 @@ export function useAsNeeded(input: AsNeededInput) {
     : [
         t.asNeeded.lastToday(
           clock(last.scheduledAt),
-          last.actedBy === viewerId ? null : (by ?? t.common.formerMember),
+          last.actedBy === viewerId ? null : (by ?? t.common.someoneElse),
         ),
         taken.length > 1 && t.asNeeded.timesToday(taken.length),
       ]
@@ -112,7 +115,8 @@ export function useAsNeeded(input: AsNeededInput) {
       requestReminderSync();
       await onChanged();
     } catch (error) {
-      const message = problemText((error as { code?: string }).code);
+      const { code, details } = error as { code?: string; details?: string };
+      const message = problemText(code, details);
       setProblem(message);
       AccessibilityInfo.announceForAccessibility(`${context}. ${message}`);
       // It may have been recorded all the same: show it.
@@ -158,6 +162,7 @@ export function useAsNeeded(input: AsNeededInput) {
   );
 
   return {
+    canEdit,
     busy,
     asking,
     problem,
@@ -176,7 +181,7 @@ function Row(input: AsNeededInput) {
   const { medicine } = input;
   const t = useStrings();
   const { colors, typography, spacing } = useTheme();
-  const { busy, asking, problem, last, undo, context, summary, confirmation, takeNow, takeBack } =
+  const { canEdit, busy, asking, problem, last, undo, context, summary, confirmation, takeNow, takeBack } =
     useAsNeeded(input);
 
   return (
@@ -193,7 +198,7 @@ function Row(input: AsNeededInput) {
       </View>
       {asking ? (
         confirmation
-      ) : (
+      ) : canEdit ? (
         <Button
           label={busy ? t.common.saving : t.asNeeded.takeNow}
           accessibilityLabel={t.asNeeded.takeNowLabel(context)}
@@ -202,7 +207,7 @@ function Row(input: AsNeededInput) {
           busy={busy}
           onPress={takeNow}
         />
-      )}
+      ) : null}
       {undo && !asking && (
         <Button
           label={t.common.undo}

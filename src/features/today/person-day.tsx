@@ -17,7 +17,7 @@ import { useLargeText } from '@/components/use-large-text';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { useScreenFocused } from '@/components/use-screen-focused';
 import type { Dose } from '@/features/doses/doses-api';
-import type { Group, Member } from '@/features/groups/groups-api';
+import type { Member } from '@/features/groups/groups-api';
 import { formatTime, timeIn } from '@/features/medicines/date-time';
 import { SetupPrompt } from '@/features/reminders/setup-prompt';
 import { useStrings } from '@/i18n';
@@ -49,20 +49,19 @@ const CLOUDS = [
 ];
 
 type Props = {
-  group: Group;
   viewer: Viewer;
-  /** Show the group's name under the greeting, for someone in more than one. */
-  showGroup?: boolean;
+  /** The Family tab's group, for its badge. */
+  badgeGroup?: string;
 };
 
 /**
- * Your own day: today as an arc of the sun, and in the middle the one dose to act on.
- * Key it by group.
+ * Your own day: today as an arc of the sun, and in the middle the one dose to act on. It
+ * needs no group. Key it by viewer.
  */
-export function PersonDay({ group, viewer, showGroup = false }: Props) {
+export function PersonDay({ viewer, badgeGroup }: Props) {
   const t = useStrings();
   const focused = useScreenFocused();
-  const day = usePersonDay(group, viewer, viewer.id, focused);
+  const day = usePersonDay(viewer, viewer.id, focused, badgeGroup);
   const { data, failed, queued, refresh, now, member, today, hero, photos, recorder } = day;
   const reduced = useReducedMotion();
   const moving = focused && !reduced;
@@ -151,7 +150,7 @@ export function PersonDay({ group, viewer, showGroup = false }: Props) {
 
   const count = t.me.takenCount(taken, today.length);
   const openDay = () =>
-    router.push({ pathname: '/day/[memberId]', params: { memberId: viewer.id, groupId: group.id } });
+    router.push({ pathname: '/day/[memberId]', params: { memberId: viewer.id } });
   const pathDoses: PathDose[] = today.map((dose) => ({
     id: dose.id,
     shape: dose.shape,
@@ -197,7 +196,7 @@ export function PersonDay({ group, viewer, showGroup = false }: Props) {
           )
         }>
         <View style={styles.fill} importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}>
-          <Header viewer={viewer} group={showGroup ? group : undefined} now={now} />
+          <Header viewer={viewer} now={now} />
 
           {!large && (
             <View ref={pathRef} collapsable={false} style={styles.path}>
@@ -295,7 +294,7 @@ export function PersonDay({ group, viewer, showGroup = false }: Props) {
 
 const clock = (owner: Member, dose: Dose) => formatTime(timeIn(owner.timezone, dose.scheduledAt));
 
-function Header({ viewer, group, now }: { viewer: Viewer; group?: Group; now: number }) {
+function Header({ viewer, now }: { viewer: Viewer; now: number }) {
   const t = useStrings();
   const { colors, typography } = useTheme();
   const insets = useInsets();
@@ -310,7 +309,6 @@ function Header({ viewer, group, now }: { viewer: Viewer; group?: Group; now: nu
             {viewer.name}
           </Text>
         </Text>
-        {group && <Message style={typography.caption}>{group.name}</Message>}
       </View>
       <IconButton icon="settings" label={t.tabs.settings} onPress={() => router.push('/settings')} />
     </View>

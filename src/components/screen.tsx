@@ -19,6 +19,8 @@ type Props = {
   sun?: boolean;
   /** False while another screen is in front: the clouds then rest. */
   active?: boolean;
+  /** A flat page with no sky or hills, for managing people and settings. */
+  plain?: boolean;
 };
 
 /** How much of the bottom is left to the hills when nothing is pinned there. */
@@ -30,26 +32,31 @@ const CLOUDS = [
 ];
 
 /** A page under the sky: the sun top right, low hills, and scrolling above the keyboard. */
-export function Screen({ children, centered = false, edges, phase, footer, sun = true, active }: Props) {
+export function Screen({ children, centered = false, edges, phase, footer, sun = true, active, plain }: Props) {
+  const { colors } = useTheme();
+  const page = (
+    <SafeAreaView edges={edges} style={styles.fill}>
+      <KeyboardAvoidingView behavior="padding" style={styles.fill}>
+        <Body centered={centered} footer={footer} plain={plain}>
+          {children}
+        </Body>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+  if (plain) return <View style={[styles.fill, { backgroundColor: colors.background }]}>{page}</View>;
   return (
     <SkyView phase={phase} active={active} hills={70} sun={sun ? { x: 344, y: 66 } : undefined} clouds={CLOUDS}>
-      <SafeAreaView edges={edges} style={styles.fill}>
-        <KeyboardAvoidingView behavior="padding" style={styles.fill}>
-          <Body centered={centered} footer={footer}>
-            {children}
-          </Body>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+      {page}
     </SkyView>
   );
 }
 
-function Body({ children, centered, footer }: Pick<Props, 'children' | 'centered' | 'footer'>) {
+function Body({ children, centered, footer, plain }: Pick<Props, 'children' | 'centered' | 'footer' | 'plain'>) {
   const { spacing } = useTheme();
   return (
     <>
       <ScrollView
-        style={!footer && styles.room}
+        style={!footer && !plain && styles.room}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.content,

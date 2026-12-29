@@ -14,10 +14,8 @@ import { useReducedMotion } from '@/components/use-reduced-motion';
 import { useScreenFocused } from '@/components/use-screen-focused';
 import { useAuth } from '@/features/auth/auth-provider';
 import type { Dose } from '@/features/doses/doses-api';
-import type { Group } from '@/features/groups/groups-api';
 import { formatTime, timeIn } from '@/features/medicines/date-time';
 import { Medicines } from '@/features/medicines/medicines';
-import { useModalGroup } from '@/features/medicines/use-modal-group';
 import { useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
 
@@ -35,10 +33,8 @@ const toFamily = () => router.dismissTo('/group');
  * their name, so that it is never taken for your own.
  */
 export function PersonCardScreen() {
-  const { memberId, groupId } = useLocalSearchParams<{ memberId: string; groupId?: string }>();
-  const { group, pending } = useModalGroup(groupId);
+  const { memberId } = useLocalSearchParams<{ memberId: string }>();
   const { profile } = useAuth();
-  const t = useStrings();
   const [view, setView] = useState<Page>('day');
   // Android Back steps back from their medicines before it closes the card.
   const back = useCallback(() => {
@@ -58,24 +54,17 @@ export function PersonCardScreen() {
       onClose={toFamily}
       onBack={back}
       scrim={(close) => <Pressable accessible={false} style={styles.scrim} onPress={close} />}>
-      {(close, drag) =>
-        group ? (
-          <Card
-            key={`${group.id} ${memberId}`}
-            group={group}
-            viewer={viewer}
-            memberId={memberId}
-            view={view}
-            setView={setView}
-            close={close}
-            drag={drag}
-          />
-        ) : (
-          <Frame id={memberId} title={t.medicines.memberDetails} close={close} drag={drag}>
-            <View style={styles.pad}>{pending ?? <Gone />}</View>
-          </Frame>
-        )
-      }
+      {(close, drag) => (
+        <Card
+          key={memberId}
+          viewer={viewer}
+          memberId={memberId}
+          view={view}
+          setView={setView}
+          close={close}
+          drag={drag}
+        />
+      )}
     </SlidePanel>
   );
 }
@@ -149,7 +138,6 @@ function Gone() {
 }
 
 type CardProps = {
-  group: Group;
   viewer: Viewer;
   memberId: string;
   view: Page;
@@ -158,11 +146,11 @@ type CardProps = {
   drag: object;
 };
 
-function Card({ group, viewer, memberId, view, setView, close, drag }: CardProps) {
+function Card({ viewer, memberId, view, setView, close, drag }: CardProps) {
   const t = useStrings();
   const focused = useScreenFocused();
-  const day = usePersonDay(group, viewer, memberId, focused);
-  const { data, failed, queued, refresh, now, member, today, hero, photos, recorder } = day;
+  const day = usePersonDay(viewer, memberId, focused);
+  const { data, failed, queued, refresh, now, member, canEdit, today, hero, photos, recorder } = day;
   const reduced = useReducedMotion();
   const moving = focused && !reduced;
   // Your own day is the Me screen, not a card.
@@ -187,8 +175,7 @@ function Card({ group, viewer, memberId, view, setView, close, drag }: CardProps
   const medicines = member && (
     <MedicinesRow label={t.me.theirMedicines(member.name)} onPress={() => setView('medicines')} />
   );
-  const openDay = () =>
-    router.push({ pathname: '/day/[memberId]', params: { memberId, groupId: group.id } });
+  const openDay = () => router.push({ pathname: '/day/[memberId]', params: { memberId } });
   const taken = today.filter((dose) => dose.status === 'taken').length;
 
   return (
@@ -201,9 +188,7 @@ function Card({ group, viewer, memberId, view, setView, close, drag }: CardProps
       <View style={styles.fill} importantForAccessibility={focused ? 'auto' : 'no-hide-descendants'}>
         {view === 'medicines' && member ? (
           <Medicines
-            group={group}
             memberId={memberId}
-            viewerId={viewer.id}
             moving={moving}
             back={{ label: t.me.theirDay(member.name), onPress: () => setView('day') }}
           />
@@ -217,6 +202,9 @@ function Card({ group, viewer, memberId, view, setView, close, drag }: CardProps
                 icon="chevron_right"
                 onPress={openDay}
               />
+            )}
+            {member && !canEdit && (
+              <Message tone="muted">{t.me.viewOnlyNote(member.name)}</Message>
             )}
             <DayNotices day={day} viewerZone={viewer.timezone} />
             {!data && !failed && <Message>{t.today.loading}</Message>}
@@ -273,6 +261,7 @@ function Card({ group, viewer, memberId, view, setView, close, drag }: CardProps
                       owner={shared.owner}
                       members={data.members}
                       viewerId={viewer.id}
+                      canEdit={canEdit}
                       doses={data.doses}
                       now={now}
                       onChanged={refresh}

@@ -12,7 +12,7 @@ import { PillArt } from '@/components/pill-art';
 import { SectionHeading } from '@/components/section-heading';
 import { useAuth } from '@/features/auth/auth-provider';
 import { isOpen } from '@/features/doses/dose-rules';
-import { watchGroupDoses } from '@/features/doses/live-doses';
+import { watchDoses } from '@/features/doses/live-doses';
 import { StatusBadge } from '@/features/doses/status-badge';
 import { useNow } from '@/features/doses/use-doses';
 import { closeModal } from '@/features/groups/close-modal';
@@ -49,9 +49,12 @@ type Props = { doseId: string; viewerId: string; viewerName: string; timezone: s
 
 function Sheet({ doseId, viewerId, viewerName, timezone }: Props) {
   const t = useStrings();
-  const load = useCallback(() => fetchNudgeData(doseId), [doseId]);
+  const load = useCallback(
+    () => fetchNudgeData(doseId, { id: viewerId, name: viewerName, timezone }),
+    [doseId, viewerId, viewerName, timezone],
+  );
   const { data, failed, reload } = useLoad(load);
-  const groupId = data?.dose.groupId;
+  const ownerId = data?.dose.userId;
 
   // Again on each return, as from WhatsApp.
   useFocusEffect(
@@ -66,8 +69,8 @@ function Sheet({ doseId, viewerId, viewerName, timezone }: Props) {
   // And as soon as anyone records the dose.
   useFocusEffect(
     useCallback(() => {
-      if (groupId) return watchGroupDoses(groupId, reload, () => {});
-    }, [groupId, reload]),
+      if (ownerId) return watchDoses([ownerId], reload, () => {});
+    }, [ownerId, reload]),
   );
 
   const nudgeable = data && data.dose.userId !== viewerId;

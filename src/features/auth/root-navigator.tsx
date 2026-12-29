@@ -45,8 +45,12 @@ export function RootNavigator() {
         <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="group/create" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="group/manage" options={{ presentation: 'modal' }} />
         <Stack.Screen name="group/invite" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="group/welcome" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="groups/index" />
+        <Stack.Screen name="groups/[groupId]" />
+        <Stack.Screen name="people/index" />
+        <Stack.Screen name="people/[userId]" />
         {/* These two slide up over the screen beneath, which stays in view. */}
         <Stack.Screen name="member/[memberId]" options={overlay} />
         <Stack.Screen name="day/[memberId]" options={overlay} />

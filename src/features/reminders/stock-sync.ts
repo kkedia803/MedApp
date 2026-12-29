@@ -1,4 +1,5 @@
 import { fetchAlertMedicines } from '@/features/medicines/medicines-api';
+import { fetchCare } from '@/features/permissions/permissions-api';
 
 import * as notifications from './notifications';
 import { planStockAlerts, stockIdentifier, withoutUnfired } from './stock-alerts';
@@ -8,7 +9,11 @@ import * as store from './store';
 export async function syncStockAlerts(userId: string): Promise<void> {
   // Android drops what may not be shown, so nothing counts as said until it may be.
   if (!(await notifications.areAllowed())) return forgetUnfiredStockAlerts(userId);
-  const medicines = await fetchAlertMedicines(userId);
+  const [added, care] = await Promise.all([fetchAlertMedicines(userId), fetchCare(userId)]);
+  // Your own, and ones you added for others whose medicines you may still edit.
+  const medicines = added.filter(
+    (medicine) => medicine.forUserId === userId || care.editable.includes(medicine.forUserId),
+  );
   const now = Date.now();
   const plan = planStockAlerts({
     now,

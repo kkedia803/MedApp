@@ -12,6 +12,8 @@ type Props = {
   member: Member;
   members: Member[];
   viewer: { id: string; timezone: string };
+  /** Whether the viewer may record this member's doses. */
+  canEdit: boolean;
   doses: Dose[];
   queued: ReadonlyMap<string, MarkStatus>;
   now: number;

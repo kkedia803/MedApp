@@ -61,6 +61,12 @@ it.each([
   expect(await setDoseStatus('one', 'taken', 0)).toEqual({ result });
 });
 
+it('tells a view-only refusal apart, though it arrives as PT409', async () => {
+  answer({ code: 'PT409', details: 'view-only' });
+
+  expect(await setDoseStatus('one', 'taken', 0)).toEqual({ result: 'view-only' });
+});
+
 it('retries when the call itself fails', async () => {
   rpc.mockImplementation(() => {
     throw new TypeError('Network request failed');

@@ -5,13 +5,15 @@ import { Alert } from 'react-native';
 
 import { useAuth } from '@/features/auth/auth-provider';
 import { readDeletionMarker } from '@/features/auth/deletion-marker';
-import { fetchGroups, fetchMembers, leaveGroup, type Member } from '@/features/groups/groups-api';
+import { fetchCare } from '@/features/permissions/permissions-api';
+import { fetchGroups, fetchMemberships, type Member } from '@/features/groups/groups-api';
 import { activeGroupKey } from '@/features/groups/groups-provider';
 import { forgetReminders, setReminders } from '@/features/reminders/engine';
 import { areRemindersOff } from '@/features/reminders/store';
 
 import { accountExists, deleteAccount } from '../account-api';
 import { forgetDeletedAccount } from '../forget-account';
+import { inGroup } from '../../../../jest/people';
 
 // The real routes and settings screens, signed in as Rin.
 
@@ -29,7 +31,7 @@ jest.mock('@/features/auth/auth-provider', () => {
   };
   return { AuthProvider: ({ children }: { children: ReactNode }) => children, useAuth: () => auth };
 });
-jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
+jest.mock('@/features/doses/live-doses', () => ({ watchDoses: () => () => {} }));
 jest.mock('@/features/doses/doses-api', () => ({ fetchDoses: jest.fn(async () => []) }));
 jest.mock('@/features/reminders/engine', () => {
   const store = jest.requireActual<typeof import('@/features/reminders/store')>(
@@ -43,10 +45,13 @@ jest.mock('@/features/reminders/engine', () => {
     setReminders: jest.fn((userId: string, on: boolean) => store.setRemindersOff(userId, !on)),
   };
 });
+jest.mock('@/features/permissions/permissions-api', () => ({
+  fetchCare: jest.fn(async () => ({ editors: ['ari', 'bea'], editable: ['ari', 'bea'] })),
+  setCanEdit: jest.fn(),
+}));
 jest.mock('@/features/groups/groups-api', () => ({
   fetchGroups: jest.fn(),
-  fetchMembers: jest.fn(),
-  leaveGroup: jest.fn(),
+  fetchMemberships: jest.fn(),
 }));
 jest.mock('../account-api', () => ({ deleteAccount: jest.fn(), accountExists: jest.fn() }));
 
@@ -61,7 +66,7 @@ beforeEach(async () => {
   jest.mocked(accountExists).mockReset().mockRejectedValue(new Error('offline'));
   auth = useAuth();
   jest.mocked(fetchGroups).mockResolvedValue([{ id: 'fern', name: 'Fern family' }]);
-  jest.mocked(fetchMembers).mockResolvedValue([rin]);
+  jest.mocked(fetchMemberships).mockResolvedValue(inGroup('fern', [rin]));
 });
 
 const press = async (text: string) => fireEvent.press(await screen.findByText(text));
@@ -134,18 +139,28 @@ describe('reminders', () => {
   });
 });
 
-describe('leave group', () => {
-  it('warns that the only member deletes the group, then leaves', async () => {
-    jest.mocked(leaveGroup).mockResolvedValue();
-    await open();
+describe('people and sharing', () => {
+  it('has its own section, saying how many groups and who may edit', async () => {
+    jest.mocked(fetchMemberships).mockResolvedValue(inGroup('fern', [rin, { ...rin, userId: 'ari', name: 'Ari' }]));
+    jest.mocked(fetchCare).mockResolvedValue({ editors: ['ari'], editable: [] });
+    const router = await open();
 
-    await press('Leave Fern family');
-    expect(screen.getByText(/You're the only member/)).toBeTruthy();
-    jest.mocked(fetchGroups).mockResolvedValue([]);
-    await press('Leave group');
+    expect(await screen.findByLabelText('Groups, You are in 1 group')).toBeTruthy();
+    expect(await screen.findByLabelText('Who can edit my medicines, Ari')).toBeTruthy();
+    // Leaving a group is on the group's own screen now.
+    expect(screen.queryByText('Leave Fern family')).toBeNull();
 
-    expect(await screen.findByText("You haven't joined a group yet.")).toBeTruthy();
-    expect(leaveGroup).toHaveBeenCalledWith('fern');
+    await press('Groups');
+    await waitFor(() => expect(router.getPathname()).toBe('/groups'));
+  });
+
+  it('says so when only you can', async () => {
+    jest.mocked(fetchCare).mockResolvedValue({ editors: [], editable: [] });
+    const router = await open();
+
+    await fireEvent.press(await screen.findByLabelText('Who can edit my medicines, Only you'));
+
+    await waitFor(() => expect(router.getPathname()).toBe('/people'));
   });
 });
 

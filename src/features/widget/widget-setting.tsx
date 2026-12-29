@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import { Choice } from '@/components/choice';
-import { ListGroup, ListItem } from '@/components/list-group';
+import { ListItem } from '@/components/list-group';
 import { Message } from '@/components/message';
-import { Overline } from '@/components/section-heading';
 import { setWidgetNames } from '@/features/reminders/engine';
 import { requestReminderSync } from '@/features/reminders/events';
 import { useStrings } from '@/i18n';
@@ -39,17 +38,12 @@ export function WidgetSetting({ userId }: { userId: string }) {
   if (shown === null) return null;
 
   return (
-    <>
-      <Overline>{t.widget.settingsHeading}</Overline>
-      <ListGroup>
-        <ListItem>
-          <Choice label={t.widget.showNames} checked={shown} onPress={() => change(!shown)} />
-          <Message tone="muted" style={typography.caption}>
-            {t.widget.showNamesHelp}
-          </Message>
-          {failed && <Message tone="error">{t.reminders.saveFailed}</Message>}
-        </ListItem>
-      </ListGroup>
-    </>
+    <ListItem>
+      <Choice label={t.widget.showNames} checked={shown} onPress={() => change(!shown)} />
+      <Message tone="muted" style={typography.caption}>
+        {t.widget.showNamesHelp}
+      </Message>
+      {failed && <Message tone="error">{t.reminders.saveFailed}</Message>}
+    </ListItem>
   );
 }

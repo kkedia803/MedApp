@@ -1,12 +1,15 @@
 import * as Clipboard from 'expo-clipboard';
+import { useLocalSearchParams } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { AccessibilityInfo, Share, Text } from 'react-native';
+import { AccessibilityInfo, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
 import { Orb } from '@/components/orb';
+import { Overline } from '@/components/section-heading';
 import { language, useStrings } from '@/i18n';
 import { useTheme } from '@/theme/use-theme';
 
@@ -26,24 +29,26 @@ const formatExpiry = (iso: string) =>
 
 export function InviteScreen() {
   const t = useStrings();
-  const { activeGroup, reload } = useGroups();
-  const { colors, typography } = useTheme();
+  const { groups, activeGroup, reload } = useGroups();
+  const { groupId } = useLocalSearchParams<{ groupId?: string }>();
+  const { colors, typography, spacing } = useTheme();
   const [invite, setInvite] = useState<(Invite & { groupId: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [expired, setExpired] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: 'muted' | 'error' }>();
 
-  if (!activeGroup) {
+  const group = groupId ? groups?.find((each) => each.id === groupId) : activeGroup;
+  if (!group) {
     return (
-      <ModalFrame title={t.invite.title} onClose={closeModal}>
+      <ModalFrame calm title={t.invite.title} onClose={closeModal}>
         <Message>{t.common.gone}</Message>
         <Button label={t.common.backToGroup} onPress={closeModal} />
       </ModalFrame>
     );
   }
-  const group = activeGroup;
   const current = invite?.groupId === group.id ? invite : null;
+  const groupOf = group.id;
 
   async function create() {
     setBusy(true);
@@ -51,7 +56,7 @@ export function InviteScreen() {
     setExpired(false);
     setNotice(undefined);
     try {
-      setInvite({ ...(await createInvite(group.id)), groupId: group.id });
+      setInvite({ ...(await createInvite(groupOf)), groupId: groupOf });
     } catch (error) {
       setFailed(true);
       // 42501: no longer a member, so catch up.
@@ -83,20 +88,24 @@ export function InviteScreen() {
     if (!stillValid(shown)) return;
     setNotice(undefined);
     try {
-      await Share.share({ message: inviteMessage(group.name, shown.code) });
+      await Share.share({ message: inviteMessage(group!.name, shown.code) });
     } catch {
       setNotice({ text: t.invite.shareFailed, tone: 'error' });
     }
   }
 
   return (
-    <ModalFrame title={t.invite.to(group.name)} accent={group.name} onClose={closeModal}>
+    <ModalFrame calm title={t.invite.to(group.name)} accent={group.name} onClose={closeModal}>
       {current ? (
         <>
           <Card style={{ alignItems: 'center' }}>
             <Message>{t.invite.code}</Message>
-            <Text selectable style={[typography.title, { color: colors.text, textAlign: 'center' }]}>
-              {current.code}
+            <Text
+              selectable
+              accessibilityLabel={t.invite.codeLabel(current.code)}
+              style={[typography.doseName, styles.code, { color: colors.text }]}>
+              {/* In eights, to read aloud; joining ignores the spaces. */}
+              {current.code.replace(/(.{8})(?=.)/g, '$1 ')}
             </Text>
             <Message>{t.invite.validUntil(formatExpiry(current.expiresAt))}</Message>
             <Message>
@@ -131,6 +140,33 @@ export function InviteScreen() {
           />
         </>
       )}
+
+      <Overline>{t.invite.whatTheyCan}</Overline>
+      <Card style={{ gap: spacing.sm }}>
+        {(
+          [
+            ['check', t.invite.canSee],
+            ['check', t.invite.canRemind],
+            ['close', t.invite.cannotEdit],
+          ] as const
+        ).map(([icon, words]) => (
+          <View key={words} style={[styles.point, { gap: spacing.sm }]}>
+            <SymbolView
+              name={{ android: icon }}
+              size={20}
+              tintColor={icon === 'check' ? colors.onTaken : colors.dangerText}
+              importantForAccessibility="no-hide-descendants"
+            />
+            <Message style={styles.fill}>{words}</Message>
+          </View>
+        ))}
+      </Card>
     </ModalFrame>
   );
 }
+
+const styles = StyleSheet.create({
+  code: { textAlign: 'center', letterSpacing: 1 },
+  point: { flexDirection: 'row', alignItems: 'flex-start' },
+  fill: { flex: 1 },
+});
