@@ -133,6 +133,65 @@ npx eas-cli update --channel production --environment production --message "What
 A change to native code (a new native package, `app.json`, permissions) needs a higher
 `version` in `app.json` and a new APK. The version also decides which APKs an update reaches.
 
+## Releasing one medicine, many groups
+
+One migration (`20261229000001_care_permissions.sql`), then the app. **The migration must be applied
+first:** the new app asks for tables and columns that do not exist before it, and would load
+nothing. The installed 1.2.0, 1.4.0 and 1.5.0 apps keep working after it. No function needs
+redeploying and no secret changes. (If `send-push` was never redeployed for 1.4.0, do that too.)
+
+1. Back up `medapp-prod` first; the free plan has no point-in-time restore. The files hold health
+   data: keep them off the repository and shared drives, and delete them once the release is settled.
+
+   ```sh
+   npx supabase db dump --remote -f medapp-schema.sql
+   npx supabase db dump --remote --data-only -f medapp-data.sql
+   ```
+
+2. Check what will run, then apply it. It should list only the migrations not yet there.
+
+   ```sh
+   npx supabase db push --remote --dry-run
+   npx supabase db push --remote
+   ```
+
+3. Open the app as it is on two phones: nothing visible should have changed.
+4. Publish the app to 1.5.0 phones. It is TypeScript only and `version` is still `1.5.0`. Publish
+   from a copy with no local `.env`:
+
+   ```sh
+   npx eas-cli update --channel production --environment production --message "One medicine, many groups"
+   ```
+
+5. Phones on 1.2.0 or 1.4.0 do not get updates for 1.5.0. Build an APK from the same code and install
+   it over the old app (do not uninstall):
+
+   ```sh
+   npx eas-cli build --platform android --profile production
+   ```
+
+6. Update every phone within a few days. See who has not (level 1 is an older app):
+
+   ```sql
+   select p.display_name, t.app_level, t.updated_at
+   from public.push_tokens t join public.profiles p on p.id = t.user_id order by 2, 1;
+   ```
+
+Until a phone is updated it shows some wrong words: "Leave group" and "Remove" still say medicines
+are deleted (they are kept, and keep reminding), and someone who switched sharing off looks like
+"No doses today". Tell the family before they leave a group on an old phone.
+
+After updating: people in two or more groups choose which see their medicines (Family asks), and
+anyone with the same medicine typed twice is asked on My medicines which to keep. Doing that once
+phones are updated avoids an older app losing sight of the stopped copy.
+
+**Rollback.** The app can be rolled back on its own: republish the previous update
+(`npx eas-cli update:republish`). The older app works against the new database. Rolling back the
+database is not needed for that, and fixing forward is better. If the server rules must change back,
+write a new migration; never restore the old keys (leaving would delete medicines again) or the old
+policies as they were: medicines with no group must stay readable by their owner, and a group
+switched off must not see them again. An older APK cannot be installed over a newer one.
+
 ## The second Daylight pass, as an update
 
 The changes of 2026-12-28 (three-item bar, quicker motion, dimmed sky, the other person's card) are
@@ -275,7 +334,8 @@ variable, because git ignores it.
 
 Photos of a medicine pack live in a **private** Supabase Storage bucket, `medicine-photos`, which
 the migration creates (private, JPEG only, 1 MB a file). The app cannot reach it: the Edge
-Function `medicine-photo` checks that the person is in the medicine's group, stores the file, and
+Function `medicine-photo` checks that the person can see the medicine (and the database that they may
+edit it), stores the file, and
 hands out links that stop working after an hour. Why not Cloudflare R2 or Cloudinary:
 docs/PLAN.md, "Medicine photo, expiry and stock". No account, card or storage key is needed. The
 free plan holds about 1 GB.

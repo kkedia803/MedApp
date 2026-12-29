@@ -7,7 +7,7 @@ MedApp is an Android medicine tracker for families and small groups. Set up a sh
 ## What it does
 
 - Create a private group and invite family members by link or code.
-- Schedule medicines for yourself or another group member. Use **Taken** or **Snooze** from a reminder on your phone.
+- Schedule medicines for yourself, or for someone who lets you edit theirs. Use **Taken** or **Snooze** from a reminder on your phone.
 - See taken, skipped, and missed doses across the group, with live updates and dose history.
 - Send an app nudge or open a WhatsApp draft. Pushes say **Missed dose** or **Dose nudge** and keep medicine names, dose details, and people's names inside the app.
 

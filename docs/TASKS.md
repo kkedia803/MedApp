@@ -154,3 +154,19 @@ Branch `claude/zen-ramanujan-ho6khc`. TypeScript only; app version stays 1.5.0.
 - [ ] #70 [you] after: #66-#69. Publish the update and check it on phones (docs/SETUP.md, "The second
   Daylight pass, as an update"). Done: nothing bounces, and nobody mistakes another's card for their own day.
 
+## 13. One medicine, many groups (docs/PLAN.md, "One medicine, many groups")
+Branch `claude/zen-ramanujan-ho6khc`. One new migration; no new native code, app version stays 1.5.0.
+Nothing is deployed, built by EAS or published.
+
+- [x] #71 [claude] Database: owner-based access, "can edit", the sharing switch, home group, keys that
+  keep medicines on leaving, push by who can see. Done: pgTAP for every permission path and refusal.
+- [x] #72 [claude] after: #71. Check the migration on data made under the old schema, and the 1.2.0,
+  1.4.0 and 1.5.0 data calls against it. Done: access and rows identical; lifecycle run.
+- [x] #73 [claude] after: #71. App: load by person, view-only screens, refusals, duplicates,
+  no-group state. Done: Jest.
+- [x] #74 [claude] after: #73. Settings, groups, one group, one person, after-joining screens, English
+  and Hindi. Done: Jest; looked at in a desktop browser.
+- [ ] #75 [codex] after: #74. Review before merge, the migration first (security rules).
+- [ ] #76 [you] after: #75. Release in order: dump, migration, app update, APK for older phones
+  (docs/SETUP.md, "Releasing one medicine, many groups").
+  Done: two phones, one old and one new, checked side by side.
