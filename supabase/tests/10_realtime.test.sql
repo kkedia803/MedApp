@@ -7,8 +7,8 @@ select plan(3);
 select set_eq(
   $$select schemaname || '.' || tablename from pg_publication_tables
     where pubname = 'supabase_realtime'$$,
-  $$values ('public.doses'), ('public.medicines')$$,
-  'doses and medicines are published');
+  $$values ('public.doses'), ('public.medicines'), ('public.care_permissions')$$,
+  'doses, medicines and permissions are published');
 
 select results_eq(
   $$select pubinsert, pubupdate, pubdelete, pubtruncate from pg_publication

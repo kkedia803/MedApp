@@ -67,7 +67,7 @@ select throws_ok($$update public.medicines set group_id = tests.oak()$$, '42501'
 select throws_ok($$update public.medicines set for_user_id = tests.alice()$$, '42501', null, 'cannot reassign a medicine');
 select throws_ok($$delete from public.medicines$$, '42501', null, 'cannot delete a medicine');
 select throws_ok($$insert into public.medicines (group_id, for_user_id, name, dose_text, start_date)
-  values (tests.fern(), tests.carol(), 'x', 'x', current_date)$$, '23503', null, 'medicine owner must be a group member');
+  values (tests.fern(), tests.carol(), 'x', 'x', current_date)$$, '42501', null, 'medicine owner must be a group member');
 select throws_ok($$insert into public.medicines (group_id, for_user_id, name, dose_text, start_date)
   values (tests.oak(), tests.carol(), 'x', 'x', current_date)$$, '42501', null, 'member cannot write into another group');
 select throws_ok($$update public.schedules set medicine_id = tests.oak_med()$$,
@@ -135,9 +135,9 @@ select tests.logout();
 select throws_ok($$insert into public.doses (medicine_id, group_id, for_user_id, scheduled_at)
   values (tests.fern_med(), tests.fern(), tests.alice(), now() + interval '1 day')$$,
   '23503', null, 'a dose must match its medicine''s user');
-select throws_ok($$insert into public.doses (medicine_id, group_id, for_user_id, scheduled_at)
-  values (tests.fern_med(), tests.oak(), tests.bob(), now() + interval '1 day')$$,
-  '23503', null, 'a dose must match its medicine''s group');
+select results_eq($$insert into public.doses (medicine_id, group_id, for_user_id, scheduled_at)
+  values (tests.fern_med(), tests.oak(), tests.bob(), now() + interval '1 day') returning group_id$$,
+  $$values (tests.fern())$$, 'a dose takes its medicine''s group, whatever is written');
 select throws_ok($$insert into public.medicines (group_id, for_user_id, added_by, name, dose_text, start_date)
   values (tests.fern(), tests.bob(), tests.carol(), 'x', 'x', current_date)$$,
   '23514', null, 'added_by must be a group member');

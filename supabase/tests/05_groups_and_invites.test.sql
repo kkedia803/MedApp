@@ -93,18 +93,21 @@ select isnt_empty($$delete from public.group_invites where code = 'fern-code' re
 select tests.login(tests.bob());
 select lives_ok('select public.leave_group(tests.fern())', 'a member leaves');
 select is_empty($$
-  select 1 from public.groups union all select 1 from public.medicines
-  union all select 1 from public.doses union all select 1 from public.nudges
-  union all select 1 from public.group_invites
+  select 1 from public.groups union all select 1 from public.group_invites
+  union all select 1 from public.medicines where for_user_id <> tests.bob()
 $$, 'and can no longer read it');
 select throws_ok('select public.leave_group(tests.fern())', '42501', null, 'cannot leave twice');
 select tests.logout();
-select is_empty($$select 1 from public.medicines where for_user_id = tests.bob()$$, 'their medicines are removed');
-select is_empty($$select 1 from public.doses where for_user_id = tests.bob()$$, 'and doses');
+select results_eq($$select group_id from public.medicines where for_user_id = tests.bob()$$,
+  'values (null::uuid)', 'their medicines stay theirs, in no group');
+select results_eq($$select distinct group_id from public.doses where for_user_id = tests.bob()$$,
+  'values (null::uuid)', 'and so do their doses');
 select is_empty($$select 1 from public.group_invites where created_by = tests.bob()$$,
   'and the invite codes they made');
 
 -- Leave: the only admin, then the last member
+select tests.login(tests.dave());
+select public.set_care_permission(tests.alice(), true);
 select tests.login(tests.alice());
 insert into public.medicines (group_id, for_user_id, name, dose_text, start_date)
 values (tests.fern(), tests.dave(), 'Added by Alice', '1', current_date);
@@ -117,7 +120,8 @@ select isnt_empty($$update public.medicines set name = 'Still editable' where ad
 select lives_ok('select public.leave_group(tests.fern())', 'the last member leaves');
 select tests.logout();
 select is_empty('select 1 from public.groups where id = tests.fern()', 'an empty group is deleted');
-select is_empty('select 1 from public.medicines where group_id = tests.fern()', 'with its data');
+select isnt_empty($$select 1 from public.medicines where name = 'Still editable' and group_id is null$$,
+  'but the medicines in it stay with their owner');
 select isnt_empty('select 1 from public.groups where id = tests.oak()', 'other groups are untouched');
 
 -- A group with several members keeps exactly one admin: the earliest to join.
