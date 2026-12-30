@@ -12,5 +12,6 @@ export function inviteMessage(groupName: string, code: string): string {
 /** Accepts a code, or a pasted invite link or message containing one. */
 export function extractCode(input: string): string {
   const inLink = /medapp:\/\/group\/join\?code=([0-9a-z-]+)/i.exec(input);
-  return (inLink ? inLink[1] : input).trim();
+  // A code copied as it is shown has spaces between its groups of letters.
+  return (inLink ? inLink[1] : input.replace(/\s+/g, '')).trim();
 }

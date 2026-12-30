@@ -57,10 +57,11 @@ beforeEach(() => jest.clearAllMocks());
 it('saves a new medicine and its times in one call', async () => {
   rpc.mockResolvedValue({ error: null });
 
-  await addMedicine('m1', 'fern', 'ari', input);
+  await addMedicine('m1', 'ari', input);
 
+  // No group: the server chooses the home.
   expect(rpc.mock.calls).toEqual([
-    ['add_medicine', { p_medicine_id: 'm1', p_group_id: 'fern', p_for_user_id: 'ari', ...args }],
+    ['add_medicine', { p_medicine_id: 'm1', p_group_id: null, p_for_user_id: 'ari', ...args }],
   ]);
   expect(from).not.toHaveBeenCalled();
 });
@@ -82,7 +83,7 @@ it('passes database errors on', async () => {
   const error = { code: 'PT409' };
   rpc.mockResolvedValue({ error });
 
-  await expect(addMedicine('m1', 'fern', 'ari', input)).rejects.toBe(error);
+  await expect(addMedicine('m1', 'ari', input)).rejects.toBe(error);
   await expect(updateMedicine('m1', input)).rejects.toBe(error);
 });
 

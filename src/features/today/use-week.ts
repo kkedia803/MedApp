@@ -10,11 +10,8 @@ import { weekOf } from './week';
 const LOOK_BACK_MS = 8 * 24 * 60 * 60_000;
 
 /** A member's last seven days, loaded again when `changeKey` differs. Undefined until loaded. */
-export function useWeek(groupId: string, userId: string, timeZone: string, changeKey: string, now: number) {
-  const load = useCallback(
-    () => fetchHistory(groupId, userId, Date.now(), LOOK_BACK_MS),
-    [groupId, userId],
-  );
+export function useWeek(userId: string, timeZone: string, changeKey: string, now: number) {
+  const load = useCallback(() => fetchHistory(userId, Date.now(), LOOK_BACK_MS), [userId]);
   const { data, reload } = useLoad(load);
 
   useFocusEffect(

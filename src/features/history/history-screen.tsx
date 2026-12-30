@@ -1,14 +1,11 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect } from 'react';
 
 import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
-import { useAuth } from '@/features/auth/auth-provider';
 import { closeModal } from '@/features/groups/close-modal';
-import { fetchMembers, type Group } from '@/features/groups/groups-api';
-import { useLoad } from '@/features/medicines/use-load';
-import { useModalGroup } from '@/features/medicines/use-modal-group';
+import { personIn } from '@/features/permissions/circle';
+import { useCircle } from '@/features/permissions/use-circle';
 import { useStrings } from '@/i18n';
 
 import { MemberHistory } from './member-history';
@@ -17,31 +14,16 @@ const close = () => closeModal('/today');
 
 /** One person's week, streaks and past days. */
 export function HistoryScreen() {
-  const { memberId, groupId } = useLocalSearchParams<{ memberId: string; groupId?: string }>();
-  const { group, pending } = useModalGroup(groupId);
-  const t = useStrings();
-
-  if (!group) {
-    return (
-      <ModalFrame title={t.history.title} accent={t.history.titleAccent} onClose={close}>
-        {pending ?? <Message>{t.common.gone}</Message>}
-      </ModalFrame>
-    );
-  }
-  return <History key={`${group.id} ${memberId}`} group={group} memberId={memberId} />;
+  const { memberId } = useLocalSearchParams<{ memberId: string }>();
+  return <History key={memberId} memberId={memberId} />;
 }
 
-function History({ group, memberId }: { group: Group; memberId: string }) {
+function History({ memberId }: { memberId: string }) {
   const t = useStrings();
-  const { profile } = useAuth();
-  const load = useCallback(() => fetchMembers(group.id), [group.id]);
-  const { data: members, failed, reload } = useLoad(load);
-  useEffect(() => {
-    reload();
-  }, [reload]);
-  const member = members?.find((each) => each.userId === memberId);
+  const { data: circle, failed, reload } = useCircle();
+  const member = circle && personIn(circle, memberId);
   const title =
-    memberId === profile?.id ? t.history.title : t.history.theirTitle(member?.name ?? '');
+    memberId === circle?.viewerId ? t.history.title : t.history.theirTitle(member?.name ?? '');
 
   return (
     <ModalFrame title={title} accent={t.history.titleAccent} onClose={close}>
@@ -51,15 +33,10 @@ function History({ group, memberId }: { group: Group; memberId: string }) {
           <Button label={t.common.tryAgain} onPress={reload} />
         </>
       )}
-      {!members && !failed && <Message>{t.history.loading}</Message>}
-      {members && !member && <Message>{t.common.gone}</Message>}
+      {!circle && !failed && <Message>{t.history.loading}</Message>}
+      {circle && !member && <Message>{t.common.gone}</Message>}
       {member && (
-        <MemberHistory
-          groupId={group.id}
-          memberId={memberId}
-          timezone={member.timezone}
-          changeKey=""
-        />
+        <MemberHistory memberId={memberId} timezone={member.timezone} changeKey="" />
       )}
     </ModalFrame>
   );

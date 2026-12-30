@@ -26,6 +26,21 @@ disagree with this section, this section wins. The states, copy and accessibilit
 | `/day/[id]` | A sheet with every dose of the day, When needed, the week and a link to history. |
 | `/history/[id]`, `/settings` | Pages with a back arrow. |
 
+**Groups and permissions** (2026-12-29) are flat, sectioned pages with no sky (`ModalFrame calm`):
+rows at least 56dp, text at least 14sp, each section with its own heading and space.
+
+| Screen | What it is |
+| --- | --- |
+| `/settings` | Profile, then People and sharing (Groups; Who can edit my medicines), This phone, Language, Account. |
+| `/groups` | One card a group: name, faces, whether it sees your medicines (or a Choose box). Create, Join. |
+| `/groups/[id]` | "Show my medicines to this group" (asks before turning on), Invite, people under Can edit and Can view only, Leave. |
+| `/people`, `/people/[id]` | Everyone once; one person's Can view / Can edit, and what you may do with theirs. |
+| `/group/welcome` | After joining or creating: what the group sees, and who may edit (nobody new ticked). |
+
+View only: the person's day with Remind, no Mark taken, Add or Take now, and a line saying so.
+Family shows one group at a time with chips, and says "Not shown to this group", never "No doses",
+for someone whose medicines it is not shown.
+
 **Sky.** Dawn (05:00), day (11:00), dusk (17:00) and night (20:00), each with a light and a dark set
 (`src/theme/sky.ts`). On a person's screen it follows the time of the dose shown, on their clock;
 elsewhere the phone's clock. The sky's ink, not the phone's mode, decides the colours of what sits on it;

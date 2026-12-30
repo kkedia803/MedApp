@@ -32,6 +32,9 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 jest.mock('@/features/medicines/medicines-api', () => ({
   fetchAlertMedicines: jest.fn(async () => []),
 }));
+jest.mock('@/features/permissions/permissions-api', () => ({
+  fetchCare: jest.fn(async () => ({ editors: [], editable: ['ari'] })),
+}));
 jest.mock('expo-localization', () => ({ getCalendars: () => [{ uses24hourClock: true }] }));
 jest.mock('../dose-api', () => ({
   currentUser: jest.fn(),
@@ -232,6 +235,7 @@ describe('Taken', () => {
     ['changed', 'changed or already recorded'],
     ['gone', 'no longer scheduled'],
     ['too-early', 'too early'],
+    ['view-only', 'you can view this dose but not change it'],
   ] as const)('says so and stops retrying when the server answers %s', async (result, words) => {
     jest.mocked(setDoseStatus).mockResolvedValue({ result });
 
@@ -431,7 +435,7 @@ describe('marking from a screen', () => {
     expect(setDoseStatus).not.toHaveBeenCalled();
   });
 
-  it.each(['changed', 'gone', 'too-early'] as const)(
+  it.each(['changed', 'gone', 'too-early', 'view-only'] as const)(
     'leaves the reminder and queues nothing when the server answers %s',
     async (result) => {
       await syncReminders();
@@ -755,6 +759,18 @@ describe('stock and expiry alerts', () => {
 
     expect(await syncReminders()).toEqual({ upcoming: true });
     expect(stock(scheduled)).toHaveLength(3);
+  });
+
+  it('leave out a medicine you added for someone and may no longer edit', async () => {
+    jest.mocked(fetchAlertMedicines).mockResolvedValue([{ ...running, forUserId: 'bea' }]);
+    await syncReminders();
+    expect(stock(shown)).toEqual([]);
+    expect(stock(scheduled)).toEqual([]);
+
+    // Ari lets you edit theirs, and it has no home group.
+    jest.mocked(fetchAlertMedicines).mockResolvedValue([{ ...running, forUserId: 'ari', groupId: null }]);
+    await syncReminders();
+    expect(stock(shown)).toEqual([expect.objectContaining({ data: { kind: 'stock', groupId: null } })]);
   });
 
   it('go on sign out', async () => {

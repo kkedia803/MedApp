@@ -135,8 +135,8 @@ select tests.clear_queue();
 select tests.login(tests.alice());
 select public.remove_member(tests.fern(), tests.bob());
 select tests.logout();
-select results_eq($$select tests.queued()$$, $$values ('resync test-token-bob')$$,
-  'being removed from a group, which removes the medicines there');
+select is_empty($$select tests.queued()$$,
+  'being removed from a group changes no reminder: the medicines stay');
 
 ---------------------------------------------------------------------------
 -- Tokens and who may do what

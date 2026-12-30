@@ -17,7 +17,7 @@ jest.mock('expo-router', () => {
 jest.mock('@/features/auth/auth-provider', () => ({
   useAuth: () => ({ profile: { id: 'rin', timezone: 'UTC' } }),
 }));
-jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
+jest.mock('@/features/doses/live-doses', () => ({ watchDoses: () => () => {} }));
 jest.mock('@/features/doses/use-doses', () => ({ useNow: () => Date.now() }));
 jest.mock('@/features/groups/close-modal', () => ({ closeModal: jest.fn() }));
 jest.mock('../nudge-api', () => ({
@@ -35,7 +35,6 @@ let openURL: jest.SpyInstance;
 const data = (over: Partial<NudgeData['to']> = {}, rest: Partial<NudgeData> = {}): NudgeData => ({
   dose: {
     id: 'dose-1',
-    groupId: 'fern',
     userId: 'ari',
     scheduledAt: Date.now(),
     medicine: 'Morning tablet',
@@ -117,7 +116,7 @@ it('holds the app nudge for 15 minutes after the last one, and lists the history
   expect(await screen.findByText(/You can send another app nudge at/)).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Send app nudge' })).toBeDisabled();
   expect(screen.getByText(/^Rin · App nudge · /)).toBeOnTheScreen();
-  expect(screen.getByText(/^A former member · Opened WhatsApp · /)).toBeOnTheScreen();
+  expect(screen.getByText(/^Someone else · Opened WhatsApp · /)).toBeOnTheScreen();
 });
 
 it('holds it too when only the server knows of a recent nudge', async () => {

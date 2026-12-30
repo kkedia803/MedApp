@@ -76,7 +76,12 @@ export function JoinGroupScreen({ initialCode }: { initialCode: string }) {
       if (result.status === 'joined' || result.status === 'member') {
         select(result.groupId);
         await reload();
-        router.dismissTo(result.status === 'joined' ? '/today' : '/group');
+        // Someone new is asked what the group may see and who may edit.
+        if (result.status === 'joined') {
+          router.replace({ pathname: '/group/welcome', params: { groupId: result.groupId } });
+        } else {
+          router.dismissTo('/group');
+        }
         return;
       }
       setFound(null);

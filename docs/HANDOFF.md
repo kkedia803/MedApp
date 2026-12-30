@@ -2,6 +2,17 @@
 
 Newest entry first. Each agent adds an entry at the end of a session (use the `handoff` skill).
 
+## 2026-12-29: claude, one medicine, many groups on `claude/zen-ramanujan-ho6khc`
+**Done:** #71-#74: access by owner with "can edit" and a per-group sharing switch (one new migration),
+leaving no longer deletes, the app loads by person, new Settings, group, person and after-joining
+screens. pgTAP, Jest, type-check, lint and the Android bundle pass. The migration was run on data
+made under the old schema (access and rows identical), and the 1.2.0, 1.4.0 and 1.5.0 data calls
+against it.
+**Watch out:** not run on a phone or emulator; screens looked at only in a desktop browser. Old apps
+were checked by their data code, not their APKs. Nothing is deployed. Apply the migration before the
+app update, never after. Differences from the approved plan are listed in docs/PLAN.md.
+**Next:** #75 review (migration first), then #76 (docs/SETUP.md, "Releasing one medicine, many groups").
+
 ## 2026-12-28: claude, Daylight second pass on `claude/zen-ramanujan-ho6khc`
 **Done:** #66-#69: one bar (Me, My medicines, Family), motion without bounce, Taken shown before the server answers, dimmed scenery, another person's day as a card. TypeScript only, version still 1.5.0. Jest, type-check, lint and the Android bundle pass.
 **Watch out:** not run on a phone or emulator; looked at only in a desktop browser (no icons or fonts there). Check speed and feel, drag to close the card, Android Back inside it, TalkBack with the card open, largest font and Hindi in the bar. Pushed pages and confirmation sheets still use Android's own animations.

@@ -6,36 +6,40 @@ import { Button } from '@/components/button';
 import { Message } from '@/components/message';
 import { ModalFrame } from '@/components/modal-frame';
 import { closeModal } from '@/features/groups/close-modal';
-import { fetchMembers, type Group, type Member } from '@/features/groups/groups-api';
+import { type Circle, loadCircle, mayEdit, personIn, type Viewer } from '@/features/permissions/circle';
+import { useViewer } from '@/features/permissions/use-circle';
 
 import { MedicineForm } from './medicine-form';
 import { storedValues } from './medicine-values';
 import { fetchMedicine, type Medicine } from './medicines-api';
 import { useLoad } from './use-load';
-import { useModalGroup } from './use-modal-group';
 
 const close = () => closeModal('/medicines');
 
 export function EditMedicineScreen() {
   const { medicineId } = useLocalSearchParams<{ medicineId: string }>();
-  return <Edit key={medicineId} medicineId={medicineId} />;
+  const viewer = useViewer();
+  // Gone for a moment while signing out.
+  if (!viewer) return null;
+  return <Edit key={medicineId} viewer={viewer} medicineId={medicineId} />;
 }
 
-function Edit({ medicineId }: { medicineId: string }) {
+function Edit({ viewer, medicineId }: { viewer: Viewer; medicineId: string }) {
   const t = useStrings();
+  const { id, name, timezone } = viewer;
   // Loaded once: reloading would overwrite what is being typed.
   const load = useCallback(async () => {
     const medicine = await fetchMedicine(medicineId);
     if (!medicine) return null;
-    return { medicine, members: await fetchMembers(medicine.groupId) };
-  }, [medicineId]);
+    return { medicine, circle: await loadCircle({ id, name, timezone }) };
+  }, [medicineId, id, name, timezone]);
   const { data, failed, reload } = useLoad(load);
 
   useEffect(() => {
     reload();
   }, [reload]);
 
-  if (data) return <Loaded medicine={data.medicine} members={data.members} />;
+  if (data) return <Loaded medicine={data.medicine} circle={data.circle} />;
   return (
     <ModalFrame title={t.form.editTitle} onClose={close}>
       {data === null ? (
@@ -62,23 +66,30 @@ function Unavailable({ message }: { message?: string }) {
   );
 }
 
-function Loaded({ medicine, members }: { medicine: Medicine; members: Member[] }) {
+function Loaded({ medicine, circle }: { medicine: Medicine; circle: Circle }) {
   const t = useStrings();
-  const { group, pending } = useModalGroup(medicine.groupId);
+  const [initial] = useState(() => storedValues(medicine));
+  const owner = personIn(circle, medicine.forUserId);
+  const canEdit = mayEdit(circle, medicine.forUserId);
 
-  if (!group || !medicine.active) {
+  if (!owner || !canEdit || !medicine.active) {
     return (
       <ModalFrame title={t.form.editTitle} onClose={close}>
-        {pending ??
-          (group ? <Unavailable message={t.form.stoppedAlready} /> : <Unavailable />)}
+        {!owner ? (
+          <Unavailable />
+        ) : (
+          <Unavailable message={canEdit ? t.form.stoppedAlready : t.form.viewOnly(owner.name)} />
+        )}
       </ModalFrame>
     );
   }
-  return <Stored group={group} medicine={medicine} members={members} />;
-}
-
-function Stored(props: { group: Group; medicine: Medicine; members: Member[] }) {
-  const t = useStrings();
-  const [initial] = useState(() => storedValues(props.medicine));
-  return <MedicineForm title={t.form.editTitle} initial={initial} {...props} />;
+  return (
+    <MedicineForm
+      title={t.form.editTitle}
+      circle={circle}
+      choices={[owner]}
+      initial={initial}
+      medicine={medicine}
+    />
+  );
 }

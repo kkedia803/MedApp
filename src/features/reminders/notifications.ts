@@ -149,7 +149,7 @@ export async function showWithoutSnooze(data: ReminderData): Promise<void> {
 export async function scheduleStockAlert(
   kind: AlertKind,
   identifier: string,
-  groupId: string,
+  groupId: string | null,
   fireAt?: number,
 ): Promise<void> {
   const words = strings().notifications;
@@ -175,12 +175,14 @@ export async function scheduleStockAlert(
 export const areAllowed = async () => (await Notifications.getPermissionsAsync()).granted;
 
 /** The waiting low-stock and expiry alerts, and the group each one opens. */
-export async function scheduledStockAlerts(): Promise<{ identifier: string; groupId: string }[]> {
+export async function scheduledStockAlerts(): Promise<
+  { identifier: string; groupId: string | null }[]
+> {
   const requests = await Notifications.getAllScheduledNotificationsAsync();
   return requests.flatMap(({ identifier, content }) => {
     const data = content?.data as { kind?: unknown; groupId?: unknown } | null | undefined;
-    return data?.kind === 'stock' && typeof data.groupId === 'string'
-      ? [{ identifier, groupId: data.groupId }]
+    return data?.kind === 'stock'
+      ? [{ identifier, groupId: typeof data.groupId === 'string' ? data.groupId : null }]
       : [];
   });
 }

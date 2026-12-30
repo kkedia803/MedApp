@@ -33,7 +33,7 @@ $$;
 create function tests.utc_doses(p_medicine uuid) returns setof text language sql as
   $$ select tests.local_doses(p_medicine, 'UTC') $$;
 
-select plan(53);
+select plan(54);
 
 ---------------------------------------------------------------------------
 -- Daily. 2031-06-10 is a Tuesday; 06:30 UTC is 12:00 in Kolkata (bob).
@@ -405,8 +405,10 @@ select lives_ok('select public.leave_group(tests.fern())', 'a member with schedu
 select tests.logout();
 select lives_ok('delete from auth.users where id = tests.carol()',
   'an account with scheduled medicines can be deleted');
-select is_empty('select 1 from public.doses where for_user_id in (tests.bob(), tests.carol())',
-  'their doses are gone');
+select is_empty('select 1 from public.doses where for_user_id = tests.carol()',
+  'the deleted account''s doses are gone');
+select isnt_empty('select 1 from public.doses where for_user_id = tests.bob() and group_id is null',
+  'those of the member who left stay, with no group');
 
 select * from finish();
 rollback;

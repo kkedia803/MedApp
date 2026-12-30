@@ -14,6 +14,8 @@ import { supabase } from '@/lib/supabase';
 /** Must match the channel the `send-push` function names. */
 export const ALERT_CHANNEL = 'group-alerts';
 const STORED = 'medapp.push.token';
+/** Tells the server this app lists doses by person, so any alert it gets opens. */
+const APP_LEVEL = 2;
 /** Sign out does not wait longer than this for the server. */
 const REMOVE_WAIT_MS = 5_000;
 
@@ -46,7 +48,11 @@ export async function registerPushToken(): Promise<void> {
     await AsyncStorage.setItem(STORED, token);
     const { error } = await withTimeout((signal) =>
       supabase
-        .rpc('register_push_token', { p_token: token, p_language: language() })
+        .rpc('register_push_token', {
+          p_token: token,
+          p_language: language(),
+          p_app_level: APP_LEVEL,
+        })
         .abortSignal(signal),
     );
     if (error) throw error;

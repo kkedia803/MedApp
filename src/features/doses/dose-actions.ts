@@ -25,6 +25,8 @@ export type DoseActionInput = {
   /** To name who recorded it. */
   members: Member[];
   viewerId: string;
+  /** False for someone who may only view: nothing is offered that changes the dose. */
+  canEdit?: boolean;
   /** Set while the viewer's Taken or Skip is waiting to be sent. */
   queuedAs?: MarkStatus;
   now: number;
@@ -54,7 +56,7 @@ export type Problem = { message: string; retry?: { run: () => void; revision: nu
  * whatever shows this dose is locked while it saves. Key the caller by the dose.
  */
 export function useDoseActions(input: DoseActionInput) {
-  const { owner, members, viewerId, now, onChanged, onQueueChanged } = input;
+  const { owner, members, viewerId, now, onChanged, onQueueChanged, canEdit = true } = input;
   /** What was last saved here, shown until a reload catches up. */
   const [saved, setSaved] = useState<DoseRecord | null>(null);
   const [saving, setSaving] = useState(false);
@@ -72,7 +74,7 @@ export function useDoseActions(input: DoseActionInput) {
   const time = clock(dose.scheduledAt);
   const context = strings().dose.context(own ? null : owner.name, dose.medicine, time);
   const actor =
-    members.find((member) => member.userId === dose.actedBy)?.name ?? strings().common.formerMember;
+    members.find((member) => member.userId === dose.actedBy)?.name ?? strings().common.someoneElse;
 
   function cancel() {
     setAsked(null);
@@ -201,8 +203,9 @@ export function useDoseActions(input: DoseActionInput) {
     clock,
     context,
     actor,
+    canEdit,
     tooEarly: isTooEarly(dose, now),
-    undo: undoKind(dose, viewerId, now),
+    undo: canEdit ? undoKind(dose, viewerId, now) : null,
     choose,
     confirm: () => (confirming ? send(confirming) : Promise.resolve()),
     cancel,
@@ -249,7 +252,7 @@ export function useAnnounceDoses(
       );
       const by = isOpen(dose.status)
         ? null
-        : (members.find((member) => member.userId === dose.actedBy)?.name ?? words.common.formerMember);
+        : (members.find((member) => member.userId === dose.actedBy)?.name ?? words.common.someoneElse);
       AccessibilityInfo.announceForAccessibility(
         words.dose.announceBy(context, statusLabel(dose.status), by),
       );

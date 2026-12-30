@@ -38,7 +38,7 @@ export function AsNeededHero({ photoUri, moving, artRef, above, ...input }: Prop
       <View style={heroStyles.actions}>
         {problem && <Notice message={problem} />}
         {above}
-        {!actions.asking && (
+        {actions.canEdit && !actions.asking && (
           <Squash moving={moving}>
             <Button
               big

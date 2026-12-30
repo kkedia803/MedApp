@@ -24,7 +24,6 @@ import { historyDays, statusAt, streaks } from './history-rules';
 const DAYS_SHOWN = 30;
 
 type Props = {
-  groupId: string;
   memberId: string;
   /** The member's: days and times are theirs. */
   timezone: string;
@@ -32,14 +31,11 @@ type Props = {
   changeKey: string;
 };
 
-/** One member's streaks and past days. Key it by group and member. */
-export function MemberHistory({ groupId, memberId, timezone, changeKey }: Props) {
+/** One person's streaks and past days. Key it by person. */
+export function MemberHistory({ memberId, timezone, changeKey }: Props) {
   const side = useSideBySide('100%');
   const t = useStrings();
-  const load = useCallback(
-    () => fetchHistory(groupId, memberId, Date.now()),
-    [groupId, memberId],
-  );
+  const load = useCallback(() => fetchHistory(memberId, Date.now()), [memberId]);
   const { data, failed, reload } = useLoad(load);
   const [open, setOpen] = useState(false);
   const now = useNow();

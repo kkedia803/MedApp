@@ -21,9 +21,9 @@ import { StockBar } from './stock-bar';
 /** The bar is full at this many days, or doses of an as-needed medicine, left. */
 export const FULL_BAR = 30;
 
-/** The adder's name, or a fallback once they are no longer in the group. */
+/** The adder's name, or a fallback when you share no group with them (or they are gone). */
 export function adderName(addedBy: string | null, members: Member[]): string {
-  return members.find((member) => member.userId === addedBy)?.name ?? strings().common.formerMember;
+  return members.find((member) => member.userId === addedBy)?.name ?? strings().common.someoneElse;
 }
 
 export const openMedicine = (medicineId: string) =>
@@ -46,6 +46,8 @@ type RowProps = {
   members: Member[];
   photoUri?: string;
   moving: boolean;
+  /** False for someone who may only view: the row opens nothing. */
+  canEdit?: boolean;
 };
 
 /** What a row says about a medicine, and how to read it out. */
@@ -134,7 +136,7 @@ function Lines({ words }: { words: ReturnType<typeof useWords> }) {
 
 /** One medicine. Tapping one that is still taken opens it for editing. */
 export function MedicineRow(props: RowProps) {
-  const { medicine, owner, photoUri, moving } = props;
+  const { medicine, owner, photoUri, moving, canEdit = true } = props;
   const t = useStrings();
   const { colors, typography } = useTheme();
   const words = useWords(props);
@@ -157,6 +159,13 @@ export function MedicineRow(props: RowProps) {
   );
 
   if (!medicine.active) return <Card>{body}</Card>;
+  if (!canEdit) {
+    return (
+      <View accessible accessibilityLabel={`${medicine.name}, ${words.hint}`} style={styles.tappable}>
+        {body}
+      </View>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -171,7 +180,7 @@ export function MedicineRow(props: RowProps) {
 
 /** A medicine taken only when needed: its row, with Take now on it. */
 export function AsNeededRow(props: RowProps & Omit<AsNeededInput, 'medicine' | 'owner' | 'members'>) {
-  const { medicine, owner, photoUri, moving } = props;
+  const { medicine, owner, photoUri, moving, canEdit = true } = props;
   const t = useStrings();
   const { colors, typography, spacing } = useTheme();
   const words = useWords(props);
@@ -181,9 +190,10 @@ export function AsNeededRow(props: RowProps & Omit<AsNeededInput, 'medicine' | '
   return (
     <Card style={{ gap: spacing.sm }}>
       <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t.medicines.editLabel(medicine.name, owner.name)}
+        accessibilityRole={canEdit ? 'button' : undefined}
+        accessibilityLabel={canEdit ? t.medicines.editLabel(medicine.name, owner.name) : medicine.name}
         accessibilityHint={words.hint}
+        disabled={!canEdit}
         onPress={() => openMedicine(medicine.id)}
         style={styles.row}>
         <MedicineArt shape={medicine.shape} colour={medicine.colour} photoUri={photoUri} size={48} />
@@ -199,7 +209,7 @@ export function AsNeededRow(props: RowProps & Omit<AsNeededInput, 'medicine' | '
       </Pressable>
       {asking ? (
         actions.confirmation
-      ) : (
+      ) : !canEdit ? null : (
         <View style={[styles.split, styles.wrap]}>
           <View style={styles.grow}>
             <Button

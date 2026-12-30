@@ -29,7 +29,7 @@ export function DoseRow(props: DoseActionInput) {
     },
   });
   const { dose, own, open, queuedAs, confirming, saving, problem, time, clock, context } = actions;
-  const { tooEarly, undo } = actions;
+  const { tooEarly, undo, canEdit } = actions;
   const { owner } = props;
 
   const food = foodNote(dose.food);
@@ -101,7 +101,19 @@ export function DoseRow(props: DoseActionInput) {
         </>
       )}
 
-      {open && !queuedAs && !confirming && (
+      {open && !queuedAs && !confirming && !canEdit && !own && (
+        <Button
+          label={t.dose.nudge}
+          accessibilityLabel={t.dose.nudgeAbout(owner.name, dose.medicine, time)}
+          variant="quiet"
+          compact
+          onPress={() =>
+            router.push({ pathname: '/dose/[doseId]/nudge', params: { doseId: dose.id } })
+          }
+        />
+      )}
+
+      {open && !queuedAs && !confirming && canEdit && (
         <>
           {tooEarly && <Message tone="muted">{t.dose.tooEarly(clock(dose.scheduledAt - EARLY_MS))}</Message>}
           <View style={row}>

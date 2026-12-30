@@ -1,4 +1,4 @@
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { type ReactNode, useCallback } from 'react';
 import { View } from 'react-native';
 
@@ -19,8 +19,8 @@ type Props = {
   accent?: string;
   /** What to say when the user has no group. */
   empty: string;
-  /** What to offer then, instead of the way to the Family tab. */
-  noGroup?: ReactNode;
+  /** What to offer then. */
+  noGroup: ReactNode;
   children: (group: Group) => ReactNode;
 };
 
@@ -59,7 +59,7 @@ export function GroupTab({ title, accent, empty, noGroup, children }: Props) {
         <Message tone="muted">{t.common.loadingGroups}</Message>
       ) : (
         <EmptyState art="box" title={t.family.betterTitle} accent={t.family.betterAccent} message={empty}>
-          {noGroup ?? <Button label={t.family.goToFamily} onPress={() => router.navigate('/group')} />}
+          {noGroup}
         </EmptyState>
       )}
     </Screen>

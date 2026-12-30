@@ -19,8 +19,8 @@ export type StockPlan = {
   /** Every expiry alert that should be waiting, soonest first. */
   schedule: { identifier: string; fireAt: number }[];
   cancel: string[];
-  /** The group to open from an alert: by kind for those shown, by identifier for those waiting. */
-  groups: Record<string, string>;
+  /** The home group to open from an alert: by kind for those shown, else by identifier. */
+  groups: Record<string, string | null>;
   said: Record<string, Said>;
 };
 
@@ -82,7 +82,7 @@ export function planStockAlerts({ now, medicines, said, scheduled }: Input): Sto
   const upcoming: { id: string; mark: number; fireAt: number; identifier: string }[] = [];
   // Due, but perhaps not delivered yet: without exact alarms Android holds them back.
   const due = new Set<string>();
-  const groups: Record<string, string> = {};
+  const groups: Record<string, string | null> = {};
 
   for (const medicine of medicines) {
     if (!medicine.active) continue;

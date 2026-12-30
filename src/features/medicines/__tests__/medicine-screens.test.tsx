@@ -6,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Alert, BackHandler } from 'react-native';
 
 import { fetchDoses } from '@/features/doses/doses-api';
-import { fetchGroups, fetchMembers, type Member } from '@/features/groups/groups-api';
+import { fetchGroups, fetchMemberships, type Member } from '@/features/groups/groups-api';
 import { syncReminders } from '@/features/reminders/engine';
 import { notifyDosesChanged } from '@/features/reminders/events';
 
@@ -22,10 +22,11 @@ import {
 } from '../medicines-api';
 import { PhotoError } from '../photo-error';
 import { removePhoto, uploadPhoto } from '../photo-api';
+import { inGroup } from '../../../../jest/people';
 
 // The real routes, signed in as Rin, with the database and Android pickers replaced.
 
-jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
+jest.mock('@/features/doses/live-doses', () => ({ watchDoses: () => () => {} }));
 jest.mock('@/features/reminders/engine', () => ({
   clearReminders: jest.fn(async () => {}),
   handleResponse: jest.fn(async () => {}),
@@ -50,9 +51,13 @@ jest.mock('@/features/auth/auth-provider', () => {
 });
 jest.mock('@/features/doses/doses-api', () => ({ fetchDoses: jest.fn(async () => []) }));
 jest.mock('@/features/history/history-api', () => ({ fetchHistory: jest.fn(async () => []) }));
+jest.mock('@/features/permissions/permissions-api', () => ({
+  fetchCare: jest.fn(async () => ({ editors: ['ari', 'bea'], editable: ['ari', 'bea'] })),
+  setCanEdit: jest.fn(),
+}));
 jest.mock('@/features/groups/groups-api', () => ({
   fetchGroups: jest.fn(),
-  fetchMembers: jest.fn(),
+  fetchMemberships: jest.fn(),
 }));
 jest.mock('../medicines-api', () => ({
   fetchMedicines: jest.fn(),
@@ -106,7 +111,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   jest.mocked(fetchGroups).mockResolvedValue([fern]);
   jest.mocked(fetchDoses).mockReset().mockResolvedValue([]);
-  jest.mocked(fetchMembers).mockResolvedValue([ari, rin]);
+  jest.mocked(fetchMemberships).mockResolvedValue(inGroup('fern', [ari, rin]));
   jest.mocked(fetchMedicines).mockReset().mockResolvedValue([tablet, drops, old]);
   jest.mocked(fetchMedicine).mockReset().mockResolvedValue(tablet);
   jest.mocked(addMedicine).mockReset().mockResolvedValue();
@@ -154,7 +159,7 @@ describe('my medicines', () => {
     expect(await screen.findByText('Example drops')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Your medicines' })).toBeTruthy();
     expect(screen.getByText('9:00 AM')).toBeTruthy();
-    expect(screen.getByText('Added by a former member')).toBeTruthy();
+    expect(screen.getByText('Added by Someone else')).toBeTruthy();
     expect(screen.queryByText('Morning tablet')).toBeNull();
     expect(screen.queryByText('Old syrup')).toBeNull();
   });
@@ -250,7 +255,7 @@ describe('adding a medicine', () => {
 
     // The end date and the expiry date.
     expect(screen.getAllByText('None')).toHaveLength(2);
-    expect(screen.getByText('Everyone in Fern family can see this medicine.')).toBeTruthy();
+    expect(screen.getByText('Everyone in Fern family will see this medicine.')).toBeTruthy();
   });
 
   it('adds a time with a tile, and takes it away with another tap', async () => {
@@ -267,7 +272,7 @@ describe('adding a medicine', () => {
     await press('Continue');
     await press('Save medicine');
 
-    expect(jest.mocked(addMedicine).mock.lastCall![3].schedules).toEqual([
+    expect(jest.mocked(addMedicine).mock.lastCall![2].schedules).toEqual([
       { id: null, time: '21:00', days: [] },
     ]);
   });
@@ -321,7 +326,7 @@ describe('adding a medicine', () => {
     await press('Continue');
     await press('Save medicine');
 
-    expect(jest.mocked(addMedicine).mock.lastCall![3]).toMatchObject({
+    expect(jest.mocked(addMedicine).mock.lastCall![2]).toMatchObject({
       doseText: '2 capsules',
       shape: 'capsule',
       colour: 'coral',
@@ -357,7 +362,7 @@ describe('adding a medicine', () => {
     await press('Save medicine');
     expect(syncReminders).toHaveBeenCalled();
 
-    expect(addMedicine).toHaveBeenCalledWith('new-id', 'fern', 'ari', {
+    expect(addMedicine).toHaveBeenCalledWith('new-id', 'ari', {
       quantity: null,
       expiryDate: null,
       repeatKind: 'weekly',
@@ -408,8 +413,8 @@ describe('adding a medicine', () => {
   });
 
   it.each([
-    ['23503', 'Rin is no longer in this group.'],
-    ['42501', "You're no longer a member of this group."],
+    ['23503', 'Rin is no longer in your groups.'],
+    ['42501', "You're no longer in that group."],
     ['PT409', 'This medicine may already be saved. Close and check Medicines.'],
   ])('explains a refusal (%s)', async (code, message) => {
     jest.mocked(addMedicine).mockImplementation(() => refused(code));
@@ -436,21 +441,29 @@ describe('adding a medicine', () => {
     alert.mockRestore();
   });
 
-  it('offers a retry when the members cannot be read', async () => {
-    jest.mocked(fetchMembers).mockImplementationOnce(offline);
-    await open('/medicine/add?groupId=fern');
+  it('offers a retry when the people cannot be read', async () => {
+    jest.mocked(fetchMemberships).mockImplementationOnce(offline);
+    await open('/medicine/add');
 
-    expect(await screen.findByText("Couldn't load the group's members.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't load your people.")).toBeTruthy();
     await press('Try again');
 
     expect(await screen.findByLabelText('Medicine name')).toBeTruthy();
   });
 
-  it('does not move to another group when its own is gone', async () => {
-    await open('/medicine/add?groupId=oak');
+  it('needs no group, and says that only you will see it', async () => {
+    jest.mocked(fetchGroups).mockResolvedValue([]);
+    jest.mocked(fetchMemberships).mockResolvedValue([]);
+    await open('/medicine/add');
 
-    expect(await screen.findByText('Create or join a group to add medicines.')).toBeTruthy();
-    expect(screen.queryByLabelText('Medicine name')).toBeNull();
+    expect(await screen.findByLabelText('Medicine name')).toBeTruthy();
+    await type('Medicine name', 'Night tablet');
+    await type('Dose', '1 tablet');
+    await press('Continue');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Morning, 8:00 AM' }));
+    await press('Continue');
+
+    expect(screen.getByText('Only you will see this medicine.')).toBeTruthy();
   });
 });
 
@@ -602,7 +615,7 @@ describe('another person', () => {
     jest.mocked(fetchMedicines).mockResolvedValue([tablet]);
     await press('Save medicine');
 
-    expect(jest.mocked(addMedicine).mock.lastCall![2]).toBe('ari');
+    expect(jest.mocked(addMedicine).mock.lastCall![1]).toBe('ari');
     expect(await screen.findByText('Morning tablet')).toBeTruthy();
     expect(router.getPathname()).toBe('/member/ari');
   });
@@ -986,7 +999,7 @@ describe('other ways to repeat', () => {
     expect(screen.getByText('Every 3 days at 9:00 AM')).toBeTruthy();
     await press('Save medicine');
 
-    expect(jest.mocked(addMedicine).mock.lastCall![3]).toMatchObject({
+    expect(jest.mocked(addMedicine).mock.lastCall![2]).toMatchObject({
       repeatKind: 'interval',
       repeatEvery: 3,
       schedules: [{ id: null, time: '09:00', days: [] }],
@@ -1003,7 +1016,7 @@ describe('other ways to repeat', () => {
     await press('Continue');
     await press('Save medicine');
 
-    expect(jest.mocked(addMedicine).mock.lastCall![3]).toMatchObject({
+    expect(jest.mocked(addMedicine).mock.lastCall![2]).toMatchObject({
       repeatKind: 'as_needed',
       repeatEvery: null,
       schedules: [],

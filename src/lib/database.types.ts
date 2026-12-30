@@ -5,16 +5,42 @@ export type Database = {
   
   "public": {
           Tables: {
-            "doses": {
+            "care_permissions": {
                   Row: {
-                    "acted_at": string | null,"acted_by": string | null,"as_needed": boolean,"for_user_id": string,"group_id": string,"id": string,"local_date": string | null,"medicine_id": string,"quantity_used": number | null,"revision": number,"schedule_id": string | null,"scheduled_at": string,"status": string
+                    "can_edit": boolean,"editor_id": string,"owner_id": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "acted_at"?: string | null,"acted_by"?: string | null,"as_needed"?: boolean,"for_user_id": string,"group_id": string,"id"?: string,"local_date"?: string | null,"medicine_id": string,"quantity_used"?: number | null,"revision"?: number,"schedule_id"?: string | null,"scheduled_at": string,"status"?: string
+                    "can_edit": boolean,"editor_id": string,"owner_id": string,"updated_at"?: string
                   }
                   Update: {
-                    "acted_at"?: string | null,"acted_by"?: string | null,"as_needed"?: boolean,"for_user_id"?: string,"group_id"?: string,"id"?: string,"local_date"?: string | null,"medicine_id"?: string,"quantity_used"?: number | null,"revision"?: number,"schedule_id"?: string | null,"scheduled_at"?: string,"status"?: string
+                    "can_edit"?: boolean,"editor_id"?: string,"owner_id"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "care_permissions_editor_id_fkey"
+      columns: ["editor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "care_permissions_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"doses": {
+                  Row: {
+                    "acted_at": string | null,"acted_by": string | null,"as_needed": boolean,"for_user_id": string,"group_id": string | null,"id": string,"local_date": string | null,"medicine_id": string,"quantity_used": number | null,"revision": number,"schedule_id": string | null,"scheduled_at": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "acted_at"?: string | null,"acted_by"?: string | null,"as_needed"?: boolean,"for_user_id": string,"group_id"?: string | null,"id"?: string,"local_date"?: string | null,"medicine_id": string,"quantity_used"?: number | null,"revision"?: number,"schedule_id"?: string | null,"scheduled_at": string,"status"?: string
+                  }
+                  Update: {
+                    "acted_at"?: string | null,"acted_by"?: string | null,"as_needed"?: boolean,"for_user_id"?: string,"group_id"?: string | null,"id"?: string,"local_date"?: string | null,"medicine_id"?: string,"quantity_used"?: number | null,"revision"?: number,"schedule_id"?: string | null,"scheduled_at"?: string,"status"?: string
                   }
                   Relationships: [
                     {
@@ -30,11 +56,11 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "doses_medicine_id_group_id_for_user_id_fkey"
-      columns: ["medicine_id","group_id","for_user_id"]
+      foreignKeyName: "doses_medicine_fkey"
+      columns: ["medicine_id","for_user_id"]
 isOneToOne: false
       referencedRelation: "medicines"
-      referencedColumns: ["id","group_id","for_user_id"]
+      referencedColumns: ["id","for_user_id"]
     }
                   ]
                 },"group_invites": {
@@ -65,14 +91,14 @@ isOneToOne: false
                   ]
                 },"group_members": {
                   Row: {
-                    "group_id": string,"joined_at": string,"role": string,"user_id": string
+                    "group_id": string,"joined_at": string,"role": string,"shares_medicines": boolean | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "group_id": string,"joined_at"?: string,"role"?: string,"user_id": string
+                    "group_id": string,"joined_at"?: string,"role"?: string,"shares_medicines"?: boolean | null,"user_id": string
                   }
                   Update: {
-                    "group_id"?: string,"joined_at"?: string,"role"?: string,"user_id"?: string
+                    "group_id"?: string,"joined_at"?: string,"role"?: string,"shares_medicines"?: boolean | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -111,14 +137,14 @@ isOneToOne: false
                   ]
                 },"medicines": {
                   Row: {
-                    "active": boolean,"added_by": string | null,"colour": string | null,"dose_text": string,"end_date": string | null,"expiry_date": string | null,"food": string | null,"for_user_id": string,"group_id": string,"id": string,"name": string,"notes": string | null,"photo_key": string | null,"quantity": number | null,"repeat_every": number | null,"repeat_kind": string,"shape": string | null,"start_date": string
+                    "active": boolean,"added_by": string | null,"colour": string | null,"dose_text": string,"end_date": string | null,"expiry_date": string | null,"food": string | null,"for_user_id": string,"group_id": string | null,"id": string,"name": string,"notes": string | null,"photo_key": string | null,"quantity": number | null,"repeat_every": number | null,"repeat_kind": string,"shape": string | null,"start_date": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text": string,"end_date"?: string | null,"expiry_date"?: string | null,"food"?: string | null,"for_user_id": string,"group_id": string,"id"?: string,"name": string,"notes"?: string | null,"photo_key"?: string | null,"quantity"?: number | null,"repeat_every"?: number | null,"repeat_kind"?: string,"shape"?: string | null,"start_date": string
+                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text": string,"end_date"?: string | null,"expiry_date"?: string | null,"food"?: string | null,"for_user_id": string,"group_id"?: string | null,"id"?: string,"name": string,"notes"?: string | null,"photo_key"?: string | null,"quantity"?: number | null,"repeat_every"?: number | null,"repeat_kind"?: string,"shape"?: string | null,"start_date": string
                   }
                   Update: {
-                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text"?: string,"end_date"?: string | null,"expiry_date"?: string | null,"food"?: string | null,"for_user_id"?: string,"group_id"?: string,"id"?: string,"name"?: string,"notes"?: string | null,"photo_key"?: string | null,"quantity"?: number | null,"repeat_every"?: number | null,"repeat_kind"?: string,"shape"?: string | null,"start_date"?: string
+                    "active"?: boolean,"added_by"?: string | null,"colour"?: string | null,"dose_text"?: string,"end_date"?: string | null,"expiry_date"?: string | null,"food"?: string | null,"for_user_id"?: string,"group_id"?: string | null,"id"?: string,"name"?: string,"notes"?: string | null,"photo_key"?: string | null,"quantity"?: number | null,"repeat_every"?: number | null,"repeat_kind"?: string,"shape"?: string | null,"start_date"?: string
                   }
                   Relationships: [
                     {
@@ -134,13 +160,7 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "medicines_group_id_fkey"
-      columns: ["group_id"]
-isOneToOne: false
-      referencedRelation: "groups"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "medicines_group_id_for_user_id_fkey"
+      foreignKeyName: "medicines_home_group_fkey"
       columns: ["group_id","for_user_id"]
 isOneToOne: false
       referencedRelation: "group_members"
@@ -195,14 +215,14 @@ isOneToOne: false
                   ]
                 },"push_tokens": {
                   Row: {
-                    "language": string,"platform": string,"token": string,"updated_at": string,"user_id": string
+                    "app_level": number,"language": string,"platform": string,"token": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "language"?: string,"platform"?: string,"token": string,"updated_at"?: string,"user_id"?: string
+                    "app_level"?: number,"language"?: string,"platform"?: string,"token": string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "language"?: string,"platform"?: string,"token"?: string,"updated_at"?: string,"user_id"?: string
+                    "app_level"?: number,"language"?: string,"platform"?: string,"token"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -273,7 +293,7 @@ isOneToOne: false
             }[]
                            },
 "create_group":
-{ Args: { "p_name": string }; Returns: {
+{ Args: { "p_adopt"?: boolean,"p_name": string }; Returns: {
               "created_at": string,
 "created_by": string | null,
 "id": string,
@@ -324,7 +344,7 @@ isOneToOne: false
 "acted_by": string | null,
 "as_needed": boolean,
 "for_user_id": string,
-"group_id": string,
+"group_id": string | null,
 "id": string,
 "local_date": string | null,
 "medicine_id": string,
@@ -341,7 +361,7 @@ isOneToOne: false
         isSetofReturn: false
       } },
 "register_push_token":
-{ Args: { "p_language"?: string,"p_token": string }; Returns: undefined
+{ Args: { "p_app_level"?: number,"p_language"?: string,"p_token": string }; Returns: undefined
                            },
 "remove_member":
 { Args: { "p_group_id": string,"p_user_id": string }; Returns: undefined
@@ -354,13 +374,16 @@ isOneToOne: false
               "next_at": string,"result": string
             }[]
                            },
+"set_care_permission":
+{ Args: { "p_can_edit": boolean,"p_user_id": string }; Returns: undefined
+                           },
 "set_dose_status":
 { Args: { "p_acted_at"?: string,"p_dose_id": string,"p_revision": number,"p_status": string }; Returns: {
               "acted_at": string | null,
 "acted_by": string | null,
 "as_needed": boolean,
 "for_user_id": string,
-"group_id": string,
+"group_id": string | null,
 "id": string,
 "local_date": string | null,
 "medicine_id": string,
@@ -376,6 +399,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"set_group_sharing":
+{ Args: { "p_group_id": string,"p_share": boolean }; Returns: undefined
+                           },
 "set_medicine_photo":
 { Args: { "p_medicine_id": string,"p_photo_key": string,"p_user_id": string }; Returns: undefined
                            },

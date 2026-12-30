@@ -56,14 +56,14 @@ beforeEach(() => jest.useFakeTimers({ now: NOW }));
 afterEach(() => jest.useRealTimers());
 
 const history = () => (
-  <MemberHistory groupId="fern" memberId="ari" timezone="UTC" changeKey="" />
+  <MemberHistory memberId="ari" timezone="UTC" changeKey="" />
 );
 
 it('reads every page', async () => {
   const full = Array.from({ length: PAGE }, () => row('2030-01-09T08:00:00Z', 'taken'));
   serve(full, [row('2030-01-08T08:00:00Z', 'missed')]);
 
-  expect(await fetchHistory('fern', 'ari', NOW)).toHaveLength(PAGE + 1);
+  expect(await fetchHistory('ari', NOW)).toHaveLength(PAGE + 1);
   expect(range.mock.calls).toEqual([
     [0, PAGE - 1],
     [PAGE, 2 * PAGE - 1],

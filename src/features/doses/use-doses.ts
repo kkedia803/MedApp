@@ -2,30 +2,29 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchMembers } from '@/features/groups/groups-api';
 import { useLoad } from '@/features/medicines/use-load';
+import { idsIn, loadCircle, type Scope, type Viewer } from '@/features/permissions/circle';
 import type { MarkStatus } from '@/features/reminders/dose-api';
 import { onDosesChanged } from '@/features/reminders/events';
 import { queuedFor } from '@/features/reminders/store';
 
 import { fetchDoses } from './doses-api';
-import { watchGroupDoses } from './live-doses';
+import { watchDoses } from './live-doses';
 
 /**
- * A group's members and recent doses (one member's with `userId`), and the
- * viewer's marks still waiting to be sent. While the screen is in front it
- * reloads as the group's doses change; also when the screen or app comes to the
- * front, and when a queued mark is settled. The component must be keyed by the
- * group and member.
+ * The recent doses of the people a scope covers, the circle they belong to, and the
+ * viewer's marks still waiting to be sent. While the screen is in front it reloads as their
+ * doses change; also when the screen or app comes to the front, and when a queued mark is
+ * settled. The component must be keyed by the scope.
  */
-export function useDoses(groupId: string, viewerId: string, userId?: string) {
+export function useDoses(viewer: Viewer, { userId, groupId }: Scope) {
+  const { id: viewerId, name, timezone } = viewer;
   const load = useCallback(async () => {
-    const [members, doses] = await Promise.all([
-      fetchMembers(groupId),
-      fetchDoses(groupId, Date.now(), userId),
-    ]);
-    return { members, doses, loadedAt: Date.now() };
-  }, [groupId, userId]);
+    const circle = await loadCircle({ id: viewerId, name, timezone });
+    const ids = idsIn(circle, { userId, groupId });
+    const doses = await fetchDoses(ids, Date.now());
+    return { circle, members: circle.people, ids, doses, loadedAt: Date.now() };
+  }, [viewerId, name, timezone, userId, groupId]);
   const { data, failed, reload } = useLoad(load);
   const [queued, setQueued] = useState<ReadonlyMap<string, MarkStatus>>(new Map());
   const [live, setLive] = useState(true);
@@ -58,11 +57,13 @@ export function useDoses(groupId: string, viewerId: string, userId?: string) {
     }, [refresh]),
   );
 
+  // Who to listen for. A group's members are only known once loaded.
+  const people = data?.ids.join() ?? (groupId ? '' : (userId ?? ''));
   useFocusEffect(
     useCallback(
-      () => watchGroupDoses(groupId, refresh, setLive),
+      () => watchDoses(people ? people.split(',') : [], refresh, setLive),
       // eslint-disable-next-line react-hooks/exhaustive-deps -- a new `connection` resubscribes
-      [groupId, refresh, connection],
+      [people, refresh, connection],
     ),
   );
 

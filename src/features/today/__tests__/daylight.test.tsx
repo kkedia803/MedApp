@@ -7,10 +7,11 @@ import { AccessibilityInfo, Dimensions } from 'react-native';
 import { isSwipeDown } from '@/components/sky/slide-panel';
 import { useReducedMotion } from '@/components/use-reduced-motion';
 import { fetchDoses, type Dose } from '@/features/doses/doses-api';
-import { fetchGroups, fetchMembers, type Member } from '@/features/groups/groups-api';
+import { fetchGroups, fetchMemberships, type Member } from '@/features/groups/groups-api';
 import { fetchMedicines, type Medicine } from '@/features/medicines/medicines-api';
+import { inGroup } from '../../../../jest/people';
 
-jest.mock('@/features/doses/live-doses', () => ({ watchGroupDoses: () => () => {} }));
+jest.mock('@/features/doses/live-doses', () => ({ watchDoses: () => () => {} }));
 jest.mock('@/features/reminders/engine', () => ({
   clearReminders: jest.fn(async () => {}),
   handleResponse: jest.fn(async () => {}),
@@ -37,7 +38,11 @@ jest.mock('@/features/auth/auth-provider', () => {
 });
 jest.mock('@/features/doses/doses-api', () => ({ fetchDoses: jest.fn() }));
 jest.mock('@/features/history/history-api', () => ({ fetchHistory: jest.fn(async () => []) }));
-jest.mock('@/features/groups/groups-api', () => ({ fetchGroups: jest.fn(), fetchMembers: jest.fn() }));
+jest.mock('@/features/permissions/permissions-api', () => ({
+  fetchCare: jest.fn(async () => ({ editors: ['ari', 'bea'], editable: ['ari', 'bea'] })),
+  setCanEdit: jest.fn(),
+}));
+jest.mock('@/features/groups/groups-api', () => ({ fetchGroups: jest.fn(), fetchMemberships: jest.fn() }));
 jest.mock('@/features/medicines/medicines-api', () => ({ fetchMedicines: jest.fn(async () => []) }));
 jest.mock('@/components/use-reduced-motion', () => ({ useReducedMotion: jest.fn(() => true) }));
 
@@ -90,7 +95,7 @@ beforeEach(async () => {
   jest.mocked(useReducedMotion).mockReturnValue(true);
   await AsyncStorage.clear();
   jest.mocked(fetchGroups).mockResolvedValue([{ id: 'fern', name: 'Fern family' }]);
-  jest.mocked(fetchMembers).mockResolvedValue([ari, bea, rin]);
+  jest.mocked(fetchMemberships).mockResolvedValue(inGroup('fern', [ari, bea, rin]));
   jest.mocked(fetchDoses).mockResolvedValue([dose('Morning', 'rin', '2030-01-01T08:00:00Z')]);
   jest.mocked(fetchMedicines).mockResolvedValue([]);
 });
@@ -193,7 +198,7 @@ it('says all is on track, with a line about each person', async () => {
 });
 
 it('invites someone when you are the only one', async () => {
-  jest.mocked(fetchMembers).mockResolvedValue([rin]);
+  jest.mocked(fetchMemberships).mockResolvedValue(inGroup('fern', [rin]));
   const router = await open('/group');
 
   expect(screen.getByRole('header', { name: 'Just you so far' })).toBeTruthy();

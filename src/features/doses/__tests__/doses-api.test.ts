@@ -8,7 +8,7 @@ const now = Date.parse('2030-01-03T12:00:00Z');
 
 function answer(reply: object) {
   const builder: Record<string, jest.Mock> & { then?: unknown } = {};
-  for (const name of ['select', 'eq', 'gte', 'lte', 'order', 'abortSignal']) {
+  for (const name of ['select', 'eq', 'in', 'gte', 'lte', 'order', 'abortSignal']) {
     builder[name] = jest.fn(() => builder);
   }
   builder.then = (resolve: (value: unknown) => unknown) => Promise.resolve(reply).then(resolve);
@@ -27,10 +27,10 @@ const stored = {
   medicines: { name: 'Morning tablet', dose_text: '1 tablet' },
 };
 
-it("loads a group's doses for two days either side of now", async () => {
+it("loads these people's doses for two days either side of now", async () => {
   const query = answer({ data: [stored], error: null });
 
-  expect(await fetchDoses('fern', now)).toEqual([
+  expect(await fetchDoses(['rin', 'ari'], now)).toEqual([
     {
       id: 'one',
       userId: 'rin',
@@ -43,21 +43,19 @@ it("loads a group's doses for two days either side of now", async () => {
       doseText: '1 tablet',
     },
   ]);
-  expect(query.eq.mock.calls).toEqual([['group_id', 'fern']]);
+  expect(query.in.mock.calls).toEqual([['for_user_id', ['rin', 'ari']]]);
+  // By person, never by group.
+  expect(query.eq).not.toHaveBeenCalled();
   expect(query.gte).toHaveBeenCalledWith('scheduled_at', '2030-01-01T12:00:00.000Z');
   expect(query.lte).toHaveBeenCalledWith('scheduled_at', '2030-01-05T12:00:00.000Z');
 });
 
-it('can ask for one member only', async () => {
-  const query = answer({ data: [], error: null });
-
-  await fetchDoses('fern', now, 'rin');
-
-  expect(query.eq).toHaveBeenCalledWith('for_user_id', 'rin');
+it('asks nothing for nobody', async () => {
+  expect(await fetchDoses([], now)).toEqual([]);
 });
 
 it('throws when the doses cannot be read', async () => {
   answer({ data: null, error: new Error('offline') });
 
-  await expect(fetchDoses('fern', now)).rejects.toThrow('offline');
+  await expect(fetchDoses(['rin'], now)).rejects.toThrow('offline');
 });

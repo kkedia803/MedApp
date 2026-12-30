@@ -173,6 +173,7 @@ export function HeroDose(props: HeroDoseProps) {
   const { owner, viewerZone, photoUri, arrival, moving, artRef, onTake, above, undo } = props;
   const actions = useDoseActions(props);
   const { dose, own, queuedAs, confirming, saving, problem, time, clock, context, tooEarly } = actions;
+  const { canEdit } = actions;
   const [notNowOpen, setNotNowOpen] = useState(false);
   const [snoozable, setSnoozable] = useState(false);
 
@@ -248,6 +249,8 @@ export function HeroDose(props: HeroDoseProps) {
         onPress={actions.withdraw}
       />
     );
+  } else if (!canEdit) {
+    button = null;
   } else if (tooEarly) {
     button = early;
   } else {

@@ -50,7 +50,7 @@ WhatsApp messages (Business API), members without the app
   showing; if someone recorded or undid it since, the call fails and the app reloads.
 - **Missed:** pg_cron runs every 5 minutes; a dose still `pending` 30 minutes after
   `scheduled_at` becomes `missed` (not if its medicine is stopped or its time removed).
-  15 minutes later, if still missed, the rest of the group gets one push alert.
+  15 minutes later, if still missed, everyone who can see it gets one push alert.
 - **Push:** the database queues pushes and calls the `send-push` Edge Function, which only
   accepts the database's secret. A silent push tells a phone to resync its reminders when
   someone else records its owner's dose or changes their medicines.
@@ -59,9 +59,11 @@ WhatsApp messages (Business API), members without the app
   (rate-limited: one nudge per dose per 15 minutes); WhatsApp opens a prefilled message.
 
 ## Security (health data)
-- RLS on every table from the first migration. Rule of thumb: you can read or change
-  a row only if you are a member of its group.
-- pgTAP tests prove a user from another group sees nothing.
+- RLS on every table from the first migration. A medicine and its doses belong to the person
+  who takes it: others see them only through a group that person shows them to, and change
+  them only with that person's "can edit" ("One medicine, many groups").
+- pgTAP tests prove a user from another group sees nothing, and that "view only" can change
+  nothing.
 - The `service_role` key lives only in Edge Function secrets, never in the app or git.
 - Store the minimum: medicine name, dose text, times. No diagnoses.
 - Run Supabase's Security Advisor before each prod deploy.
@@ -77,17 +79,73 @@ WhatsApp messages (Business API), members without the app
 - 2026-12-12: Expo + Supabase (built-in auth, RLS, realtime and cron; nothing to host).
 - 2026-12-12: Google sign-in only (free; no SMS/email cost).
 - 2026-12-12: WhatsApp via `wa.me` link, not the Business API (free, no Meta approval).
-- 2026-12-12: (default) Any group member can add or edit medicines for any member; each medicine shows who added it.
-- 2026-12-12: (default) All medicines are visible to the whole group; a "private" flag can come later.
+- 2026-12-12: (default) Any group member can add or edit medicines for any member; each medicine shows who added it. Replaced 2026-12-29.
+- 2026-12-12: (default) All medicines are visible to the whole group; a "private" flag can come later. Replaced 2026-12-29.
 - 2026-12-12: (default) Missed after 30 minutes; nudges limited to one per dose per 15 minutes.
 - 2026-12-13: (default) Missed alert at 45 minutes, so a Taken tapped offline can arrive first; none for doses over 6 hours old.
 - 2026-12-12: (default) Any member can mark another member's dose Taken / Skipped, shown as "Marked by {name}" (caregivers).
 - 2026-12-12: (default) Push and WhatsApp messages never include medicine names; on-phone reminders do, hidden on the lock screen.
 - 2026-12-12: (default) Snooze is 10 minutes, at most twice, never past the 30-minute missed cutoff.
-- 2026-12-12: (default) Leaving a group deletes your medicines and doses there; admins can remove members.
+- 2026-12-12: (default) Leaving a group deletes your medicines and doses there; admins can remove members. Deleting replaced 2026-12-29.
 - 2026-12-12: (default) Invites: 1 use, 7 days by default; any member can create one.
 - 2026-12-12: (default) A dose can be marked from 1 hour before it is due; its owner can always correct someone else's record.
 - 2026-12-12: (default) At most one dose per schedule per day; a time changed after it has passed applies from tomorrow.
+
+## One medicine, many groups (approved 2026-12-29)
+
+**Goal:** a medicine is added once, has one reminder and one count, and every group its owner
+chooses can see it. The owner decides who may edit. Settings and the group screens are laid out
+in clear sections. Tasks #71 onwards.
+
+**Rules**
+| Question | Rule |
+| --- | --- |
+| Who owns a medicine | The person who takes it. |
+| Who sees it | The owner, and everyone in a group the owner shows their medicines to. |
+| Who can send a reminder | Anyone who can see it. |
+| Who can add, change, stop, set stock or photo, record a dose | The owner, and people who can see it and have "can edit" from the owner. |
+| Where "can edit" lives | On the pair (owner, person), for every group they share. Only the owner changes it; a group admin cannot. |
+| Leaving, being removed | Medicines and history stay with the owner. Nothing is deleted. |
+| No group | Me, My medicines, reminders, stock and history all work. |
+
+**Data** (`20261229000001_care_permissions.sql`)
+- `care_permissions (owner_id, editor_id, can_edit)`; "no" is kept as a row so Realtime can send it.
+- `group_members.shares_medicines`: `true` shows all, `false` shows none, `null` (not asked)
+  shows only medicines whose home group it is, which is what the group saw before.
+- `medicines.group_id` is now the **home group**, nullable, kept so that older apps can list by
+  group. `doses.group_id` follows it by trigger. The cascades that deleted medicines on leaving are
+  gone; the doses key no longer includes the group (a key with a null column is not checked).
+- `push_tokens.app_level`: 1 older app, 2 lists by person.
+- At migration: everyone sharing a group may edit each other (as before); people in one group show
+  it everything; people in several are `null`. Tested on data made under the old schema: what each
+  person could read and edit was identical before and after.
+- No refusal for lack of permission uses `42501`: installed apps read it as "try again later".
+  Doses: `PT409` (detail `view-only`). Saving: `PT426` (older apps: "Update MedApp").
+
+**Product decisions** (the owner, 2026-12-29): a per-group "Show my medicines to this group"
+switch; current members keep edit rights; view only cannot add for others; after joining, ask who
+may edit; view only still gets missed-dose alerts.
+
+**Where the build differs from the approved technical plan** (each the safer choice)
+- A medicine's home moves only when it has none or its group is switched off. "Prefer the oldest
+  group shown to" would have taken a medicine away from a group not yet asked when the owner said
+  yes to another.
+- A row written directly cannot name a home group the writer is not in.
+- The older app's "create a group" takes in groupless medicines only for someone with no other
+  group, and only active ones; the new app takes in none until the owner says yes.
+- Doses take their medicine's group by trigger, whatever is written.
+- Settings' one-time question is on Family, not Me: on Me it pushed the Taken button off the screen.
+
+**Accepted limits**
+- Someone in one group before the release shows it everything. If they later add a medicine "in"
+  a second group from an older app, the first group sees it too.
+- Older apps: "Leave group" and "Remove" still say medicines are deleted (they are kept and keep
+  reminding); with no group they cannot list them (update, or create a group). A person who
+  switched sharing off shows there as "No doses today". A view-only refusal reads "already changed".
+- A screen already showing something keeps it until it next loads, when access is removed; a photo
+  link lasts up to an hour. Names of people in groups you are not in show as "Someone else", though
+  their ids can be seen on records you can read.
+- "These look the same" matches names only; nothing is merged, and streaks still count both copies.
 
 ## Redesign (approved 2026-12-13)
 **Goal:** move the app to the approved look and motion: indigo and violet, serif headings, gradients,
@@ -132,7 +190,7 @@ label (a name, a dose), so who can open a link matters more than image tools.
 - *Cloudinary (rejected):* on the free plan a signed link never expires (an expiring token is a
   paid feature), so anyone who ever holds a link keeps access.
 
-**Design**
+**Design** (who may see and change these follows "One medicine, many groups")
 - `medicines.expiry_date date`, `quantity numeric(8,2)`, `photo_key text` (all optional). Old apps ignore them.
 - Stock is changed only by `set_medicine_stock` (exact values, can clear); photo only by
   `set_medicine_photo`. `update_medicine` / `add_medicine` stay as they are, so installed apps keep working.

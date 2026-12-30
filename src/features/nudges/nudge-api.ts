@@ -1,7 +1,7 @@
-import { fetchMembers } from '@/features/groups/groups-api';
 import type { Dose } from '@/features/doses/doses-api';
 import { withTimeout } from '@/features/reminders/dose-api';
 import { type Look, lookOf } from '@/features/medicines/look';
+import { loadCircle, personIn, type Viewer } from '@/features/permissions/circle';
 import { supabase } from '@/lib/supabase';
 
 /** The server's limit on app nudges for one dose. */
@@ -9,7 +9,7 @@ export const PUSH_LIMIT_MS = 15 * 60_000;
 
 export type Nudge = {
   id: string;
-  /** Null once they have left the group. */
+  /** Null when you share no group with them. */
   from: string | null;
   channel: 'push' | 'whatsapp';
   /** Epoch ms. */
@@ -19,7 +19,6 @@ export type Nudge = {
 export type NudgeData = {
   dose: Look & {
     id: string;
-    groupId: string;
     userId: string;
     scheduledAt: number;
     medicine: string;
@@ -31,11 +30,11 @@ export type NudgeData = {
 };
 
 /** Null when the dose is gone or not the viewer's to see. */
-export async function fetchNudgeData(doseId: string): Promise<NudgeData | null> {
+export async function fetchNudgeData(doseId: string, viewer: Viewer): Promise<NudgeData | null> {
   const { data: dose, error } = await withTimeout((signal) =>
     supabase
       .from('doses')
-      .select('id, group_id, for_user_id, scheduled_at, status, medicines(name, shape, colour)')
+      .select('id, for_user_id, scheduled_at, status, medicines(name, shape, colour)')
       .eq('id', doseId)
       .abortSignal(signal)
       .maybeSingle(),
@@ -43,8 +42,8 @@ export async function fetchNudgeData(doseId: string): Promise<NudgeData | null> 
   if (error) throw error;
   if (!dose) return null;
 
-  const [members, profile, nudges] = await Promise.all([
-    fetchMembers(dose.group_id),
+  const [circle, profile, nudges] = await Promise.all([
+    loadCircle(viewer),
     withTimeout((signal) =>
       supabase
         .from('profiles')
@@ -65,13 +64,12 @@ export async function fetchNudgeData(doseId: string): Promise<NudgeData | null> 
   ]);
   if (profile.error) throw profile.error;
   if (nudges.error) throw nudges.error;
-  const owner = members.find((member) => member.userId === dose.for_user_id);
+  const owner = personIn(circle, dose.for_user_id);
   if (!owner) return null;
 
   return {
     dose: {
       id: dose.id,
-      groupId: dose.group_id,
       userId: dose.for_user_id,
       scheduledAt: Date.parse(dose.scheduled_at),
       medicine: dose.medicines.name,
@@ -81,7 +79,7 @@ export async function fetchNudgeData(doseId: string): Promise<NudgeData | null> 
     to: { name: owner.name, timezone: owner.timezone, phone: profile.data?.phone ?? null },
     history: nudges.data.map((row) => ({
       id: row.id,
-      from: members.find((member) => member.userId === row.from_user_id)?.name ?? null,
+      from: personIn(circle, row.from_user_id)?.name ?? null,
       channel: row.channel as Nudge['channel'],
       at: Date.parse(row.created_at),
     })),

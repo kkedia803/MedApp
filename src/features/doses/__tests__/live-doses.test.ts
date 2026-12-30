@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 
-import { SETTLE_MS, watchGroupDoses } from '../live-doses';
+import { SETTLE_MS, watchDoses } from '../live-doses';
 
 jest.mock('@/lib/supabase', () => ({
   supabase: { channel: jest.fn(), removeChannel: jest.fn(), realtime: { setAuth: jest.fn() } },
@@ -47,12 +47,12 @@ beforeEach(() => {
 afterEach(() => jest.useRealTimers());
 
 async function watch() {
-  const stop = watchGroupDoses('fern', onChange, onLive);
+  const stop = watchDoses(['rin', 'ari'], onChange, onLive);
   await Promise.resolve();
   return stop;
 }
 
-it("listens to the group's doses and medicines, once signed in to Realtime", async () => {
+it("listens to these people's doses and medicines, and permissions, once signed in", async () => {
   await watch();
 
   expect(supabase.realtime.setAuth).toHaveBeenCalled();
@@ -61,9 +61,21 @@ it("listens to the group's doses and medicines, once signed in to Realtime", asy
       event: '*',
       schema: 'public',
       table,
-      filter: 'group_id=eq.fern',
+      filter: 'for_user_id=in.(rin,ari)',
     })),
   );
+  expect(channel.listeners[2].filter).toEqual({
+    event: '*',
+    schema: 'public',
+    table: 'care_permissions',
+  });
+});
+
+it('listens for nothing when there is nobody to listen for', async () => {
+  watchDoses([], onChange, onLive);
+  await Promise.resolve();
+
+  expect(supabase.channel).not.toHaveBeenCalled();
 });
 
 it('reports a burst of changes once', async () => {
@@ -79,7 +91,7 @@ it('reports a burst of changes once', async () => {
 
 it('says whether changes are arriving, and catches up when they resume', async () => {
   await watch();
-  const system = channel.listeners[2].listener;
+  const system = channel.listeners[3].listener;
 
   channel.status('CHANNEL_ERROR');
   system({ extension: 'postgres_changes', status: 'error' });
@@ -110,7 +122,7 @@ it('removes the channel and says no more once stopped', async () => {
 });
 
 it('does not subscribe if stopped first', async () => {
-  watchGroupDoses('fern', onChange, onLive)();
+  watchDoses(['rin', 'ari'], onChange, onLive)();
   await Promise.resolve();
 
   expect(supabase.channel).not.toHaveBeenCalled();

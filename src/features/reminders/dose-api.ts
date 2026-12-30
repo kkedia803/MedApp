@@ -87,7 +87,7 @@ export type DoseRecord = {
  * What the server refused for good. `retry` covers everything that may work
  * later: no network, a server error, an expired token.
  */
-export type Refusal = 'changed' | 'gone' | 'too-early';
+export type Refusal = 'changed' | 'gone' | 'too-early' | 'view-only';
 export type StatusReply =
   | { result: 'recorded'; record: DoseRecord }
   | { result: Refusal }
@@ -123,7 +123,11 @@ export async function setDoseStatus(
         })
         .abortSignal(signal),
     );
-    if (error) return { result: REFUSALS[error.code] ?? 'retry' };
+    if (error) {
+      // The server sends it as PT409, which older apps already treat as final.
+      if (error.details === 'view-only') return { result: 'view-only' };
+      return { result: REFUSALS[error.code] ?? 'retry' };
+    }
     return {
       result: 'recorded',
       record: {

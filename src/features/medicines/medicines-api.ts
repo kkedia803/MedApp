@@ -9,7 +9,8 @@ export type Schedule = { id: string; time: string; days: number[] };
 
 export type Medicine = Look & {
   id: string;
-  groupId: string;
+  /** The home group, kept for older apps; null when it has none. */
+  groupId: string | null;
   forUserId: string;
   /** Null once that account is deleted. */
   addedBy: string | null;
@@ -61,7 +62,7 @@ const RECORDED = ['taken', 'skipped'];
 
 type Row = {
   id: string;
-  group_id: string;
+  group_id: string | null;
   for_user_id: string;
   added_by: string | null;
   name: string;
@@ -117,12 +118,13 @@ function toMedicine(row: Row): Medicine {
   };
 }
 
-/** A group's medicines, stopped ones included, by name. */
-export async function fetchMedicines(groupId: string): Promise<Medicine[]> {
+/** These people's medicines that you are shown, stopped ones included, by name. */
+export async function fetchMedicines(userIds: string[]): Promise<Medicine[]> {
+  if (userIds.length === 0) return [];
   const { data, error } = await supabase
     .from('medicines')
     .select(COLUMNS)
-    .eq('group_id', groupId)
+    .in('for_user_id', userIds)
     .in('doses.status', RECORDED)
     .gte('doses.scheduled_at', recordedSince())
     .order('name');
@@ -200,13 +202,13 @@ function toArgs(input: MedicineInput) {
 /** Saves the medicine and its times together, or nothing. */
 export async function addMedicine(
   id: string,
-  groupId: string,
   forUserId: string,
   input: MedicineInput,
 ): Promise<void> {
   const { error } = await supabase.rpc('add_medicine', {
     p_medicine_id: id,
-    p_group_id: groupId,
+    // No group: the server chooses the home. (The generated type does not allow for null.)
+    p_group_id: null as unknown as string,
     p_for_user_id: forUserId,
     ...toArgs(input),
   });

@@ -15,7 +15,8 @@ import { Overline } from '@/components/section-heading';
 import { useDiscardGuard } from '@/components/use-discard-guard';
 import { useAuth } from '@/features/auth/auth-provider';
 import { closeModal } from '@/features/groups/close-modal';
-import type { Group, Member } from '@/features/groups/groups-api';
+import { useGroups } from '@/features/groups/groups-provider';
+import { type Circle, groupsSeeing, listNames, type Person } from '@/features/permissions/circle';
 import { requestReminderSync } from '@/features/reminders/events';
 import { useTheme } from '@/theme/use-theme';
 
@@ -24,6 +25,7 @@ import { DateField } from './date-field';
 import { stepDose } from './dose-text';
 import { FOODS } from './look';
 import { LookPicker } from './look-picker';
+import { sameName } from './duplicates';
 import { MedicineArt } from './medicine-art';
 import { adderName } from './medicine-list';
 import { type MedicineErrors, type MedicineValues, validateMedicine } from './medicine-values';
@@ -44,8 +46,11 @@ import { useMedicinePhotos } from './use-medicine-photos';
 
 type Props = {
   title: string;
-  group: Group;
-  members: Member[];
+  circle: Circle;
+  /** Who it can be for: chosen only when adding, the owner alone when editing. */
+  choices: Person[];
+  /** Their medicines, to warn when adding one they already have. */
+  others?: Medicine[];
   initial: MedicineValues;
   /** Left out when adding. */
   medicine?: Medicine;
@@ -58,7 +63,9 @@ type PhotoChange = { kind: 'keep' } | { kind: 'new'; uri: string } | { kind: 're
 
 function saveProblem(error: unknown, adding: boolean, owner: string): string {
   const { form } = strings();
-  switch ((error as { code?: string }).code) {
+  const { code, details } = error as { code?: string; details?: string };
+  if (details === 'view-only') return adding ? form.cannotAdd(owner) : form.viewOnly(owner);
+  switch (code) {
     case '42501':
       return form.notMember;
     case '23503':
@@ -75,7 +82,7 @@ function saveProblem(error: unknown, adding: boolean, owner: string): string {
 }
 
 /** Add and edit share this. Who a medicine is for is chosen only when adding. */
-export function MedicineForm({ title, group, members, initial, medicine }: Props) {
+export function MedicineForm({ title, circle, choices, others = [], initial, medicine }: Props) {
   const t = useStrings();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<MedicineErrors>({});
@@ -95,8 +102,29 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
   const { colors, spacing, typography } = useTheme();
   const { profile } = useAuth();
   const adding = !medicine;
+  const members = circle.people;
   const owner = members.find((member) => member.userId === values.forUserId);
   const ownerName = owner?.name ?? t.form.thisMember;
+  const { groups } = useGroups();
+  // Which of the groups you are in will see it, by name.
+  const seenIn = listNames(
+    groupsSeeing(circle, values.forUserId, medicine?.groupId).flatMap(
+      (id) => groups?.find((group) => group.id === id)?.name ?? [],
+    ),
+    t.dates.and,
+  );
+  const own = values.forUserId === circle.viewerId;
+  const seenBy = own
+    ? seenIn
+      ? t.form.seenBy(seenIn)
+      : t.form.onlyYou
+    : t.form.seenByTheirs(ownerName, seenIn);
+  const twin =
+    adding &&
+    values.name.trim() !== '' &&
+    others.some(
+      (each) => each.forUserId === values.forUserId && each.active && sameName(each.name, values.name),
+    );
 
   useDiscardGuard(
     !done && !savedNote && (JSON.stringify(values) !== JSON.stringify(initial) || photo.kind !== 'keep'),
@@ -143,7 +171,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
   }
 
   function chooseOwner(userId: string) {
-    const next = members.find((member) => member.userId === userId);
+    const next = choices.find((member) => member.userId === userId);
     // "Today" can be a different date for them; a date the person picked stays.
     const startedToday = owner && values.startDate === todayIn(owner.timezone);
     set({
@@ -165,7 +193,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
     const id = medicine?.id ?? newId;
     try {
       if (medicine) await updateMedicine(medicine.id, result.input);
-      else await addMedicine(newId, group.id, values.forUserId, result.input);
+      else await addMedicine(newId, values.forUserId, result.input);
     } catch (error) {
       setFailure(saveProblem(error, !medicine, ownerName));
       setBusy(null);
@@ -236,7 +264,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
   const who = adding && (
     <ChipRow>
       <Message tone="muted">{t.form.for}</Message>
-      {members.map((member) => (
+      {choices.map((member) => (
         <Chip
           key={member.userId}
           label={member.name}
@@ -272,6 +300,11 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
         />
       </View>
       {errors.name && <Message tone="error">{errors.name}</Message>}
+      {twin && (
+        <Message tone="muted">
+          {own ? t.form.youHave(values.name.trim()) : t.form.theyHave(ownerName, values.name.trim())}
+        </Message>
+      )}
       <PhotoPicker
         hasPhoto={hasPhoto}
         disabled={locked}
@@ -457,7 +490,7 @@ export function MedicineForm({ title, group, members, initial, medicine }: Props
         onClear={() => set({ expiryDate: null })}
         disabled={locked}
       />
-      <Message tone="muted">{t.form.everyoneSees(group.name)}</Message>
+      <Message tone="muted">{seenBy}</Message>
       {savedNote && <Message tone="error">{savedNote}</Message>}
       {failure && <Message tone="error">{failure}</Message>}
     </>

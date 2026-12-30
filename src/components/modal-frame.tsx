@@ -21,16 +21,19 @@ type Props = {
   portrait?: ReactNode;
   /** Shown between the back button and the title, such as the steps of a form. */
   top?: ReactNode;
+  /** A flat page, for managing people and settings. */
+  calm?: boolean;
 };
 
 /** A modal page: a back button, then a heading that the screen reader starts on. */
-export function ModalFrame({ title, accent, subtitle, onClose, children, footer, portrait, top }: Props) {
+export function ModalFrame(props: Props) {
+  const { title, accent, subtitle, onClose, children, footer, portrait, top, calm } = props;
   const t = useStrings();
   const { spacing } = useTheme();
   const heading = useFocusOnOpen();
 
   return (
-    <Screen footer={footer} sun={!top}>
+    <Screen footer={footer} sun={!top} plain={calm}>
       <View style={[styles.header, { gap: spacing.md }]}>
         <IconButton icon="arrow_back" label={t.common.close} onPress={onClose} />
       </View>
